@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.58.0",
+    "date": "2026-11-28",
+    "title": "Nouvelle carte de Battle Royale : LES TILLEULS",
+    "items": [
+      "Nouvelle carte LES TILLEULS : un lotissement ensoleillé, avec des pavillons et leurs jardins clôturés autour d'un grand parc central (kiosque, fontaine, bancs), un terrain de foot et des voitures garées dans les rues. 28 coffres et 6 distributeurs.",
+      "Elle tourne avec BOURG et VALLÉE, et peut être choisie pour les tournois."
+    ]
+  },
+  {
     "version": "1.57.0",
     "date": "2026-11-28",
     "title": "Tournois : Battle Royale, choix de la carte, gestion complète",

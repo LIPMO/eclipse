@@ -7,6 +7,54 @@ export const CRATE_LOW = 1.2;
 export const CRATE_HIGH = 2.6;
 
 const RAW = {
+  // Battle Royale (1.58) : lotissement ensoleillé, pavillons avec jardins autour d'un grand parc central (kiosque, fontaine, terrain de foot)
+  sapins: {
+    name: 'LES TILLEULS', subtitle: 'Lotissement et grand parc (Battle Royale)',
+    theme: { sky: '#8ec5f0', fog: '#bfe0c8', fogNear: 70, fogFar: 240, wall: 'sand', floor: 'moss', crate: 'crate', sun: '#fff4d6', sunInt: 2.6, hemiSky: '#e8f6ff', hemiGround: '#4f7a3a', hemiInt: 1.1, accent: '#ff8f5a', night: false },
+    disp: [[12, 10], [27, 10], [12, 29], [27, 29], [19, 16], [20, 31]],
+    grid: [
+      '########################################',
+      '#......................................#',
+      '#......................................#',
+      '#..######.######.######.######.######..#',
+      '#..#c...#.#c...#.#c...#.#c...#.#c...#..#',
+      '#..#..H.#.#..H.#.#..H.#.#..H.#.#..H.#..#',
+      '#..#....#.#....#.#....#.#....#.#....#..#',
+      '#..###.##.###.##.###.##.###.##.###.##..#',
+      '#......................................#',
+      '#.Hccc.cccccc.cc.ccc.cc.ccc.cccccc.ccH.#',
+      '#......................................#',
+      '#..#####.c....................c.#####..#',
+      '#..#c..#.c....................c.#c..#..#',
+      '#..#.H.............H..............H.#..#',
+      '#..#...#.c.......c....c.......c.#...#..#',
+      '#..#####.c.....#........#.....c.#####..#',
+      '#......................................#',
+      '#.........c.....H......H...............#',
+      '#..#####.c...c............c...c.#####..#',
+      '#..#c..#.c.........CC......H..c.#c..#..#',
+      '#..#.H......H......CC.............H.#..#',
+      '#..#...#.c...c............c...c.#...#..#',
+      '#..#####.c......H......H.....cc.#####..#',
+      '#......................................#',
+      '#..............#........#..............#',
+      '#..#####.c.......c....c.......c.#####..#',
+      '#..#c..#.c..........H.........c.#c..#..#',
+      '#..#.H............................H.#..#',
+      '#..#...#.c....C..........C....c.#...#..#',
+      '#..#####.c....C..........C....c.#####..#',
+      '#.Hccc.cccccc.cc.ccc.cc.ccc.cc.ccc.ccH.#',
+      '#......................................#',
+      '#..###.##.###.##.###.##.###.##.###.##..#',
+      '#..#c...#.#c...#.#c...#.#c...#.#c...#..#',
+      '#..#..H.#.#..H.#.#..H.#.#..H.#.#..H.#..#',
+      '#..#....#.#....#.#....#.#....#.#....#..#',
+      '#..######.######.######.######.######..#',
+      '#......................................#',
+      '#......................................#',
+      '########################################'
+    ],
+  },
   // Battle Royale (1.53) : vallée agricole, 176 m de côté, ferme, hameau, chapelle, entrepôt, haies et silos, 28 coffres
   vallee: {
     name: 'VALLÉE', subtitle: 'Champs et fermes (Battle Royale)',
@@ -279,7 +327,7 @@ const RAW = {
 export const MAP_ORDER = ['dune', 'neon', 'glacier', 'temple', 'fosse', 'cube', 'igloo'];
 export const LARGE_MAPS = ['dune', 'neon', 'glacier', 'temple'];
 export const SMALL_MAPS = ['fosse', 'cube', 'igloo'];
-export const BR_MAPS = ['ville', 'vallee'];
+export const BR_MAPS = ['ville', 'vallee', 'sapins'];
 export const mapsForMode = mode => mode === 'br' || mode === 'br2' || mode === 'br4' ? BR_MAPS : mode === 'duel' ? SMALL_MAPS : mode === 'assault' ? LARGE_MAPS : MAP_ORDER;
 export const MAP_INFO = Object.fromEntries([...MAP_ORDER, ...BR_MAPS].map(id => [id, { id, name: RAW[id].name, subtitle: RAW[id].subtitle, theme: RAW[id].theme, small: !!RAW[id].small }]));
 
