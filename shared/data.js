@@ -62,10 +62,10 @@ export const brTeamSize = mode => mode === 'br2' ? 2 : mode === 'br4' ? 4 : 1;
 export const isLastStand = mode => mode === 'lives' || mode === 'br' || mode === 'br2' || mode === 'br4';
 // Battle Royale (1.42) : zone qui se resserre par étapes, coffres à ouvrir (touche d'interaction), une seule vie
 export const BR = {
-  timeLimit: 900, startRadius: 118, chestRange: 2.4,
+  timeLimit: 240, startRadius: 118, chestRange: 2.4,
   // V2 (1.44) : saut en parachute au départ, sac à dos de 3 emplacements (touches 4, 5, 6)
   down: { bleed: 100, bleedRate: 4, reviveTime: 4, reviveHp: 30, crawl: 0.3, range: 2.2 }, // à terre et réanimation (duos, escouades)
-  bus: { delay: 3, duration: 22, height: 62 }, // V3 (1.52) : dirigeable de départ, on saute quand on veut (Espace)
+  bus: { delay: 2, duration: 14, height: 62 }, // V3 (1.52) : dirigeable de départ, on saute quand on veut (Espace)
   drop: { height: 55, fall: 6, fastFall: 15, speed: 8.5, botWait: 9 }, bagSize: 3,
   // 1.47 : potions (touches 7 et 8) et +50 PV par élimination (le surplus devient de l'armure)
   // 1.48 : petite boutique de soin (touche d'achat) et distributeurs de soin complet sur la carte
@@ -76,7 +76,8 @@ export const BR = {
   items: { bandage: { name: 'Bandage', hp: 15, cap: 75, time: 0.8, max: 6 }, mini: { name: 'Mini-bouclier', armor: 25, cap: 50, time: 0.9, max: 6 }, nade: { name: 'Grenade', max: 4, dmg: 95, radius: 5.5 } },
   potions: { heal: { name: 'Potion de soin', hp: 40, time: 1.4, max: 4 }, shield: { name: 'Potion de bouclier', armor: 50, time: 1.8, max: 3 } }, killHeal: 50,
   // attente avant de se resserrer (s), durée du resserrement (s), rayon visé (m), dégâts par seconde hors zone pendant l'étape
-  stages: [[50, 30, 58, 1], [40, 25, 36, 2], [35, 20, 20, 4], [25, 15, 9, 7], [20, 15, 0, 10]],
+  // 1.56 : zone bien plus rapide, une partie dure moins de 3 min (dirigeable compris) ; la dernière zone se ferme complètement
+  stages: [[30, 18, 55, 2], [20, 15, 32, 4], [15, 12, 16, 6], [12, 10, 6, 10], [10, 10, 0, 15]],
   loot: { common: ['spark', 'viper'], rare: ['hornet', 'brute'], epic: ['tempest', 'lancer'], legendary: ['longbow'] },
   lootOdds: { common: 48, rare: 30, epic: 17, legendary: 5 },
 };

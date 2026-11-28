@@ -526,8 +526,8 @@ export class Game {
     this.vmWeaponId = null;
   }
 
-  setViewmodel(wid) {
-    const skin = profile.equipped[wid] || 'default';
+  setViewmodel(wid, skinOverride = null) {
+    const skin = skinOverride || profile.equipped[wid] || 'default';
     const kv = wid === 'knife' ? (ST().knifeModel || 'tactique') : null;
     const key = wid + skin + (kv || '');
     if (this.vmKey === key) return;
@@ -1715,6 +1715,7 @@ export class Game {
     on('teleport', m => {
       const L = this.local;
       L.slideT = 0; // réapparition / téléportation : la glissade s'arrête
+      if ($('spec-loadout')) $('spec-loadout').style.display = 'none'; this.vmKey = null;
       L.pos = m.p.slice(); L.vel = [0, 0, 0]; L.yaw = m.y; L.pitch = 0; L.recoil = 0; L.burst = 0; L.reloadEnd = 0; L.dashT = 0;
       this.syncSlot = true;
       this.killedBy = null;
@@ -2097,6 +2098,7 @@ export class Game {
   onRemoteShot(m) {
     if (m.i === this.myId && this.spec) { const d = WEAPONS[m.w]; SFX.playShot(d ? (d.type === 'pistol' ? 'pistol' : d.type) : 'rifle', null); this.vmKick = 1; if (d && d.type !== 'melee') for (const e of m.e || []) { this.addTracer(this.camera.position.clone().add(new THREE.Vector3(0, -0.12, 0)), new THREE.Vector3(...e)); this.addImpact(e, '#ffe0a0'); } return; }
     if (m.i === this.myId) return;
+    if (m.i === this.specTarget && !this.me?.al) { const d = WEAPONS[m.w]; this.vmKick = d?.type === 'melee' ? 1 : Math.min(1, 0.35 + (d?.recoil || 0.02) * 12); if (d && d.type !== 'melee') { this.vmFlash.visible = true; this.vmFlash.material.rotation = Math.random() * 6; this.flashT = 0.045; } }
     const o = this.others.get(m.i);
     const def = WEAPONS[m.w];
     const type = def ? def.type : 'rifle';
@@ -2205,7 +2207,7 @@ export class Game {
     if (this.dust?.visible) this.updateDust(dt);
     if (this.composer) this.composer.render(dt);
     else { this.renderer.clear(); this.renderer.render(this.scene, this.camera); }
-    if (this.me?.al && !this.scoped && !this.kc && !this.spec?.third && !this.selfEmote && !this.me?.ib) {
+    if (((this.me?.al && !this.selfEmote && !this.me?.ib) || (!this.me?.al && this.specTarget && !this.kc)) && !this.scoped && !this.kc && !this.spec?.third) {
       this.renderer.clearDepth();
       this.renderer.render(this.vmScene, this.vmCam);
     }
@@ -2697,6 +2699,9 @@ export class Game {
       if (wantId !== this.specSent && (!this.specSentT || performance.now() - this.specSentT > 250)) { this.specSent = wantId; this.specSentT = performance.now(); this.specWant = wantId; this.net.send('spec', { id: wantId }); }
       if (target) {
         const st = target.cur;
+        // 1.56 : on voit l'arme du joueur suivi, en main, avec son skin
+        const tw = st.w || 'knife', tskin = this.roster.get(target.id)?.skins?.[tw] || 'default';
+        if (this.vmKey !== tw + tskin + 'spec') { this.vmKey = null; this.setViewmodel(tw, tskin); this.vmKey = tw + tskin + 'spec'; this.vmWeaponId = tw; }
         cam.position.set(st.p[0], st.p[1] + (st.c ? PLAYER.eyeCrouch : PLAYER.eye), st.p[2]);
         cam.rotation.set(st.pt, st.y, 0);
         this.specTarget = target.id;
@@ -2704,9 +2709,13 @@ export class Game {
         const info = tp && tp.hp !== undefined ? ` · <span class="spec-hp">✚ ${tp.hp}</span>${tp.ar ? ` <span class="muted">⛉ ${tp.ar}</span>` : ''} · ${esc(WEAPONS[tp.w]?.name || '')}${tp.$ !== undefined ? ` · <span class="gold">${tp.$}</span>` : ''}` : '';
         const isAlly = allies.includes(target), left = isLastStand(this.mode) ? (this.snap?.alive ?? this.snap?.players.filter(p => p.al && (p.lv ?? 1) > 0).length ?? 0) : 0;
         const respawn = isFfa(this.mode) && !isLastStand(this.mode) && this.me?.rs ? ` · RÉAPPARITION DANS ${Math.ceil(this.me.rs)} s` : '';
+        { let sb = $('spec-loadout'); if (!sb) { sb = document.createElement('div'); sb.id = 'spec-loadout'; $('hud').appendChild(sb); }
+          const sp = this.snap?.players.find(p => p.i === target.id);
+          sb.innerHTML = sp ? `<div class="sl-hp"><b>✚ ${sp.hp ?? '?'}</b>${sp.ar ? ` <span>⛉ ${sp.ar}</span>` : ''}</div><div class="sl-w">${esc(WEAPONS[sp.w]?.name || '')}</div>${sp.pw && sp.pw !== sp.w ? `<div class="sl-w2">+ ${esc(WEAPONS[sp.pw]?.name || '')}</div>` : ''}` : '';
+          sb.style.display = sp ? '' : 'none'; }
         $('death-info').innerHTML = `SPECTATEUR : <b style="color:${isAlly ? ALLY : ST().enemyColor}">${esc(this.nameOf(target.id))}</b>${target.id === this.killedBy ? ' <span class="muted">(t\'a éliminé)</span>' : ''}${info}${left ? ` · ${left} EN VIE` : ''}${respawn} <span class="muted">(clic gauche / droit : changer)</span>`;
       } else {
-        this.specTarget = null;
+        this.specTarget = null; if ($('spec-loadout')) $('spec-loadout').style.display = 'none';
         const e = this.eyePos();
         cam.position.set(e[0], e[1] + 1.5, e[2]);
         cam.rotation.set(L.pitch, L.yaw, 0);

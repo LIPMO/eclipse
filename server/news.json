@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.56.0",
+    "date": "2026-11-28",
+    "title": "Zone rapide et spectateur complet",
+    "items": [
+      "Battle Royale : zone beaucoup plus rapide, une partie dure moins de 3 minutes (dirigeable compris). La dernière zone se ferme complètement.",
+      "Spectateur : tu vois l'arme en main du joueur suivi (avec son skin), ses tirs (recul, flamme) et son équipement (PV, armure, armes)."
+    ]
+  },
+  {
     "version": "1.55.0",
     "date": "2026-11-28",
     "title": "Correctif du dirigeable",

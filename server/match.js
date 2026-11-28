@@ -1834,7 +1834,7 @@ export class Match {
       if (p.isBot && !specTargets.has(p.id)) continue;
       const list = [];
       if (!p.isBot) for (const q of this.players.values()) {
-        if (q === p || !this.isEnemy(p, q)) { list.push(priv.get(q.id)); continue; }
+        if (q === p || !this.isEnemy(p, q) || (!p.alive && p.specId === q.id && q.alive && !this.specAllies(p).length)) { list.push(priv.get(q.id)); continue; }
         if (!q.alive) { list.push(pub.get(q.id)); continue; }
         const vis = this.visibility(p, q, T);
         if (vis === 'full') list.push(pub.get(q.id));

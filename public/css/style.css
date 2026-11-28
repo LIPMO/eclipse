@@ -1496,3 +1496,9 @@ body.emoting #crosshair { visibility: hidden; }
 #knife-pick .kp-btn:hover { border-color: rgba(162,89,255,.6); } #knife-pick .kp-btn.on { background: rgba(162,89,255,.25); border-color: rgba(162,89,255,.9); }
 
 #slots .pot.nd { border-color: rgba(255,138,61,.55) !important; color: #ffd2b0; }
+
+/* équipement du joueur suivi en spectateur (1.56) */
+#spec-loadout { position: absolute; right: 24px; bottom: 120px; min-width: 170px; padding: 10px 14px; border-radius: 10px; background: rgba(10,8,22,.7); border: 1px solid rgba(255,255,255,.15);
+  font-family: var(--head); letter-spacing: .06em; text-align: right; pointer-events: none; }
+#spec-loadout .sl-hp b { font-size: 26px; color: #3dffa8; } #spec-loadout .sl-hp span { color: #9fd3ff; font-size: 16px; }
+#spec-loadout .sl-w { font-size: 15px; } #spec-loadout .sl-w2 { font-size: 12px; opacity: .7; }
