@@ -1,6 +1,7 @@
 // Cartes originales décrites en ASCII.
 // Légende : '#' ou ' ' mur | '.' sol | 'c' caisse basse | 'C' caisse haute
 //           'A' / 'B' zone de pose | 'T' spawn attaquants | 'D' spawn défenseurs | 'H' coffre (Battle Royale)
+import { indexBoxes } from './physics.js';
 export const CELL = 4;
 export const WALL_H = 9;
 export const CRATE_LOW = 1.2;
@@ -450,7 +451,7 @@ export function parseMap(id) {
     return [x / cells.length, z / cells.length];
   };
   const map = {
-    id, name: raw.name, subtitle: raw.subtitle, theme: raw.theme, small: !!raw.small, w, h, grid, boxes, crates, spawns, floor, chests, disp: raw.disp || null,
+    id, name: raw.name, subtitle: raw.subtitle, theme: raw.theme, small: !!raw.small, w, h, grid, boxes: indexBoxes(boxes), crates, spawns, floor, chests, disp: raw.disp || null,
     sites: { A: { cells: sites.A, center: center(sites.A) }, B: { cells: sites.B, center: center(sites.B) } },
     size: [w * CELL, h * CELL],
     cellAt(x, z) { return ch(Math.floor(x / CELL), Math.floor(z / CELL)); },

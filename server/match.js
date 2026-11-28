@@ -1,7 +1,7 @@
 // Logique de partie autoritaire côté serveur
 import { brTeamSize, WEAPONS, AGENTS, ROUND, FFA, DUEL, PLAYER, MOVE, TICK_RATE, ARMOR, REWARDS, sideOf, AGENT_ORDER, isFfa, isLastStand, BR, GUN_LADDER, KIT, WEAPON_RULES, cleanCustomOpts, SNAP_EVERY, STATS_EVERY, KNIFE_THROW, lossBonus, knifePower, TIMEOUT, reloadTime, partialShells, FALL, BASH } from '../shared/data.js';
 import { parseMap, CELL } from '../shared/maps.js';
-import { raycastBoxes, rayAABB, raySphere, hitboxes, norm, groundHeight, depenetrate } from '../shared/physics.js';
+import { raycastT, indexBoxes, raycastBoxes, rayAABB, raySphere, hitboxes, norm, groundHeight, depenetrate } from '../shared/physics.js';
 import { BotBrain } from './bot.js';
 import { WEAPON_UNLOCK } from '../shared/progress.js';
 // retard de la retransmission pour les amis spectateurs (ms)
@@ -31,6 +31,8 @@ function rayExit(o, d, min, max) {
 }
 
 const T_NADE_CD = (p, T) => T - (p.nadeT || -9) < 0.9; // une grenade toutes les 0,9 s
+const LOS_EYES = new Float64Array(9), LOS_PTS = new Float64Array(27), LOS_O = [0, 0, 0], LOS_D = [0, 0, 0];
+
 export class Match {
   constructor(room, io) {
     this.room = room;
@@ -189,7 +191,7 @@ export class Match {
   eye(p) { return [p.pos[0], p.pos[1] + (p.crouch ? PLAYER.eyeCrouch : PLAYER.eye), p.pos[2]]; }
 
   allBoxes() {
-    if (!this.wallBoxesCache) this.wallBoxesCache = this.map.boxes.concat(this.walls);
+    if (!this.wallBoxesCache) this.wallBoxesCache = indexBoxes(this.map.boxes.concat(this.walls)); // 1.60 : grille spatiale
     return this.wallBoxesCache;
   }
 
@@ -1721,7 +1723,11 @@ export class Match {
     const e = this.eye(viewer);
     const v = viewer.snapVel || [0, 0];
     // 1.34 : anticipation plus longue (latence + affichage différé) et regard depuis les deux côtés de la tête
-    const eyes = [e, [e[0] + v[0] * 0.25, e[1], e[2] + v[1] * 0.25], [e[0] + v[0] * 0.12, e[1], e[2] + v[1] * 0.12]];
+    // 1.60 : mêmes 3 yeux × 9 points qu'avant, mais sans créer de tableaux (le serveur fait des milliers de tests par seconde)
+    const E = LOS_EYES, P = LOS_PTS, o = LOS_O, nd = LOS_D;
+    E[0] = e[0]; E[1] = e[1]; E[2] = e[2];
+    E[3] = e[0] + v[0] * 0.25; E[4] = e[1]; E[5] = e[2] + v[1] * 0.25;
+    E[6] = e[0] + v[0] * 0.12; E[7] = e[1]; E[8] = e[2] + v[1] * 0.12;
     const h = q.crouch ? PLAYER.hCrouch : PLAYER.h;
     const qv = q.snapVel || [0, 0];
     const dx = q.pos[0] - e[0], dz = q.pos[2] - e[2];
@@ -1730,24 +1736,27 @@ export class Match {
     if (dist < 5) return true;
     if (dist > 220) return false; // 1.34 : avant 95 m, les grandes cartes (≈ 130 m) avaient des ennemis invisibles au loin
     const px = -dz / dist * 0.55, pz = dx / dist * 0.55; // décalage latéral (épaules)
-    const pts = [
-      [q.pos[0], q.pos[1] + h - 0.15, q.pos[2]], [q.pos[0], q.pos[1] + h * 0.55, q.pos[2]], [q.pos[0], q.pos[1] + 0.3, q.pos[2]],
-      [q.pos[0] + px, q.pos[1] + h * 0.6, q.pos[2] + pz], [q.pos[0] - px, q.pos[1] + h * 0.6, q.pos[2] - pz],
-      [q.pos[0] + qv[0] * 0.2, q.pos[1] + h * 0.6, q.pos[2] + qv[1] * 0.2],
-      // 1.34 : côtés de la tête et position anticipée de la tête (un ennemi qui sort d'un angle apparaît à temps)
-      [q.pos[0] + px * 0.5, q.pos[1] + h - 0.12, q.pos[2] + pz * 0.5], [q.pos[0] - px * 0.5, q.pos[1] + h - 0.12, q.pos[2] - pz * 0.5],
-      [q.pos[0] + qv[0] * 0.3, q.pos[1] + h - 0.15, q.pos[2] + qv[1] * 0.3],
-    ];
+    const x = q.pos[0], y = q.pos[1], z = q.pos[2];
+    const set = (k, a, b, c) => { P[k * 3] = a; P[k * 3 + 1] = b; P[k * 3 + 2] = c; };
+    set(0, x, y + h - 0.15, z); set(1, x, y + h * 0.55, z); set(2, x, y + 0.3, z);
+    set(3, x + px, y + h * 0.6, z + pz); set(4, x - px, y + h * 0.6, z - pz);
+    set(5, x + qv[0] * 0.2, y + h * 0.6, z + qv[1] * 0.2);
+    // 1.34 : côtés de la tête et position anticipée de la tête (un ennemi qui sort d'un angle apparaît à temps)
+    set(6, x + px * 0.5, y + h - 0.12, z + pz * 0.5); set(7, x - px * 0.5, y + h - 0.12, z - pz * 0.5);
+    set(8, x + qv[0] * 0.3, y + h - 0.15, z + qv[1] * 0.3);
     const boxes = this.allBoxes();
-    for (const o of eyes) for (const t of pts) {
-      const dir = [t[0] - o[0], t[1] - o[1], t[2] - o[2]];
-      const len = Math.hypot(...dir);
-      if (len < 0.01) return true;
-      const nd = [dir[0] / len, dir[1] / len, dir[2] / len];
-      if (raycastBoxes(o, nd, len, boxes).t < len - 0.25) continue;
-      let smoked = false;
-      for (const sm of this.smokes) if (raySphere(o, nd, sm.pos, sm.r * 0.9) < len) { smoked = true; break; }
-      if (!smoked) return true;
+    for (let a = 0; a < 9; a += 3) {
+      o[0] = E[a]; o[1] = E[a + 1]; o[2] = E[a + 2];
+      for (let b = 0; b < 27; b += 3) {
+        const d0 = P[b] - o[0], d1 = P[b + 1] - o[1], d2 = P[b + 2] - o[2];
+        const len = Math.hypot(d0, d1, d2);
+        if (len < 0.01) return true;
+        nd[0] = d0 / len; nd[1] = d1 / len; nd[2] = d2 / len;
+        if (raycastT(o, nd, len, boxes) < len - 0.25) continue;
+        let smoked = false;
+        for (const sm of this.smokes) if (raySphere(o, nd, sm.pos, sm.r * 0.9) < len) { smoked = true; break; }
+        if (!smoked) return true;
+      }
     }
     return false;
   }

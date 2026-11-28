@@ -225,6 +225,8 @@ const connPerIp = new Map();
 const wss = new WebSocketServer({
   server, path: '/ws',
   maxPayload: 16 * 1024, // la bibliothèque accepte 100 Mo par défaut : déni de service possible
+  // 1.60 : compression des messages (les instantanés de partie en JSON passent de ~1,6 Ko à quelques centaines d'octets)
+  perMessageDeflate: { threshold: 256, zlibDeflateOptions: { level: 1, memLevel: 7 }, serverMaxWindowBits: 13, clientNoContextTakeover: true, concurrencyLimit: 16 },
   verifyClient: (info, cb) => {
     const ip = Admin.ipOf(info.req);
     if (!originAllowed(info.req, ALLOWED_ORIGINS)) { admin.log('securite', `Connexion refusée (origine ${info.origin}) depuis ${ip}`); return cb(false, 403, 'Origine refusée'); }

@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.60.0",
+    "date": "2026-11-28",
+    "title": "Optimisation : moins de lag, moins de freezes",
+    "items": [
+      "Réseau : les données de partie sont maintenant compressées, environ 12 fois moins de données échangées (≈ 4 Ko/s au lieu de 50 Ko/s). Gros gain pour les connexions faibles et le Wi-Fi.",
+      "Serveur : le calcul de qui voit qui est 7 fois plus rapide, et les tirs et collisions ne testent plus que les murs proches. Le serveur tient beaucoup mieux les parties pleines.",
+      "Jeu : les shaders (parachute, armes ramassées, skins, grenades, effets) sont préparés au chargement, ce qui supprime les petits gels quand ils apparaissaient pour la première fois.",
+      "Jeu : les collisions et les tirs sont plus rapides à calculer, et les coffres et distributeurs ne sont plus recalculés à chaque image.",
+      "Correction de petites fuites de mémoire (grenades, couteaux lancés, traînées de balles) dans les longues parties."
+    ]
+  },
+  {
     "version": "1.59.0",
     "date": "2026-11-28",
     "title": "BELLEVUE : la plus grande carte du jeu",

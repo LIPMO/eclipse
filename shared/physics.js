@@ -7,9 +7,52 @@ export function overlaps(p, hw, h, b) {
          p[2] + hw > b.min[2] && p[2] - hw < b.max[2];
 }
 
+// 1.60 : grille spatiale (XZ) pour ne tester que les boîtes proches au lieu de toutes (220 sur BELLEVUE).
+// Purement une optimisation : les résultats sont identiques à la recherche exhaustive (même boîte touchée, même ordre).
+const GRID = 8, GEPS = 1e-3;
+export function indexBoxes(boxes) {
+  if (!Array.isArray(boxes) || boxes.length < 24) return boxes;
+  let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+  for (const b of boxes) { if (b.min[0] < x0) x0 = b.min[0]; if (b.min[2] < z0) z0 = b.min[2]; if (b.max[0] > x1) x1 = b.max[0]; if (b.max[2] > z1) z1 = b.max[2]; }
+  x0 -= 1; z0 -= 1; x1 += 1; z1 += 1;
+  const nx = Math.max(1, Math.ceil((x1 - x0) / GRID)), nz = Math.max(1, Math.ceil((z1 - z0) / GRID));
+  const cells = Array.from({ length: nx * nz }, () => []);
+  const ci = (v, o, n) => Math.min(n - 1, Math.max(0, Math.floor((v - o) / GRID)));
+  boxes.forEach((b, k) => {
+    for (let j = ci(b.min[2] - GEPS, z0, nz); j <= ci(b.max[2] + GEPS, z0, nz); j++)
+      for (let i = ci(b.min[0] - GEPS, x0, nx); i <= ci(b.max[0] + GEPS, x0, nx); i++) cells[j * nx + i].push(k);
+  });
+  Object.defineProperty(boxes, '_grid', { value: { x0, z0, nx, nz, cells, n: boxes.length, stamp: new Uint32Array(boxes.length), q: 0 }, configurable: true, writable: true, enumerable: false });
+  return boxes;
+}
+function gridOf(boxes) { const g = boxes && boxes._grid; return g && g.n === boxes.length ? g : null; }
+function nextStamp(g) { if (++g.q > 4e9) { g.stamp.fill(0); g.q = 1; } return g.q; }
+// boîtes pouvant toucher la zone [x0..x1] × [z0..z1], dans l'ordre d'origine
+export function boxesNear(boxes, x0, z0, x1, z1) {
+  const g = gridOf(boxes); if (!g) return boxes;
+  const i0 = Math.max(0, Math.floor((x0 - g.x0) / GRID)), i1 = Math.min(g.nx - 1, Math.floor((x1 - g.x0) / GRID));
+  const j0 = Math.max(0, Math.floor((z0 - g.z0) / GRID)), j1 = Math.min(g.nz - 1, Math.floor((z1 - g.z0) / GRID));
+  if (!(i1 >= i0 && j1 >= j0)) return [];
+  if ((i1 - i0 + 1) * (j1 - j0 + 1) * 3 > g.nx * g.nz) return boxes;
+  const q = nextStamp(g), ks = [];
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) for (const k of g.cells[j * g.nx + i]) if (g.stamp[k] !== q) { g.stamp[k] = q; ks.push(k); }
+  ks.sort((a, b) => a - b);
+  return ks.map(k => boxes[k]);
+}
+
 // Déplace pos (vec3, pieds) selon vel*dt avec collisions AABB. Retourne onGround.
 export function collideMove(pos, vel, dt, boxes, hw = PLAYER.hw, h = PLAYER.h) {
   const speed = Math.hypot(vel[0], vel[1], vel[2]);
+  if (gridOf(boxes)) {
+    // 1.60 : seulement les boîtes proches ; si le joueur sort de la zone (cas d'un joueur coincé), on refait le calcul complet
+    const r = hw + speed * dt + 0.5, lim = r - hw - 0.01, p0 = pos.slice(), v0 = vel.slice();
+    const og = moveIn(pos, vel, dt, boxesNear(boxes, pos[0] - r, pos[2] - r, pos[0] + r, pos[2] + r), hw, h, speed, p0, lim);
+    if (og !== null) return og;
+    pos[0] = p0[0]; pos[1] = p0[1]; pos[2] = p0[2]; vel[0] = v0[0]; vel[1] = v0[1]; vel[2] = v0[2];
+  }
+  return moveIn(pos, vel, dt, boxes, hw, h, speed, null, 0);
+}
+function moveIn(pos, vel, dt, boxes, hw, h, speed, p0, lim) {
   const steps = Math.max(1, Math.ceil((speed * dt) / 0.3));
   const sdt = dt / steps;
   let onGround = false;
@@ -18,6 +61,7 @@ export function collideMove(pos, vel, dt, boxes, hw = PLAYER.hw, h = PLAYER.h) {
       const d = vel[axis] * sdt;
       if (!d) continue;
       pos[axis] += d;
+      if (p0 && (Math.abs(pos[0] - p0[0]) > lim || Math.abs(pos[2] - p0[2]) > lim)) return null;
       for (const b of boxes) {
         if (!overlaps(pos, hw, h, b)) continue;
         if (axis === 1) {
@@ -33,7 +77,9 @@ export function collideMove(pos, vel, dt, boxes, hw = PLAYER.hw, h = PLAYER.h) {
           pos[axis] = d > 0 ? b.min[axis] - ext : b.max[axis] + ext;
           vel[axis] = 0;
         }
+        if (p0 && (Math.abs(pos[0] - p0[0]) > lim || Math.abs(pos[2] - p0[2]) > lim)) return null;
       }
+      if (p0 && (Math.abs(pos[0] - p0[0]) > lim || Math.abs(pos[2] - p0[2]) > lim)) return null;
     }
     if (pos[1] <= 0) { pos[1] = 0; if (vel[1] < 0) vel[1] = 0; onGround = true; }
   }
@@ -78,15 +124,46 @@ export function rayAABB(o, d, min, max) {
   return tmin >= 0 ? tmin : 0;
 }
 
-export function raycastBoxes(o, d, maxT, boxes) {
+let castHit = null;
+// distance du premier obstacle, sans créer d'objet (utilisé des milliers de fois par seconde par le serveur)
+export function raycastT(o, d, maxT, boxes) {
   let best = maxT, hit = null;
-  for (const b of boxes) {
-    const t = rayAABB(o, d, b.min, b.max);
-    if (t < best) { best = t; hit = b; }
+  const g = gridOf(boxes);
+  const fi = g ? Math.floor((o[0] - g.x0) / GRID) : -1, fj = g ? Math.floor((o[2] - g.z0) / GRID) : -1;
+  if (g && fi >= 0 && fj >= 0 && fi < g.nx && fj < g.nz && Number.isFinite(maxT)) {
+    // parcours des cases traversées par le rayon, dans l'ordre (Amanatides & Woo)
+    let i = fi, j = fj, bestK = -1;
+    const si = d[0] > 0 ? 1 : -1, sj = d[2] > 0 ? 1 : -1;
+    const tdx = d[0] !== 0 ? GRID / Math.abs(d[0]) : Infinity, tdz = d[2] !== 0 ? GRID / Math.abs(d[2]) : Infinity;
+    let tmx = d[0] !== 0 ? (g.x0 + (i + (d[0] > 0 ? 1 : 0)) * GRID - o[0]) / d[0] : Infinity;
+    let tmz = d[2] !== 0 ? (g.z0 + (j + (d[2] > 0 ? 1 : 0)) * GRID - o[2]) / d[2] : Infinity;
+    const q = nextStamp(g);
+    for (;;) {
+      for (const k of g.cells[j * g.nx + i]) {
+        if (g.stamp[k] === q) continue; g.stamp[k] = q;
+        const b = boxes[k], t = rayAABB(o, d, b.min, b.max);
+        if (t < best || (t === best && hit && k < bestK)) { best = t; hit = b; bestK = k; }
+      }
+      const tExit = tmx < tmz ? tmx : tmz;
+      if (best < tExit || tExit >= maxT) break;
+      if (tmx < tmz) { i += si; tmx += tdx; } else { j += sj; tmz += tdz; }
+      if (i < 0 || j < 0 || i >= g.nx || j >= g.nz) break;
+    }
+  } else {
+    for (const b of boxes) {
+      const t = rayAABB(o, d, b.min, b.max);
+      if (t < best) { best = t; hit = b; }
+    }
   }
-  // sol
-  if (d[1] < 0) { const t = -o[1] / d[1]; if (t >= 0 && t < best) { best = t; hit = { kind: 'floor' }; } }
-  return { t: best, box: hit };
+  if (d[1] < 0) { const t = -o[1] / d[1]; if (t >= 0 && t < best) { best = t; hit = FLOOR_HIT; } }
+  castHit = hit;
+  return best;
+}
+const FLOOR_HIT = Object.freeze({ kind: 'floor' });
+
+export function raycastBoxes(o, d, maxT, boxes) {
+  const best = raycastT(o, d, maxT, boxes), hit = castHit;
+  return { t: best, box: hit === FLOOR_HIT ? { kind: 'floor' } : hit };
 }
 
 export function raySphere(o, d, c, r) {
@@ -124,7 +201,7 @@ export function norm(v) {
 
 export function groundHeight(x, z, y, boxes) {
   let g = 0;
-  for (const b of boxes) {
+  for (const b of boxesNear(boxes, x - GEPS, z - GEPS, x + GEPS, z + GEPS)) {
     if (x >= b.min[0] && x <= b.max[0] && z >= b.min[2] && z <= b.max[2] && b.max[1] <= y + 0.2 && b.max[1] > g) g = b.max[1];
   }
   return g;

@@ -3,9 +3,9 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { parseMap, CELL, MAP_INFO } from '/shared/maps.js';
 const MAP_NAMES = Object.fromEntries(Object.entries(MAP_INFO).map(([id, i]) => [id, i.name]));
-import { WEAPONS, AGENTS, MOVE, PLAYER, ARMOR, ROUND, isFfa, isLastStand, BR, GUN_LADDER, KIT, WEAPON_RULES, customSummary, lossBonus, knifePower, recoilX, RECOIL_PATTERNS, INTERP_DELAY, reloadTime, partialShells, BASH, SCOPE_LEVELS } from '/shared/data.js';
+import { SKINS, WEAPONS, AGENTS, MOVE, PLAYER, ARMOR, ROUND, isFfa, isLastStand, BR, GUN_LADDER, KIT, WEAPON_RULES, customSummary, lossBonus, knifePower, recoilX, RECOIL_PATTERNS, INTERP_DELAY, reloadTime, partialShells, BASH, SCOPE_LEVELS } from '/shared/data.js';
 import { tr } from './i18n.js';
-import { collideMove, overlaps, depenetrate, raycastBoxes, rayAABB, raySphere, hitboxes, dirFromAngles, norm, groundHeight } from '/shared/physics.js';
+import { indexBoxes, collideMove, overlaps, depenetrate, raycastBoxes, rayAABB, raySphere, hitboxes, dirFromAngles, norm, groundHeight } from '/shared/physics.js';
 import { setTextureQuality, envTexture, normalMapFor, buildWeapon, buildCharacter, setCharacterOpacity, animateSkins, agentIconHTML, drawMapPreview } from './models.js';
 import * as SFX from './audio.js';
 import { Fx, themeOf } from './fx.js';
@@ -105,6 +105,10 @@ const ST = () => profile.settings;
 const KB = a => keyName(profile.settings.keys[a]);
 
 export class Game {
+  // 1.60 : un objet qui ne bouge jamais n'a pas besoin de recalculer sa matrice à chaque image
+  static freeze(root, ...keep) {
+    root.traverse(o => { o.updateMatrix(); if (!keep.includes(o)) o.matrixAutoUpdate = false; });
+  }
   constructor(net, start, onExit) {
     this.net = net;
     this.onExit = onExit;
@@ -177,6 +181,7 @@ export class Game {
       const rules = customSummary(start.custom || {}, this.mode); if (rules.length) setTimeout(() => { if (!this.destroyed) this.centerMsg('PARTIE PERSO : ' + rules.join(' · '), 5); }, ev.length ? 6200 : 1800); }
     pad.attach(this);
     this.applyRoster(start.players);
+    this.warmShaders();
     $('game').classList.add('active');
     this.onResize();
     this.last = performance.now();
@@ -456,6 +461,7 @@ export class Game {
         const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.chestGlowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); glow.scale.set(2.6, 2.6, 1); glow.position.y = 0.7; c.add(glow);
         c.userData = { lid, glow, band: b1, open: false };
         S.add(c); this.chestMeshes.push(c);
+        Game.freeze(c, lid); // 1.60 : immobile (seul le couvercle tourne)
       }
       // distributeurs de soin (1.48) : borne blanche avec une croix verte lumineuse
       this.dispMeshes = [];
@@ -468,7 +474,7 @@ export class Game {
         if (!this.dispGlowTex) { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const gx = cv.getContext('2d'), gr = gx.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(61,255,168,0.8)'); gr.addColorStop(1, 'rgba(61,255,168,0)'); gx.fillStyle = gr; gx.fillRect(0, 0, 64, 64); this.dispGlowTex = new THREE.CanvasTexture(cv); }
         const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.dispGlowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); glow.scale.set(3, 3, 1); glow.position.y = 1.4; g.add(glow);
         g.userData = { glow, cross: g.children.filter(x => x.material === cross) };
-        S.add(g); this.dispMeshes.push(g);
+        S.add(g); this.dispMeshes.push(g); Game.freeze(g);
       }
       // dirigeable de départ (1.52)
       { const g = new THREE.Group(), env = new THREE.MeshStandardMaterial({ color: '#7b4dff', roughness: 0.5, metalness: 0.2, emissive: '#2a1066', emissiveIntensity: 0.4 }), cab = new THREE.MeshStandardMaterial({ color: '#e8edf2', roughness: 0.5 }), glow = new THREE.MeshBasicMaterial({ color: '#ffcf5a', toneMapped: false });
@@ -2001,7 +2007,7 @@ export class Game {
     }
     for (const [id, mesh] of this.wallMeshes) if (!wallIds.has(id)) { this.scene.remove(mesh); this.wallMeshes.delete(id); wallsChanged = true; }
     if (wallsChanged) {
-      this.boxes = this.map.boxes.concat([...this.wallMeshes.values()].map(m => m.userData.box));
+      this.boxes = indexBoxes(this.map.boxes.concat([...this.wallMeshes.values()].map(m => m.userData.box)));
       if (this.me?.al) depenetrate(this.local.pos, [...this.wallMeshes.values()].map(m => m.userData.box));
     }
     // fumées
@@ -2067,7 +2073,8 @@ export class Game {
           ring.rotation.x = -Math.PI / 2; ring.visible = false; this.scene.add(ring); m.userData.ring = ring;
         } else {
           const col = pr.k === 'frag' ? '#4a6b3a' : pr.k === 'smoke' ? '#c9d0ff' : pr.k === 'flash' ? '#ffffff' : pr.k === 'cryo' ? '#9ee7ff' : '#ff8a3d';
-          m = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 1.2 }));
+          Game.nadeGeo = Game.nadeGeo || new THREE.SphereGeometry(0.11, 10, 8);
+          m = new THREE.Mesh(Game.nadeGeo, new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 1.2 }));
         }
         m.position.set(...pr.p);
         this.scene.add(m); this.projMeshes.set(pr.i, m);
@@ -2075,7 +2082,7 @@ export class Game {
       m.userData.target = pr.p; m.userData.stopped = !!pr.s;
       if (m.userData.ring) { m.userData.ring.visible = !!pr.s; if (pr.s) m.userData.ring.position.set(pr.p[0], groundHeight(pr.p[0], pr.p[2], pr.p[1] + 0.1, this.map.boxes) + 0.04, pr.p[2]); }
     }
-    for (const [id, m] of this.projMeshes) if (!projIds.has(id)) { this.scene.remove(m); if (m.userData.ring) this.scene.remove(m.userData.ring); this.projMeshes.delete(id); }
+    for (const [id, m] of this.projMeshes) if (!projIds.has(id)) { this.scene.remove(m); if (m.userData.ring) { this.scene.remove(m.userData.ring); m.userData.ring.geometry.dispose(); } if (m.userData.knife) m.traverse(o => o.geometry?.dispose()); this.projMeshes.delete(id); } // 1.60 : géométries libérées (les matériaux, eux, gardent leur shader compilé)
     // armes au sol
     const dropIds = new Set((s.drops || []).map(d => d.i));
     for (const d of s.drops || []) {
@@ -2132,7 +2139,9 @@ export class Game {
   addTracer(a, b) {
     const len = a.distanceTo(b);
     if (len < 0.5) return;
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.018, len), new THREE.MeshBasicMaterial({ color: '#fff2c0', transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
+    Game.tracerGeo = Game.tracerGeo || new THREE.BoxGeometry(0.018, 0.018, 1); // 1.60 : géométrie partagée (avant : une par balle)
+    const mesh = new THREE.Mesh(Game.tracerGeo, new THREE.MeshBasicMaterial({ color: '#fff2c0', transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
+    mesh.scale.z = len;
     mesh.position.copy(a).lerp(b, 0.5);
     mesh.lookAt(b);
     this.scene.add(mesh);
@@ -2349,8 +2358,43 @@ export class Game {
     this.net.send('slide');
   }
 
+  // 1.60 : compile à l'avance les shaders qui n'apparaissent qu'en cours de partie (parachute, armes ramassées, grenades,
+  // anneaux de rareté, impacts…). Sinon chaque premier affichage provoque un gel de 50 à 100 ms.
+  warmShaders() {
+    try {
+      const geo = new THREE.BoxGeometry(0.05, 0.05, 0.05), tex = this.softTex || null, add = THREE.AdditiveBlending, DS = THREE.DoubleSide;
+      const mats = [
+        new THREE.MeshStandardMaterial({ side: DS, roughness: 0.7 }),
+        new THREE.MeshStandardMaterial({ color: '#fff', emissive: '#fff', emissiveIntensity: 1.2 }),
+        new THREE.MeshStandardMaterial({ color: '#fff', emissive: '#fff', emissiveIntensity: 0.35, transparent: true, opacity: 0.8 }),
+        new THREE.MeshBasicMaterial({ color: '#fff' }),
+        new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.5, side: DS, depthWrite: false }),
+        new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.5, side: DS, depthWrite: false, blending: add }),
+        new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.5, depthWrite: false, blending: add }),
+      ];
+      if (tex) mats.push(new THREE.MeshStandardMaterial({ map: tex }), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, blending: add }));
+      const world = new THREE.Group(), vm = new THREE.Group(); world.position.set(0, -200, 0); vm.position.set(0, -200, 0);
+      for (const m of mats) world.add(new THREE.Mesh(geo, m));
+      if (tex) world.add(new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, blending: add })));
+      const built = [];
+      for (const model of new Set(Object.values(WEAPONS).map(w => w.model).filter(Boolean))) {
+        const skin = profile.equipped?.[Object.keys(WEAPONS).find(k => WEAPONS[k].model === model)] || 'default';
+        for (const grp of [world, vm]) { try { const w = buildWeapon(model, skin); grp.add(w); built.push(w); } catch { /* modèle inconnu */ } }
+      }
+      // variantes de skins : motif simple, motif lumineux, animé (les bots et les autres joueurs en ont de toutes sortes)
+      const firstModel = Object.values(WEAPONS).find(w => w.model)?.model;
+      const pick = f => SKINS.find(f)?.id;
+      for (const sk of [pick(k => k.pattern && !k.glow), pick(k => k.pattern && k.glow), pick(k => k.glow && !k.pattern), pick(k => k.animated)].filter(Boolean))
+        for (const grp of [world, vm]) { try { const w = buildWeapon(firstModel, sk); grp.add(w); built.push(w); } catch { /* */ } }
+      this.scene.add(world); this.vmScene?.add(vm);
+      const done = () => { this.scene.remove(world); this.vmScene?.remove(vm); geo.dispose(); for (const w of built) w.traverse(o => o.geometry?.dispose()); };
+      const jobs = [this.renderer.compileAsync(this.scene, this.camera)];
+      if (this.vmScene && this.vmCam) jobs.push(this.renderer.compileAsync(this.vmScene, this.vmCam));
+      Promise.all(jobs).then(done, done);
+    } catch (e) { console.warn('warmShaders', e); }
+  }
   openChestMesh(c) {
-    c.userData.open = true; c.userData.lid.rotation.x = -1.9; c.userData.glow.visible = false;
+    c.userData.open = true; c.userData.lid.rotation.x = -1.9; c.userData.lid.updateMatrix(); c.userData.glow.visible = false;
     c.userData.band.material = c.userData.band.material.clone(); c.userData.band.material.emissiveIntensity = 0.05;
   }
   // petite boutique du Battle Royale (1.48) : seulement du soin, payé avec l'argent des coffres et des éliminations
@@ -2542,7 +2586,7 @@ export class Game {
 
   updateEffects(dt, now) {
     for (const t of this.tracers) { t.t -= dt; t.mesh.material.opacity = Math.max(0, t.t / 0.07); }
-    this.tracers = this.tracers.filter(t => { if (t.t <= 0) { this.scene.remove(t.mesh); t.mesh.geometry.dispose(); return false; } return true; });
+    this.tracers = this.tracers.filter(t => { if (t.t <= 0) { this.scene.remove(t.mesh); return false; } return true; });
     for (const p of this.particles) { p.t -= dt; const k = p.t / p.life; p.sp.material.opacity = k; p.sp.scale.setScalar(p.size * (1.5 - k * 0.5)); }
     this.particles = this.particles.filter(p => { if (p.t <= 0) { this.scene.remove(p.sp); return false; } return true; });
     if (this.flashT > 0) { this.flashT -= dt; if (this.flashT <= 0) { this.vmFlash.visible = false; } }
