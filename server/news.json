@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.57.0",
+    "date": "2026-11-28",
+    "title": "Tournois : Battle Royale, choix de la carte, gestion complète",
+    "items": [
+      "Tournois en Battle Royale (solo, duo, escouades) : série de 1 à 5 parties, points selon la place (12 pour le 1er) et 2 par élimination, classement en direct dans l'onglet TOURNOIS.",
+      "Chaque tournoi a sa carte : une carte précise ou aléatoire, pour les duels comme pour le Battle Royale.",
+      "Administration : inscrire n'importe quel joueur (même tournoi complet ou niveau trop bas), retirer ou disqualifier, modifier le tournoi (nom, mode, carte, places, parties, récompense, départ), verrouiller les inscriptions, relancer un match ou une partie, lancer une partie BR avec les présents, ajuster les points, dupliquer, envoyer un message aux participants."
+    ]
+  },
+  {
     "version": "1.56.0",
     "date": "2026-11-28",
     "title": "Zone rapide et spectateur complet",

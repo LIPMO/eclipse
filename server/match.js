@@ -427,7 +427,7 @@ export class Match {
       const brBonus = this.mode === 'br' ? Math.max(0, 9 - (p.place || 1)) * 20 : 0; // classement : 160 Éclats au 1er … 20 au 8e
       rewards[p.id] = Math.round((REWARDS.matchPlayed + p.kills * REWARDS.kill + p.roundsWon * REWARDS.roundWin + (won ? REWARDS.matchWin : 0) + brBonus) * (this.io.rewardMul ? this.io.rewardMul() : 1));
       results.push({
-        id: p.id, account: p.account, name: p.name, team: p.team, reward: rewards[p.id], won, kills: p.kills, deaths: p.deaths, assists: p.assists, score: p.score,
+        id: p.id, account: p.account, name: p.name, team: p.team, reward: rewards[p.id], won, place: this.mode === 'br' ? (p.place || 1) : undefined, kills: p.kills, deaths: p.deaths, assists: p.assists, score: p.score,
         mode: this.mode, mapId: this.map.id, agent: p.agent, dmg: p.dmg, hsKills: p.hsKills, knifeKills: p.knifeKills, shots: p.shots, hits: p.hits,
         plants: p.plants, defuses: p.defuses, aces: p.aces, multi3: p.multi3, abilities: p.abilities, ults: p.ults, roundsWon: p.roundsWon,
         mvp: mvp === p, duration: this.time, weaponKills: p.weaponKills, bestStreak: p.bestStreak, slides: p.slides || 0, adsShots: p.adsShots || 0, others: [...this.players.values()].filter(q => q !== p && !q.isBot && q.account).map(q => q.account), scoreLine: p.team === 'beta' ? scoreLine.split('-').reverse().join('-') : scoreLine,

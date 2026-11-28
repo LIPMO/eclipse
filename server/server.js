@@ -1072,11 +1072,13 @@ const parties = new Parties({ accounts, clients, rooms, send, joinRoom, pushRoom
 social.parties = parties;
 // salon d'un match de tournoi : privé, sans bots, réservé aux deux joueurs du match
 function createTourRoom(t, m, name) {
-  const maps = allowedMaps('duel');
+  // 1.57 : mode et carte choisis par l'administration (duel en tableau, ou Battle Royale en série de parties)
+  const br = /^br/.test(t.mode || ''), mode = br ? t.mode : 'duel', maps = allowedMaps(mode);
+  const mapId = maps.includes(t.map) ? t.map : maps[(Math.random() * maps.length) | 0];
   const room = {
-    id: 'r' + (nextId++), name: name.slice(0, 60), hostId: null, mapId: maps[(Math.random() * maps.length) | 0], mode: 'duel', quick: false,
-    target: t.target, difficulty: 'normal', maxPlayers: 2, state: 'lobby', members: new Map(), match: null, private: true, code: null,
-    tournament: { tid: t.id, match: m.id, players: [m.p1, m.p2] },
+    id: 'r' + (nextId++), name: name.slice(0, 60), hostId: null, mapId, mode, quick: false,
+    target: br ? 1 : t.target, difficulty: 'normal', maxPlayers: br ? MODE_CFG[mode].max : 2, state: 'lobby', members: new Map(), match: null, private: true, code: null,
+    tournament: { tid: t.id, match: m.id, players: br ? t.players.slice() : [m.p1, m.p2], br },
   };
   rooms.set(room.id, room);
   return room;

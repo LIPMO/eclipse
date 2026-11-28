@@ -1502,3 +1502,8 @@ body.emoting #crosshair { visibility: hidden; }
   font-family: var(--head); letter-spacing: .06em; text-align: right; pointer-events: none; }
 #spec-loadout .sl-hp b { font-size: 26px; color: #3dffa8; } #spec-loadout .sl-hp span { color: #9fd3ff; font-size: 16px; }
 #spec-loadout .sl-w { font-size: 15px; } #spec-loadout .sl-w2 { font-size: 12px; opacity: .7; }
+
+/* tournois Battle Royale (1.57) */
+.tr-games { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; } .tr-g { padding: 4px 10px; border-radius: 99px; background: rgba(255,255,255,.06); font-size: 12px; }
+.tr-g.st-ready, .tr-g.st-playing { background: rgba(162,89,255,.3); } .tr-g.st-done { opacity: .6; }
+.tr-stand { width: 100%; border-collapse: collapse; } .tr-stand td, .tr-stand th { padding: 6px 8px; border-bottom: 1px solid rgba(255,255,255,.06); text-align: left; } .tr-stand tr.me td { color: var(--gold, #ffd23f); }

@@ -1681,6 +1681,42 @@ const ACTIONS = {
     try { this.ctx.tournaments.setWinner(t, body.match, body.name, user.name); } catch (e) { fail(e.message); }
     return { _detail: `${t.name} · ${body.match} → ${body.name}` };
   } },
+  'tournament/update': { level: 2, post: true, label: 'Tournoi modifié', fn({ body }) {
+    const t = this.ctx.tournaments.get(String(body.id || '')); if (!t) fail('Tournoi introuvable', 404);
+    try { this.ctx.tournaments.update(t, body); } catch (e) { fail(e.message); } return { _detail: t.name };
+  } },
+  'tournament/addPlayer': { level: 1, post: true, label: 'Joueur inscrit au tournoi', fn({ body }) {
+    const t = this.ctx.tournaments.get(String(body.id || '')); if (!t) fail('Tournoi introuvable', 404);
+    let n; try { n = this.ctx.tournaments.addPlayer(t, body.name); } catch (e) { fail(e.message); } return { _detail: `${t.name} + ${n}` };
+  } },
+  'tournament/removePlayer': { level: 1, post: true, label: 'Joueur retiré du tournoi', fn({ body, user }) {
+    const t = this.ctx.tournaments.get(String(body.id || '')); if (!t) fail('Tournoi introuvable', 404);
+    try { this.ctx.tournaments.removePlayer(t, body.name, user.name); } catch (e) { fail(e.message); } return { _detail: `${t.name} − ${body.name}` };
+  } },
+  'tournament/resetMatch': { level: 1, post: true, label: 'Match de tournoi relancé', fn({ body, user }) {
+    const t = this.ctx.tournaments.get(String(body.id || '')); if (!t) fail('Tournoi introuvable', 404);
+    try { this.ctx.tournaments.resetMatch(t, body.match, user.name); } catch (e) { fail(e.message); } return { _detail: `${t.name} · ${body.match || 'partie'}` };
+  } },
+  'tournament/forceGame': { level: 1, post: true, label: 'Partie de tournoi lancée', fn({ body }) {
+    const t = this.ctx.tournaments.get(String(body.id || '')); if (!t) fail('Tournoi introuvable', 404);
+    try { this.ctx.tournaments.forceGame(t); } catch (e) { fail(e.message); } return { _detail: t.name };
+  } },
+  'tournament/points': { level: 2, post: true, label: 'Points de tournoi ajustés', fn({ body }) {
+    const t = this.ctx.tournaments.get(String(body.id || '')); if (!t) fail('Tournoi introuvable', 404);
+    try { this.ctx.tournaments.adjustPoints(t, body.name, body.delta); } catch (e) { fail(e.message); } return { _detail: `${t.name} · ${body.name} ${body.delta}` };
+  } },
+  'tournament/lock': { level: 1, post: true, label: 'Inscriptions du tournoi', fn({ body }) {
+    const t = this.ctx.tournaments.get(String(body.id || '')); if (!t) fail('Tournoi introuvable', 404);
+    try { this.ctx.tournaments.setLocked(t, !!body.locked); } catch (e) { fail(e.message); } return { _detail: `${t.name} : ${body.locked ? 'verrouillées' : 'ouvertes'}` };
+  } },
+  'tournament/duplicate': { level: 2, post: true, label: 'Tournoi dupliqué', fn({ body, user }) {
+    const t = this.ctx.tournaments.get(String(body.id || '')); if (!t) fail('Tournoi introuvable', 404);
+    const c = this.ctx.tournaments.duplicate(t, user.name); return { id: c.id, _detail: c.name };
+  } },
+  'tournament/message': { level: 1, post: true, label: 'Message aux participants', fn({ body, user }) {
+    const t = this.ctx.tournaments.get(String(body.id || '')); if (!t) fail('Tournoi introuvable', 404);
+    let n; try { n = this.ctx.tournaments.message(t, body.text, user.name); } catch (e) { fail(e.message); } return { count: n, _detail: t.name };
+  } },
   'tournament/delete': { level: 2, post: true, label: 'Tournoi supprimé', fn({ body }) {
     const t = this.ctx.tournaments.get(String(body.id || '')); if (!t) fail('Tournoi introuvable', 404);
     try { this.ctx.tournaments.remove(t); } catch (e) { fail(e.message); }

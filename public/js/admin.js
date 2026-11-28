@@ -1,3 +1,7 @@
+const TOUR_MAPS = [['random', 'Aléatoire'], ['ville', 'BOURG (BR)'], ['vallee', 'VALLÉE (BR)'], ['dune', 'DUNE'], ['neon', 'NÉON'], ['glacier', 'GLACIER'], ['temple', 'TEMPLE'], ['fosse', 'FOSSE'], ['cube', 'CUBE'], ['igloo', 'IGLOO']];
+const TMODE = { duel: 'Duel 1v1 (tableau)', br: 'Battle Royale solo', br2: 'BR Duo', br4: 'BR Escouades' };
+const tMapName = t => t.map && t.map !== 'random' ? (t.map) : 'carte aléatoire';
+const tFormat = t => /^br/.test(t.mode || '') ? `${TMODE[t.mode]} · ${t.target} partie(s) · ${tMapName(t)}` : `Duel 1v1 · premier à ${t.target} manches · ${tMapName(t)}`;
 // Panneau d'administration ECLIPSE
 import { AGENTS, SKINS, WEAPONS, isFfa } from '/shared/data.js';
 import { masteryOf } from '/shared/progress.js';
@@ -573,17 +577,24 @@ const VIEWS = {
   tournaments: {
     title: 'Tournois', live: true,
     async load() { S.tours = (await api('tournaments')).list; },
-    render() { return `<div class="toolbar">${lvl() >= 2 ? '<button class="btn" data-act="tourCreate">＋ Nouveau tournoi</button>' : ''}<span class="muted small">Duels 1v1 à élimination directe. Les joueurs s'inscrivent dans l'onglet TOURNOIS du jeu ; chaque match ouvre un salon privé réservé aux deux joueurs. Absent 5 min ou départ en cours de match = forfait.</span></div><div id="list"></div>`; },
+    render() { return `<div class="toolbar">${lvl() >= 2 ? '<button class="btn" data-act="tourCreate">＋ Nouveau tournoi</button>' : ''}<span class="muted small">Duel 1v1 en tableau, ou Battle Royale (solo, duo, escouades) en série de parties avec classement aux points. Choix de la carte, inscriptions par toi ou par les joueurs, gestion complète de chaque tournoi.</span></div><div id="list"></div>`; },
     update() {
       const ST = { open: 'Inscriptions', running: 'En cours', done: 'Terminé', cancelled: 'Annulé' };
       $('list').innerHTML = (S.tours || []).map(t => `<div class="card" style="margin-bottom:14px"><div class="toolbar" style="margin:0 0 8px"><h3 style="margin:0">${h(t.name)}</h3><span class="badge">${ST[t.status]}</span>
-          <span class="muted small">${t.count}/${t.size} joueurs · premier à ${t.target} manches · ${t.prize} Éclats${t.minLevel > 1 ? ` · niv. ${t.minLevel}+` : ''} · créé par ${h(t.by || '?')} le ${fmtDate(t.created)}${t.startAt && t.status === 'open' ? ` · départ ${fmtDate(t.startAt)}` : ''}</span><span class="grow"></span>
+          <span class="muted small">${t.count}/${t.size} joueurs · ${tFormat(t)} · ${t.prize} Éclats${t.locked ? ' · <b>inscriptions verrouillées</b>' : ''}${t.minLevel > 1 ? ` · niv. ${t.minLevel}+` : ''} · créé par ${h(t.by || '?')} le ${fmtDate(t.created)}${t.startAt && t.status === 'open' ? ` · départ ${fmtDate(t.startAt)}` : ''}</span><span class="grow"></span>
           ${lvl() >= 2 && t.status === 'open' ? `<button class="btn small" data-act="tourStart" data-id="${h(t.id)}">Lancer maintenant</button>` : ''}
+          ${lvl() >= 2 && t.status !== 'cancelled' ? `<button class="btn small" data-act="tourEdit" data-id="${h(t.id)}">Modifier</button>` : ''}
+          ${(t.status === 'open' || (t.status === 'running' && /^br/.test(t.mode || ''))) ? `<button class="btn small" data-act="tourAdd" data-id="${h(t.id)}">＋ Inscrire un joueur</button>` : ''}
+          ${t.status === 'open' ? `<button class="btn small ghost" data-act="tourLock" data-id="${h(t.id)}" data-locked="${t.locked ? '' : '1'}">${t.locked ? 'Rouvrir les inscriptions' : 'Verrouiller les inscriptions'}</button>` : ''}
+          ${t.status === 'open' || t.status === 'running' ? `<button class="btn small ghost" data-act="tourMsg" data-id="${h(t.id)}">📣 Message</button>` : ''}
+          ${t.status === 'running' && /^br/.test(t.mode || '') ? `<button class="btn small" data-act="tourForce" data-id="${h(t.id)}">▶ Lancer la partie</button><button class="btn small ghost" data-act="tourReset" data-id="${h(t.id)}">↺ Relancer la partie</button>` : ''}
+          ${lvl() >= 2 ? `<button class="btn small ghost" data-act="tourDup" data-id="${h(t.id)}">Dupliquer</button>` : ''}
           ${lvl() >= 2 && (t.status === 'open' || t.status === 'running') ? `<button class="btn small danger" data-act="tourCancel" data-id="${h(t.id)}">Annuler</button>` : ''}
           ${lvl() >= 2 && (t.status === 'done' || t.status === 'cancelled') ? `<button class="btn small ghost" data-act="tourDelete" data-id="${h(t.id)}">Supprimer</button>` : ''}</div>
         ${t.status === 'done' ? `<p>🏆 <b>${h(t.champion)}</b> · finaliste : ${h(t.runnerUp || '—')}</p>` : ''}${t.cancelReason ? `<p class="muted small">Annulé : ${h(t.cancelReason)}</p>` : ''}
-        ${t.status === 'open' ? `<p class="small">Inscrits : ${t.players.map(h).join(', ') || '<span class="muted">aucun</span>'}</p>` : ''}
-        ${t.rounds.length ? `<div class="tr-adm">${t.rounds.map(rd => `<div><div class="muted small"><b>${h(rd.name)}</b></div>${rd.matches.map(m => `<div class="tr-adm-m">${[m.p1, m.p2].map(n => n ? `<span class="${m.winner === n ? 'ok' : m.winner ? 'muted' : ''}">${h(n)}</span>${t.status === 'running' && m.p1 && m.p2 && !m.winner ? ` <a href="#" data-act="tourWinner" data-id="${h(t.id)}" data-match="${h(m.id)}" data-name="${h(n)}" title="Déclarer vainqueur">✓</a>` : ''}` : `<span class="muted">${m.bye ? 'exempté' : '—'}</span>`).join(' <span class="muted">vs</span> ')}${m.forfeit ? ' <span class="muted small">(forfait)</span>' : ''}${m.status === 'playing' ? ' <span class="badge live">en cours</span>' : ''}</div>`).join('')}</div>`).join('')}</div>` : ''}
+        ${t.status === 'open' || t.status === 'running' ? `<p class="small">Inscrits : ${t.players.map(n => `<span class="chip">${h(n)} <a href="#" data-act="tourKick" data-id="${h(t.id)}" data-name="${h(n)}" title="Retirer / disqualifier">✕</a></span>`).join(' ') || '<span class="muted">aucun</span>'}</p>` : ''}
+        ${t.standings?.length ? `<div class="small"><b>Classement</b> · ${t.games.map(g => `partie ${g.n} : ${{ wait: 'à venir', ready: 'ouverte', playing: 'en cours', done: 'terminée' }[g.status]}`).join(' · ')}<table><tbody>${t.standings.map(r => `<tr><td>${r.pos}</td><td>${h(r.name)}</td><td><b>${r.pts}</b> pts</td><td>${lvl() >= 2 && t.status === 'running' ? `<a href="#" data-act="tourPts" data-id="${h(t.id)}" data-name="${h(r.name)}">± points</a>` : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}
+        ${t.rounds.length ? `<div class="tr-adm">${t.rounds.map(rd => `<div><div class="muted small"><b>${h(rd.name)}</b></div>${rd.matches.map(m => `<div class="tr-adm-m">${[m.p1, m.p2].map(n => n ? `<span class="${m.winner === n ? 'ok' : m.winner ? 'muted' : ''}">${h(n)}</span>${t.status === 'running' && m.p1 && m.p2 && !m.winner ? ` <a href="#" data-act="tourWinner" data-id="${h(t.id)}" data-match="${h(m.id)}" data-name="${h(n)}" title="Déclarer vainqueur">✓</a>` : ''}` : `<span class="muted">${m.bye ? 'exempté' : '—'}</span>`).join(' <span class="muted">vs</span> ')}${t.status === 'running' && m.p1 && m.p2 && !m.winner ? ` <a href="#" data-act="tourReset" data-id="${h(t.id)}" data-match="${h(m.id)}" title="Relancer ce match">↺</a>` : ''}${m.forfeit ? ' <span class="muted small">(forfait)</span>' : ''}${m.status === 'playing' ? ' <span class="badge live">en cours</span>' : ''}</div>`).join('')}</div>`).join('')}</div>` : ''}
       </div>`).join('') || '<div class="empty">Aucun tournoi. Crée le premier avec le bouton ci-dessus.</div>';
     },
   },
@@ -992,11 +1003,39 @@ const ACT = {
   },
   watch: d => { window.open('/?observer=' + encodeURIComponent(d.id), '_blank', 'noopener'); toast('Observation ouverte dans un nouvel onglet (connecte-toi au jeu avec ton compte staff si besoin).'); },
   async acToggle(d) { const on = d.on === '1'; if (on || await confirmBox('Désactiver l\'anti-triche ? Les tricheurs ne seront plus bloqués ni signalés tant qu\'il est désactivé.', { ok: 'Désactiver' })) act('anticheat/toggle', { on }, on ? 'Anti-triche réactivé' : 'Anti-triche désactivé'); },
+  async tourEdit(d) {
+    const t = (S.tours || []).find(x => x.id === d.id); if (!t) return;
+    const open = t.status === 'open';
+    const v = await modal({ title: `Modifier « ${t.name} »`, fields: [
+      { name: 'name', label: 'Nom', value: t.name, maxlength: 40 },
+      ...(open ? [
+        { name: 'mode', label: 'Mode', type: 'select', value: t.mode || 'duel', options: Object.entries(TMODE) },
+        { name: 'map', label: 'Carte', type: 'select', value: t.map || 'random', options: TOUR_MAPS },
+        { name: 'size', label: 'Places (duel : 4/8/16/32 · BR : 4/8/12/16)', type: 'number', value: t.size, min: 4, max: 32 },
+        { name: 'target', label: 'Duel : manches pour gagner · BR : nombre de parties', type: 'number', value: t.target, min: 1, max: 7 },
+        { name: 'startAt', label: 'Départ automatique', type: 'datetime-local', value: t.startAt ? new Date(t.startAt - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '' },
+      ] : []),
+      { name: 'prize', label: 'Éclats pour le vainqueur', type: 'number', value: t.prize, min: 0, max: 100000 },
+      { name: 'minLevel', label: 'Niveau minimum (inscriptions par les joueurs)', type: 'number', value: t.minLevel, min: 1, max: 100 },
+    ], ok: 'Enregistrer' });
+    if (!v) return;
+    act('tournament/update', { id: t.id, ...v, ...(open ? { startAt: v.startAt ? new Date(v.startAt).getTime() : null } : {}) }, 'Tournoi modifié');
+  },
+  async tourAdd(d) { const v = await modal({ title: 'Inscrire un joueur', fields: [{ name: 'name', label: 'Pseudo du compte', required: true, maxlength: 16, help: 'Même si le tournoi est complet ou si son niveau est trop bas.' }], ok: 'Inscrire' }); if (v) act('tournament/addPlayer', { id: d.id, name: v.name }, 'Joueur inscrit'); },
+  async tourKick(d) { if (await confirmBox(`Retirer ${d.name} du tournoi ? (pendant un tableau en cours : disqualifié, son adversaire passe)`, { ok: 'Retirer' })) act('tournament/removePlayer', { id: d.id, name: d.name }, 'Joueur retiré'); },
+  async tourReset(d) { if (await confirmBox('Relancer ce match / cette partie ? Le salon en cours est fermé et les joueurs doivent revenir.', { danger: false, ok: 'Relancer' })) act('tournament/resetMatch', { id: d.id, match: d.match || '' }, 'Relancé'); },
+  tourForce: d => act('tournament/forceGame', { id: d.id }, 'Partie lancée avec les joueurs présents'),
+  async tourPts(d) { const v = await modal({ title: `Points de ${d.name}`, fields: [{ name: 'delta', label: 'Ajouter (ou retirer avec un nombre négatif)', type: 'number', value: 0, min: -1000, max: 1000 }], ok: 'Appliquer' }); if (v) act('tournament/points', { id: d.id, name: d.name, delta: +v.delta }, 'Points ajustés'); },
+  tourLock: d => act('tournament/lock', { id: d.id, locked: d.locked === '1' }, d.locked === '1' ? 'Inscriptions verrouillées' : 'Inscriptions rouvertes'),
+  tourDup: d => act('tournament/duplicate', { id: d.id }, 'Tournoi dupliqué'),
+  async tourMsg(d) { const v = await modal({ title: 'Message aux participants', fields: [{ name: 'text', label: 'Message (200 caractères)', required: true, maxlength: 200 }], ok: 'Envoyer' }); if (v) { const r = await act('tournament/message', { id: d.id, text: v.text }); if (r) toast(`Message envoyé à ${r.count} participant(s) connecté(s)`); } },
   async tourCreate() {
     const v = await modal({ title: 'Nouveau tournoi', fields: [
       { name: 'name', label: 'Nom', required: true, maxlength: 40, placeholder: 'Coupe du samedi' },
-      { name: 'size', label: 'Places', type: 'select', value: '8', options: [['4', '4 joueurs'], ['8', '8 joueurs'], ['16', '16 joueurs'], ['32', '32 joueurs']] },
-      { name: 'target', label: 'Manches pour gagner un match', type: 'select', value: '3', options: [['2', 'Premier à 2'], ['3', 'Premier à 3'], ['4', 'Premier à 4'], ['5', 'Premier à 5'], ['7', 'Premier à 7']] },
+      { name: 'mode', label: 'Mode', type: 'select', value: 'duel', options: Object.entries(TMODE), help: 'Duel : tableau à élimination directe. Battle Royale : série de parties, classement aux points (place + 2 par élimination).' },
+      { name: 'map', label: 'Carte', type: 'select', value: 'random', options: TOUR_MAPS, help: 'BOURG et VALLÉE pour le Battle Royale ; les autres cartes pour les duels.' },
+      { name: 'size', label: 'Places', type: 'select', value: '8', options: [['4', '4 joueurs'], ['8', '8 joueurs'], ['12', '12 joueurs (BR)'], ['16', '16 joueurs'], ['32', '32 joueurs (duel)']] },
+      { name: 'target', label: 'Duel : manches pour gagner un match · BR : nombre de parties', type: 'select', value: '3', options: [['1', '1 (BR)'], ['2', '2'], ['3', '3'], ['4', '4'], ['5', '5'], ['7', '7 (duel)']] },
       { name: 'prize', label: 'Éclats pour le vainqueur (le finaliste reçoit la moitié)', type: 'number', value: 2000, min: 0, max: 100000 },
       { name: 'minLevel', label: 'Niveau minimum', type: 'number', value: 1, min: 1, max: 100 },
       { name: 'startAt', label: 'Départ automatique (facultatif)', type: 'datetime-local', help: 'Laisse vide pour lancer toi-même. Il faut au moins 2 inscrits.' },
