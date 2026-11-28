@@ -1,4 +1,4 @@
-const TOUR_MAPS = [['random', 'Aléatoire'], ['ville', 'BOURG (BR)'], ['vallee', 'VALLÉE (BR)'], ['sapins', 'LES TILLEULS (BR)'], ['dune', 'DUNE'], ['neon', 'NÉON'], ['glacier', 'GLACIER'], ['temple', 'TEMPLE'], ['fosse', 'FOSSE'], ['cube', 'CUBE'], ['igloo', 'IGLOO']];
+const TOUR_MAPS = [['random', 'Aléatoire'], ['ville', 'BOURG (BR)'], ['vallee', 'VALLÉE (BR)'], ['sapins', 'LES TILLEULS (BR)'], ['bellevue', 'BELLEVUE (BR)'], ['dune', 'DUNE'], ['neon', 'NÉON'], ['glacier', 'GLACIER'], ['temple', 'TEMPLE'], ['fosse', 'FOSSE'], ['cube', 'CUBE'], ['igloo', 'IGLOO']];
 const TMODE = { duel: 'Duel 1v1 (tableau)', br: 'Battle Royale solo', br2: 'BR Duo', br4: 'BR Escouades' };
 const tMapName = t => t.map && t.map !== 'random' ? (t.map) : 'carte aléatoire';
 const tFormat = t => /^br/.test(t.mode || '') ? `${TMODE[t.mode]} · ${t.target} partie(s) · ${tMapName(t)}` : `Duel 1v1 · premier à ${t.target} manches · ${tMapName(t)}`;
