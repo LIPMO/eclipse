@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { parseMap, CELL, MAP_INFO } from '/shared/maps.js';
 const MAP_NAMES = Object.fromEntries(Object.entries(MAP_INFO).map(([id, i]) => [id, i.name]));
-import { SKINS, WEAPONS, AGENTS, MOVE, PLAYER, ARMOR, ROUND, isFfa, isLastStand, BR, GUN_LADDER, KIT, WEAPON_RULES, customSummary, lossBonus, knifePower, recoilX, RECOIL_PATTERNS, INTERP_DELAY, reloadTime, partialShells, BASH, SCOPE_LEVELS } from '/shared/data.js';
+import { FINISHERS, SKINS, WEAPONS, AGENTS, MOVE, PLAYER, ARMOR, ROUND, isFfa, isLastStand, BR, GUN_LADDER, KIT, WEAPON_RULES, customSummary, lossBonus, knifePower, recoilX, RECOIL_PATTERNS, INTERP_DELAY, reloadTime, partialShells, BASH, SCOPE_LEVELS } from '/shared/data.js';
 import { tr } from './i18n.js';
 import { indexBoxes, collideMove, overlaps, depenetrate, raycastBoxes, rayAABB, raySphere, hitboxes, dirFromAngles, norm, groundHeight } from '/shared/physics.js';
 import { setTextureQuality, envTexture, normalMapFor, buildWeapon, buildCharacter, setCharacterOpacity, animateSkins, agentIconHTML, drawMapPreview } from './models.js';
@@ -1772,7 +1772,7 @@ export class Game {
         $('death-info').innerHTML = m.k && m.k !== this.myId ? `ÉLIMINÉ PAR <b>${esc(this.nameOf(m.k))}</b>` : 'ÉLIMINÉ';
       }
       const o = this.others.get(m.v);
-      if (o) o.deadT = 0.001;
+      if (o) { o.deadT = 0.001; const fid = m.k && m.k !== m.v ? this.roster.get(m.k)?.skins?.fin : null; o.fin = fid && FINISHERS[fid] && FINISHERS[fid].fx !== 'fall' && ST().finishers !== false ? { id: fid, t: 0, fired: false } : null; }
     });
     on('roundStart', m => {
       if (m.loss) this.lossStreak = m.loss;
@@ -2393,6 +2393,68 @@ export class Game {
       Promise.all(jobs).then(done, done);
     } catch (e) { console.warn('warmShaders', e); }
   }
+  // 1.61 : animation d'élimination. Phase 1 (0,9 s) : la victime fait l'émote du finisher du tueur.
+  // Phase 2 (0,7 s) : effet (explosion, ascension, gel, braise, bug, vortex, feu d'artifice, fantôme). Puis elle disparaît.
+  stepFinisher(o, ch, st, dt) {
+    const F = FINISHERS[o.fin.id]; if (!F) { o.fin = null; return; }
+    const t = (o.fin.t += dt), P = st.p, col = F.color, E1 = 0.9, E2 = 0.7;
+    ch.root.rotation.x = 0; ch.root.position.y = P[1];
+    if (t < E1) {
+      const a = Math.max(0, ANIMS.indexOf(F.emote));
+      const r = animateEmote(ch, a, t); ch.root.position.y += r.y; ch.root.rotation.y += r.ry;
+      if (F.fx === 'pixel' && t > 0.5) ch.root.position.x = P[0] + (Math.random() - 0.5) * 0.25;
+      if (F.fx === 'freeze') ch.root.scale.setScalar(1 + 0.04 * Math.sin(t * 60) * (t / E1));
+      return;
+    }
+    const u = Math.min(1, (t - E1) / E2), c = [P[0], P[1] + 0.9, P[2]];
+    if (!o.fin.fired) {
+      o.fin.fired = true; SFX.playWhoosh?.();
+      const burst = (n, o2) => this.finBurst(c, n, { color: col, ...o2 });
+      if (F.fx === 'shatter') { burst(46, { speed: 7, size: 0.16, grav: 12 }); SFX.playExplosion?.(c); }
+      if (F.fx === 'freeze') { burst(34, { speed: 4, size: 0.22, grav: 14, colors: ['#9ae8ff', '#ffffff', '#5ac8ff'] }); SFX.playFrost?.(c); }
+      if (F.fx === 'burn') burst(40, { speed: 1.4, up: 3.5, size: 0.08, grav: -1, life: 1.2, colors: ['#ff7a1f', '#ffd23f', '#ff3d1f'] });
+      if (F.fx === 'pixel') burst(60, { speed: 1.2, up: 2.5, size: 0.12, grav: -2, life: 0.9, colors: ['#33f0ff', '#ff3fd8', '#ffffff'] });
+      if (F.fx === 'vortex') burst(36, { speed: 3, size: 0.07, grav: 0, life: 0.7, suck: true, colors: ['#b07cff', '#ffffff', '#5a2bd8'] });
+      if (F.fx === 'firework') { o.fin.fw = true; }
+      if (F.fx === 'ascend') burst(28, { speed: 0.6, up: 3, size: 0.06, grav: -3, life: 1.3, colors: [col, '#ffffff'] });
+      if (F.fx === 'ghost') { burst(55, { speed: 0.5, up: 2.2, size: 0.13, grav: -2.5, life: 1.8, colors: ['#ffffff', '#c8f6ff', '#9affff'] }); burst(20, { speed: 2.5, size: 0.05, grav: 0, life: 0.6, colors: ['#ffffff'] }); }
+    }
+    if (F.fx === 'firework' && o.fin.fw && u > 0.35) { o.fin.fw = false; const c2 = [P[0], P[1] + 3.6, P[2]]; this.finBurst(c2, 70, { speed: 8, size: 0.1, grav: 5, life: 1.1, colors: ['#ffd84a', '#ff2f6d', '#19e3c4', '#b07cff', '#ffffff'] }); SFX.playExplosion?.(c2); }
+    // corps pendant l'effet
+    if (F.fx === 'shatter' || F.fx === 'freeze' || F.fx === 'pixel') { ch.root.visible = false; return; }
+    if (F.fx === 'burn') { ch.root.scale.set(1, Math.max(0.01, 1 - u), 1); if (u >= 1) ch.root.visible = false; return; }
+    if (F.fx === 'vortex') { ch.root.scale.setScalar(Math.max(0.01, 1 - u)); ch.root.rotation.y += u * 40; ch.root.position.y = P[1] + u * 1.2; if (u >= 1) ch.root.visible = false; return; }
+    if (F.fx === 'firework') { ch.root.position.y = P[1] + Math.min(1, u / 0.35) * 2.8; ch.root.rotation.y += u * 20; if (u > 0.35) ch.root.visible = false; return; }
+    if (F.fx === 'ascend') { ch.root.position.y = P[1] + u * u * 4; ch.root.rotation.y += u * 12; if (o.opacity !== 1 - u) { setCharacterOpacity(ch, Math.max(0, 1 - u)); o.opacity = 1 - u; } if (u >= 1) ch.root.visible = false; return; }
+    if (F.fx === 'ghost') { const k = Math.min(1, (t - E1) / 0.25); ch.root.rotation.x = -k * Math.PI / 2; ch.root.position.y = P[1] + 0.18 * k; return; }
+  }
+  finBurst(c, n, { color = '#fff', colors = null, speed = 4, up = 0, size = 0.1, grav = 9, life = 0.8, suck = false } = {}) {
+    Game.finGeo = Game.finGeo || new THREE.BoxGeometry(1, 1, 1); Game.finMats = Game.finMats || {};
+    this.finParts = this.finParts || [];
+    if (this.finParts.length > 400) return;
+    for (let i = 0; i < n; i++) {
+      const cc = colors ? colors[i % colors.length] : color;
+      const mat = Game.finMats[cc] || (Game.finMats[cc] = new THREE.MeshBasicMaterial({ color: cc, toneMapped: false, transparent: true }));
+      const m = new THREE.Mesh(Game.finGeo, mat);
+      const th = Math.random() * Math.PI * 2, ph = Math.acos(2 * Math.random() - 1), sp = speed * (0.4 + Math.random() * 0.8);
+      const d = [Math.sin(ph) * Math.cos(th), Math.cos(ph), Math.sin(ph) * Math.sin(th)];
+      const p0 = suck ? [c[0] + d[0] * 1.6, c[1] + d[1] * 1.2, c[2] + d[2] * 1.6] : [c[0] + d[0] * 0.3, c[1] + d[1] * 0.6, c[2] + d[2] * 0.3];
+      m.position.set(...p0); m.scale.setScalar(size * (0.6 + Math.random() * 0.8)); m.rotation.set(Math.random() * 3, Math.random() * 3, 0);
+      this.scene.add(m);
+      this.finParts.push({ m, v: suck ? [-d[0] * sp, -d[1] * sp, -d[2] * sp] : [d[0] * sp, d[1] * sp + up, d[2] * sp], g: grav, t: 0, life: life * (0.7 + Math.random() * 0.6), s0: m.scale.x, c: suck ? c : null });
+    }
+  }
+  stepFinParts(dt) {
+    if (!this.finParts?.length) return;
+    this.finParts = this.finParts.filter(p => {
+      p.t += dt; if (p.t >= p.life) { this.scene.remove(p.m); return false; }
+      p.v[1] -= p.g * dt; p.m.position.x += p.v[0] * dt; p.m.position.y += p.v[1] * dt; p.m.position.z += p.v[2] * dt;
+      if (p.m.position.y < 0.03 && p.g > 0) { p.m.position.y = 0.03; p.v[1] *= -0.35; p.v[0] *= 0.7; p.v[2] *= 0.7; }
+      p.m.rotation.x += dt * 6; p.m.rotation.y += dt * 4;
+      p.m.scale.setScalar(p.s0 * (1 - Math.pow(p.t / p.life, 2)));
+      return true;
+    });
+  }
   openChestMesh(c) {
     c.userData.open = true; c.userData.lid.rotation.x = -1.9; c.userData.lid.updateMatrix(); c.userData.glow.visible = false;
     c.userData.band.material = c.userData.band.material.clone(); c.userData.band.material.emissiveIntensity = 0.05;
@@ -2544,10 +2606,14 @@ export class Game {
       if (!st.al) {
         if (!o.deadT) o.deadT = 0.001;
         o.deadT += dt;
-        ch.root.rotation.x = -Math.min(1, o.deadT / 0.35) * Math.PI / 2;
-        ch.root.position.y = st.p[1] + 0.18 * Math.min(1, o.deadT / 0.35);
+        if (o.fin) o.finOn = true;
+        else {
+          ch.root.rotation.x = -Math.min(1, o.deadT / 0.35) * Math.PI / 2;
+          ch.root.position.y = st.p[1] + 0.18 * Math.min(1, o.deadT / 0.35);
+        }
         ch.xray.visible = false;
       } else {
+        if (o.finOn) { o.finOn = false; ch.root.scale.setScalar(1); o.opacity = null; } o.fin = null;
         ch.root.rotation.x = 0;
         const enemy = this.isEnemyId(o.id);
         ch.xray.visible = !!((enemy && st.rv) || (this.spec?.xray && enemy));
@@ -2556,9 +2622,10 @@ export class Game {
       // invisibilité
       const enemy = this.isEnemyId(o.id);
       const op = st.iv && st.al ? (enemy ? 0.05 : 0.35) : st.sp && st.al ? (Math.sin(now * 14) > 0 ? 0.35 : 0.75) : 1;
-      if (op !== o.opacity) { setCharacterOpacity(ch, op); o.opacity = op; }
+      if (!o.finOn && op !== o.opacity) { setCharacterOpacity(ch, op); o.opacity = op; }
       // spectateur : cacher la cible suivie
       if (this.specTarget === o.id && !this.me?.al) ch.root.visible = false;
+      if (o.finOn && o.fin) this.stepFinisher(o, ch, st, dt);
     }
   }
 
@@ -2585,6 +2652,7 @@ export class Game {
   }
 
   updateEffects(dt, now) {
+    this.stepFinParts(dt);
     for (const t of this.tracers) { t.t -= dt; t.mesh.material.opacity = Math.max(0, t.t / 0.07); }
     this.tracers = this.tracers.filter(t => { if (t.t <= 0) { this.scene.remove(t.mesh); return false; } return true; });
     for (const p of this.particles) { p.t -= dt; const k = p.t / p.life; p.sp.material.opacity = k; p.sp.scale.setScalar(p.size * (1.5 - k * 0.5)); }

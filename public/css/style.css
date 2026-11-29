@@ -1507,3 +1507,10 @@ body.emoting #crosshair { visibility: hidden; }
 .tr-games { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; } .tr-g { padding: 4px 10px; border-radius: 99px; background: rgba(255,255,255,.06); font-size: 12px; }
 .tr-g.st-ready, .tr-g.st-playing { background: rgba(162,89,255,.3); } .tr-g.st-done { opacity: .6; }
 .tr-stand { width: 100%; border-collapse: collapse; } .tr-stand td, .tr-stand th { padding: 6px 8px; border-bottom: 1px solid rgba(255,255,255,.06); text-align: left; } .tr-stand tr.me td { color: var(--gold, #ffd23f); }
+
+/* animation d'élimination (1.61) : même style que le choix du couteau */
+#fin-pick { margin: 10px 0; } #fin-pick .kp-title { font-family: var(--head); letter-spacing: .14em; font-size: 13px; margin-bottom: 6px; }
+#fin-pick .kp-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 6px; }
+#fin-pick .kp-btn { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 8px 10px; border-radius: 10px; cursor: pointer; color: inherit; font: inherit; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.12); }
+#fin-pick .kp-btn.on { background: rgba(255,47,109,.16); border-color: #ff2f6d !important; box-shadow: 0 0 0 1px #ff2f6d inset; }
+#fin-pick .kp-btn b { font-family: var(--head); letter-spacing: .1em; font-size: 13px; } #fin-pick .kp-btn small { font-size: 11px; opacity: .7; line-height: 1.2; }

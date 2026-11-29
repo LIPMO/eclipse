@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { SKINS, SKINNABLE, AGENTS } from '../shared/data.js';
+import { SKINS, SKINNABLE, AGENTS, FINISHERS } from '../shared/data.js';
 import { sha256, COMMON_PASSWORDS } from './security.js';
 import { ensureUser, privateProgress, applyMatch, isLevelSkin } from './progression.js';
 
@@ -176,6 +176,7 @@ export class Accounts {
   }
 
   equip(u, weapon, skinId) {
+    if (weapon === 'fin') { if (!Object.prototype.hasOwnProperty.call(FINISHERS, skinId)) return 'Animation inconnue.'; u.equipped.fin = skinId; this.save(); return null; } // 1.61 : gratuites
     if (!SKINNABLE.includes(weapon) || !u.owned.includes(skinId)) return 'Skin non possédé.';
     u.equipped[weapon] = skinId; this.save();
     return null;

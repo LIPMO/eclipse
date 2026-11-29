@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.61.0",
+    "date": "2026-11-29",
+    "title": "Animations d'élimination + 200 skins animés",
+    "items": [
+      "Animations d'élimination : quand tu élimines quelqu'un, ta victime fait une émote pendant une seconde… puis disparaît d'un coup avec ton effet. Tous les joueurs le voient.",
+      "9 animations au choix (gratuites) dans la Collection : Classique, Éclats (explose en mille cubes), Ascension (s'élève dans la lumière), Gel (gèle puis se brise), Braise (part en cendres), Bug (se désintègre en pixels), Vortex (aspiré dans un trou noir), Feu d'artifice et Fantôme.",
+      "200 nouveaux skins animés dans 20 collections : Hologramme, Lave vivante, Aurores, Arcade, Tempête électrique, Abysses lumineux, Nébuleuse, Cyberpunk, Esprit glacé, Jardin enchanté, Dragon, Ombre, Or liquide, Synthwave, Toxique, Cosmique, Prisme, Esprits, Mécha et Royaume céleste.",
+      "Nouvelles animations de skins : motif qui défile, pulsation lumineuse, vague de couleurs, scintillement électrique, et arc-en-ciel pour le skin ultime de chaque collection.",
+      "Les bots ont aussi leur animation d'élimination."
+    ]
+  },
+  {
     "version": "1.60.0",
     "date": "2026-11-28",
     "title": "Optimisation : moins de lag, moins de freezes",

@@ -15,7 +15,7 @@ import { dailyShop } from './social.js';
 import { Parties } from './party.js';
 import { Bucket, Strikes, baseHeaders, gameCsp, originAllowed } from './security.js';
 import crypto from 'node:crypto';
-import { TICK_RATE, AGENTS, AGENT_ORDER, SKINS, SKINNABLE, isFfa, GUN_LADDER, cleanCustomOpts, OUTFITS } from '../shared/data.js';
+import { TICK_RATE, AGENTS, AGENT_ORDER, SKINS, SKINNABLE, FINISHERS, isFfa, GUN_LADDER, cleanCustomOpts, OUTFITS } from '../shared/data.js';
 import { Social } from './social.js';
 import { Clans } from './clans.js';
 import { Tournaments } from './tournaments.js';
@@ -254,6 +254,7 @@ function cleanSkins(sk, owned = []) {
     const skin = SKINS.find(s => s.id === sk[w]);
     if (skin && (!skin.level || owned.includes(skin.id))) out[w] = skin.id;
   }
+  if (sk && typeof sk.fin === 'string' && Object.prototype.hasOwnProperty.call(FINISHERS, sk.fin)) out.fin = sk.fin; // animation d'élimination (1.61)
   return out;
 }
 const validDiff = d => DIFFICULTIES.includes(d);
@@ -360,6 +361,7 @@ function addBot(r, team) {
 function randomSkins() {
   const out = {};
   for (const w of SKINNABLE) out[w] = SKINS[(Math.random() * SKINS.length) | 0].id;
+  const fins = Object.keys(FINISHERS); out.fin = fins[(Math.random() * fins.length) | 0];
   return out;
 }
 

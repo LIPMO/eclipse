@@ -361,6 +361,11 @@ export function skinMaterials(skinId) {
   const accent = new THREE.MeshStandardMaterial({ color: skin.accent, metalness: 0.6, roughness: 0.35, emissive: skin.glow ? new THREE.Color(skin.accent) : new THREE.Color(0), emissiveIntensity: skin.glow ? 1.1 : 0 });
   const dark = new THREE.MeshStandardMaterial({ color: '#16181d', metalness: 0.3, roughness: 0.7 });
   if (skin.animated === 'hue') { body.userData.hue = true; accent.userData.hue = true; animatedMaterials.add(body); animatedMaterials.add(accent); }
+  else if (skin.animated) { // 1.61 : flow (motif qui défile), pulse (respiration lumineuse), wave (vague entre 2 couleurs), flicker (scintillement)
+    const a = new THREE.Color(skin.accent), b = new THREE.Color(skin.alt || skin.accent);
+    for (const m of [body, accent]) { m.userData.anim = skin.animated; m.userData.ca = a; m.userData.cb = b; m.userData.ei = m.emissiveIntensity || 0.8; if (!m.emissive || m.emissive.getHex() === 0) m.emissive = a.clone(); animatedMaterials.add(m); }
+    if (skin.animated === 'flow') for (const t of [body.map, body.emissiveMap]) if (t) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; }
+  }
   return { body, accent, dark };
 }
 // petite vignette (image) du motif d'un skin, pour la collection et la boutique
@@ -381,6 +386,14 @@ export function skinSwatch(skinId) {
 }
 export function animateSkins(t) {
   for (const m of animatedMaterials) {
+    const u = m.userData;
+    if (u.anim) {
+      if (u.anim === 'flow') { for (const tx of [m.map, m.emissiveMap]) if (tx) { tx.offset.x = (t * 0.12) % 1; tx.offset.y = (t * 0.05) % 1; } m.emissiveIntensity = u.ei * (0.85 + 0.15 * Math.sin(t * 3)); }
+      else if (u.anim === 'pulse') { const k = 0.5 + 0.5 * Math.sin(t * 3.2); m.emissiveIntensity = u.ei * (0.25 + 1.4 * k * k); }
+      else if (u.anim === 'wave') { const k = 0.5 + 0.5 * Math.sin(t * 1.6); m.emissive.copy(u.ca).lerp(u.cb, k); }
+      else if (u.anim === 'flicker') { const n = Math.sin(t * 23) * Math.sin(t * 7.3) * Math.sin(t * 2.1); m.emissiveIntensity = u.ei * (n > 0.35 ? 2.2 : 0.7 + 0.3 * Math.sin(t * 5)); m.emissive.copy(n > 0.35 ? u.cb : u.ca); }
+      continue;
+    }
     const c = new THREE.Color().setHSL((t * 0.15) % 1, 0.9, 0.6);
     if (m.emissive) m.emissive.copy(c);
     if (m.map) m.color.setHSL((t * 0.15 + 0.5) % 1, 0.4, 0.85);
