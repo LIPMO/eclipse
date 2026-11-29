@@ -1,5 +1,18 @@
 [
   {
+    "version": "1.64.0",
+    "date": "2026-11-29",
+    "title": "Cartes compétitives retravaillées (même plan, nouveau décor)",
+    "items": [
+      "Les 7 cartes compétitives ont un nouveau décor. Le plan, les murs, les caisses, les sites et les angles de tir n'ont pas bougé : l'équilibre reste le même.",
+      "Partout : murs plus détaillés (plinthes, piliers, corniches), contour lumineux des sites A et B, flèches peintes au sol depuis les départs vers chaque site, caisses de teintes variées.",
+      "DUNE : auvents, tapis suspendus, volets, palmiers et dunes autour, antenne radio. NÉON : enseignes qui clignotent, écrans géants animés, câbles, flaques lumineuses.",
+      "GLACIER : modules et paraboles de la station, panneaux, bandes de danger, stalactites, montagnes enneigées, aurore boréale. TEMPLE : lianes, glyphes dorés, mousse, statues, colonnes tombées, jungle, brume au sol.",
+      "FOSSE : gradins et bannières autour de l'arène. CUBE : sol lumineux qui pulse, bordures néon, écran géant avec le score. IGLOO : icebergs, mer glacée, pingouins sur les murs.",
+      "Les animations s'arrêtent en qualité graphique basse."
+    ]
+  },
+  {
     "version": "1.63.0",
     "date": "2026-11-29",
     "title": "Toutes les cartes Battle Royale refaites avec de vrais bâtiments",

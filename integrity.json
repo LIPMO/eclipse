@@ -1,5 +1,5 @@
 {
- "generated": "2026-11-29T14:45:40.475Z",
+ "generated": "2026-11-29T15:04:56.111Z",
  "files": {
   "node_modules/three/build/three.module.js": "ce1fa418de16a19495a9f72495580e3015d7745c296d3ce0485897f902ddedfb",
   "node_modules/three/examples/jsm/postprocessing/EffectComposer.js": "d234e578618fa816955ebdc059c049c577e203e650e33cf22bde3f232c29e669",
@@ -45,8 +45,9 @@
   "public/js/buildings.js": "ab2d5ee63fea6f8d8a617e89cb76082f4203ea679dcf36b69e5ba3396a1520c2",
   "public/js/clans.js": "dfae1f1c35736a3e05adce0488c507b85fe84fb58125ed3a81734dfb6e598d84",
   "public/js/creator.js": "e3e597f4a6e1b3ea8cf399d8ef44ecb8fd748e2c6fa32f69a86a698b0b3f9df0",
+  "public/js/decor.js": "583deb2182cd329621418044d5d4463e0de97203ed27d3efa8c8e911fb1f79fc",
   "public/js/fx.js": "5fb45d68bb6e4a16eb9d3765cfced25abfea8b8d9af781b3722d93be56c32156",
-  "public/js/game.js": "88b3d86bfcf91d75477482fa50dcad237811692a127e6b78dd6eb2488cd6ec89",
+  "public/js/game.js": "b35f7e8970fa63618bbdc3db34f340c2a9686a1d81f7f99eb504824dcce44efd",
   "public/js/gamepad.js": "ab4d0225a3e66baf1aee4a3936919ad6e459d081c6e6c826c708f6a0147de1c6",
   "public/js/hub.js": "dc757fe94f56030b12122ce0a3653667a997b9b2f1139bee6057a63c37b19c57",
   "public/js/i18n.js": "0c0cb63bd280bfc9318a8185a77b688635ae070acbad588ca818603096fb4511",

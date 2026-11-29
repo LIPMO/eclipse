@@ -10,6 +10,7 @@ import { setTextureQuality, envTexture, normalMapFor, buildWeapon, buildCharacte
 import * as SFX from './audio.js';
 import { Fx, themeOf } from './fx.js';
 import { buildStructures } from './buildings.js';
+import { buildDecor } from './decor.js';
 import { TouchControls, isTouchDevice } from './touch.js';
 import { pad } from './gamepad.js';
 import { emojify, isFriendName, openFeedback } from './hub.js';
@@ -169,6 +170,7 @@ export class Game {
     setTextureQuality(ST().gfxPreset !== 'low' && ST().quality !== 'low');
     this.buildMap();
     this.fx = new Fx(this); this.fx.build(); // effets visuels (1.34)
+    try { this.decor = buildDecor(this.scene, this.map, { quality: ST().gfxPreset === 'low' || ST().quality === 'low' ? 'low' : 'high', softTex: this.softTex }); } catch (e) { console.warn('décor', e); } // 1.64
     this.setupBloom();
     this.initViewmodel();
     this.initHUD();
@@ -353,6 +355,7 @@ export class Game {
       if (relief) { // assombrit le bas des murs et des caisses (occlusion ambiante simplifiée)
         const pos = g.attributes.position, col = new Float32Array(pos.count * 3), low = b.kind === 'wall' ? 0.72 : 0.8;
         for (let i = 0; i < pos.count; i++) { const k = b.min[1] > 0.05 ? 1 : (pos.getY(i) < 0 ? low : 1); col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = k; }
+        if (b.kind !== 'wall') { const T = [[1, 1, 1], [0.82, 0.92, 0.74], [1, 0.84, 0.7], [0.84, 0.88, 1], [0.92, 0.9, 0.86]][Math.abs(Math.round(b.min[0] * 7 + b.min[2] * 13)) % 5]; for (let i = 0; i < pos.count; i++) { col[i * 3] *= T[0]; col[i * 3 + 1] *= T[1]; col[i * 3 + 2] *= T[2]; } } // 1.64 : caisses de teintes variées
         g.setAttribute('color', new THREE.BufferAttribute(col, 3));
       }
       g.translate((b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, (b.min[2] + b.max[2]) / 2);
@@ -2684,6 +2687,7 @@ export class Game {
     }
     for (const g of this.dropMeshes.values()) { g.userData.wm.rotation.y += dt * 1.2; g.userData.ring.material.opacity = 0.35 + Math.sin(now * 4) * 0.2; }
     this.fx?.update(dt, now);
+    this.decor?.update(now, this);
     for (const m of this.projMeshes.values()) {
       const tg = m.userData.target;
       if (!m.userData.knife && this.fx && (m.userData.trailT = (m.userData.trailT || 0) - dt) <= 0) { m.userData.trailT = 0.04; const lp = m.userData.lastTrail; if (!lp || m.position.distanceTo(lp) > 0.08) { this.fx.trail(m.position.toArray(), '#ffd9a0'); m.userData.lastTrail = m.position.clone(); } }
