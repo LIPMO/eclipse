@@ -281,6 +281,7 @@ h2 { font-size: 20px; } h3 { font-size: 15px; }
 .armor-val::before { content: '◆ '; font-size: 12px; }
 .hp-val { font-size: 40px; font-weight: 700; line-height: 1; text-align: right; }
 .hp-bar { grid-column: 1 / 3; height: 5px; background: rgba(255,255,255,.1); margin-top: 6px; position: relative; }
+.hp-bar i, .hp-bar b { max-width: 100%; } /* jamais plus large que la barre */
 .hp-bar i { position: absolute; left: 0; top: 0; bottom: 0; background: #fff; transition: width .15s; }
 .hp-bar b { position: absolute; left: 0; top: -4px; height: 2px; background: #8ec5ff; }
 .vitals.low .hp-val { color: var(--beta); } .vitals.low .hp-bar i { background: var(--beta); }

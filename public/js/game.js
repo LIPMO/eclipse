@@ -2963,8 +2963,10 @@ export class Game {
     // vie
     $('hp-val').textContent = me.hp;
     $('armor-val').textContent = me.ar;
-    $('hp-fill').style.width = me.hp + '%';
-    $('armor-fill').style.width = me.ar * 2 + '%';
+    // 1.65.1 : barres toujours entre 0 et 100 % (le bouclier monte à 100 en Battle Royale, 50 ailleurs : la barre faisait 200 % de large)
+    const arMax = this.mode === 'br' ? 100 : 50;
+    $('hp-fill').style.width = Math.max(0, Math.min(100, me.hp)) + '%';
+    $('armor-fill').style.width = Math.max(0, Math.min(100, me.ar / arMax * 100)) + '%';
     document.querySelector('.vitals').classList.toggle('low', me.hp <= 30);
     // battements de cœur quand la vie est basse
     if (me.al && me.hp > 0 && me.hp <= 25) { const nowS = performance.now() / 1000; if (nowS > (this.heartT || 0)) { this.heartT = nowS + 0.9; SFX.playHeartbeat(); this.caption('Battements de cœur (points de vie bas)', null, 'heart', 0, 6); } }

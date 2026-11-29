@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.65.1",
+    "date": "2026-11-29",
+    "title": "Correction : barre de bouclier géante",
+    "items": [
+      "En Battle Royale, le bouclier peut monter à 100 (potions, +50 par élimination quand les PV sont pleins) : la barre faisait alors 2 fois sa taille et traversait l'écran. Elle est maintenant pleine à 100 et ne dépasse jamais.",
+      "Les barres de PV et de bouclier restent toujours entre vide et plein, quoi qu'il arrive."
+    ]
+  },
+  {
     "version": "1.65.0",
     "date": "2026-11-29",
     "title": "Launcher 2.4 : plus de FPS",
