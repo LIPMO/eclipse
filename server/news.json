@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.61.1",
+    "date": "2026-11-29",
+    "title": "Correction : zone et spectateur qui restaient affichés",
+    "items": [
+      "Après une partie de Battle Royale, le bandeau de la zone restait affiché dans les parties suivantes (1v1, mêlée…). Corrigé.",
+      "Le panneau spectateur (PV et arme d'un autre joueur, « SPECTATEUR ») pouvait rester à l'écran alors que tu étais en vie, surtout à la manche suivante. Corrigé.",
+      "Tout ce qu'une partie affiche (boutique BR, résumé de manche, alertes…) est maintenant retiré quand tu la quittes."
+    ]
+  },
+  {
     "version": "1.61.0",
     "date": "2026-11-29",
     "title": "Animations d'élimination + 200 skins animés",

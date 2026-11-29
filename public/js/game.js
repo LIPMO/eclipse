@@ -2788,7 +2788,9 @@ export class Game {
       if (this.trollOn('spin')) roll += (tn * 2.4) % (Math.PI * 2);
       if (this.trollOn('drunk')) { roll += Math.sin(tn * 1.3) * 0.22; tp = Math.sin(tn * 0.9) * 0.06; }
       cam.rotation.set(L.pitch + L.recoil + tp + (Math.random() - 0.5) * shake, L.yaw + (Math.random() - 0.5) * shake, roll);
+      if (this.specTarget || this.vmKey?.endsWith('spec')) { this.vmKey = null; this.lastSpecObj = null; this.specIdx = 0; this.specSent = undefined; }
       this.specTarget = null;
+      if (this.me?.al) { const sl = $('spec-loadout'); if (sl && sl.style.display !== 'none') sl.style.display = 'none'; if ($('death-info').innerHTML) $('death-info').innerHTML = ''; }
     } else {
       // mode spectateur (1.43) : coéquipiers en vie d'abord ; s'il n'en reste aucun (ou en chacun pour soi), tous les joueurs en vie,
       // en commençant par celui qui t'a éliminé. Clic gauche : suivant, clic droit : précédent.
@@ -3012,6 +3014,7 @@ export class Game {
         document.body.classList.toggle('br-out', out);
       }
     } else document.body.classList.remove('br-out');
+    if (!(this.mode === 'br' && s.zone)) $('br-zone')?.remove();
     if (this.mode === 'br' && s.zone) {
       let zb = $('br-zone'); if (!zb) { zb = document.createElement('div'); zb.id = 'br-zone'; $('hud').appendChild(zb); }
       const z = s.zone, mm = Math.floor(z.t / 60), ss = String(Math.floor(z.t % 60)).padStart(2, '0');
@@ -3679,7 +3682,10 @@ export class Game {
     while (this.marks?.length) this.removeMark(0);
     this.composer?.dispose?.(); this.composer = null;
     this.endKillcam();
-    for (const id of ['chal', 'dmg-report', 'buffs', 'ammo-warn', 'alive-count']) $(id)?.remove();
+    // 1.61.1 : tout ce que la partie a ajouté à l'écran disparaît avec elle (avant : la zone et le panneau spectateur restaient dans les parties suivantes)
+    for (const id of ['chal', 'dmg-report', 'buffs', 'ammo-warn', 'alive-count', 'br-zone', 'br-shop', 'spec-loadout', 'round-sum', 'match-prog', 'react-hint', 'react-recv', 'troll-badge', 'buy-extra']) $(id)?.remove();
+    $('death-info').innerHTML = ''; $('core-hint').textContent = ''; $('core-hint').classList.remove('warn');
+    document.body.classList.remove('br-out', 'spectating', 'dead', 'br-shop-open');
     $('minimap').classList.remove('big'); $('crosshair').classList.remove('on-enemy');
     if (this.spec) { this.spec.ghost && this.scene.remove(this.spec.ghost.root); document.body.classList.remove('spectating'); $('spec-panel')?.remove(); }
     if (document.pointerLockElement) { this.expectUnlock = true; document.exitPointerLock(); }
