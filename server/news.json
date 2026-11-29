@@ -1,5 +1,18 @@
 [
   {
+    "version": "1.63.0",
+    "date": "2026-11-29",
+    "title": "Toutes les cartes Battle Royale refaites avec de vrais bâtiments",
+    "items": [
+      "BOURG refait : un village autour de son église (bancs, autel), sa mairie, sa place avec fontaine et marché, deux cafés, deux épiceries, une école, une station-service et 30 maisons.",
+      "VALLÉE refaite : trois fermes avec granges (tracteur, bottes de foin), silos, champs de blé clôturés, et un hameau au centre (église, café, épicerie, puits).",
+      "LES TILLEULS refait : un lotissement de 25 bâtiments autour d'un grand parc (fontaine, kiosque, étang, terrain de foot, bancs).",
+      "BELLEVUE refaite : une vraie ville avec immeubles de 3 étages, mairie, église et cimetière, école (salles de classe), gare avec voies et wagons, port avec entrepôts, conteneurs et grue, station-service.",
+      "8 nouveaux bâtiments : église, mairie, café, épicerie, école, grange, immeuble, gare. Les maisons ont maintenant une chambre par pièce avec sa porte, et une salle de bain.",
+      "Les meubles se placent tout seuls pour ne jamais bloquer une porte ou un passage, et chaque coffre reste accessible. Les bots contournent les gros objets (silos, wagons, conteneurs)."
+    ]
+  },
+  {
     "version": "1.62.0",
     "date": "2026-11-29",
     "title": "Nouvelle carte VAL-FLEURI : de vraies maisons",

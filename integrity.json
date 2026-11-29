@@ -1,5 +1,5 @@
 {
- "generated": "2026-11-29T14:19:42.207Z",
+ "generated": "2026-11-29T14:45:40.475Z",
  "files": {
   "node_modules/three/build/three.module.js": "ce1fa418de16a19495a9f72495580e3015d7745c296d3ce0485897f902ddedfb",
   "node_modules/three/examples/jsm/postprocessing/EffectComposer.js": "d234e578618fa816955ebdc059c049c577e203e650e33cf22bde3f232c29e669",
@@ -42,7 +42,7 @@
   "public/index.html": "e00744e22ee70c720291078b4ca5a9bdae5b7239b9f03330a5281ea5700dd145",
   "public/js/admin.js": "bcf9976e184131173c5457c624eb97952ae9830ccc1fb9b490cb68d38cfbc2cd",
   "public/js/audio.js": "1ad182c944f7de74f3b2be6dbac9da62191b01597863ce9771d0b8537024e34e",
-  "public/js/buildings.js": "9cb589fc8b5d25c1429a815cb90baaf1f6bf9dfc848c96b429eadfab1a3feefe",
+  "public/js/buildings.js": "ab2d5ee63fea6f8d8a617e89cb76082f4203ea679dcf36b69e5ba3396a1520c2",
   "public/js/clans.js": "dfae1f1c35736a3e05adce0488c507b85fe84fb58125ed3a81734dfb6e598d84",
   "public/js/creator.js": "e3e597f4a6e1b3ea8cf399d8ef44ecb8fd748e2c6fa32f69a86a698b0b3f9df0",
   "public/js/fx.js": "5fb45d68bb6e4a16eb9d3765cfced25abfea8b8d9af781b3722d93be56c32156",
@@ -60,7 +60,7 @@
   "public/mentions-legales.html": "4235787e732c23eb6f4d836ceab5c900883819dbd85e0d1e4afadd85e672e58a",
   "public/robots.txt": "46a7b87c779cefa66d2db8782ca3445a1ae4d0867563f4faaae95d8d83107e00",
   "shared/data.js": "e85ea215e05bc726b8378814228ccf7523deac9ce6eb52b2e2b45dcc214e9e0c",
-  "shared/maps.js": "fa4cc0b58d4cb7d7f83320aad6da164e58e979194584656af5d95e4f321d2874",
+  "shared/maps.js": "376a2f9ffea45f9595e9bd3370cbdb5db96e13b22281c4a33fb11d7f32e56512",
   "shared/physics.js": "57dd3baca7ec919a958805620a7d37043d5de1358e6622b935b18cb9dafdcfee",
   "shared/progress.js": "af206b8ea1ec805cf0616ad033601ecb6d57a76dc63c5ffe703641049e66bb99"
  }
