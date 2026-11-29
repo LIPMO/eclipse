@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.65.0",
+    "date": "2026-11-29",
+    "title": "Launcher 2.4 : plus de FPS",
+    "items": [
+      "Launcher 2.4 : sous Windows, il demande maintenant officiellement la carte graphique « performances élevées » (sur les portables, il pouvait rester sur la puce intégrée alors que Chrome utilisait la vraie carte). Redémarre le launcher après la mise à jour.",
+      "Launcher 2.4 : même moteur de rendu 3D que Chrome (Direct3D 11), et retrait d'une option qui ralentissait la 3D sur certaines cartes graphiques.",
+      "Launcher 2.4 : les paramètres affichent la carte graphique réellement utilisée, avec un avertissement si c'est la puce intégrée ou le rendu logiciel.",
+      "Jeu : nouvelle option « Résolution dynamique » (Paramètres > Graphismes) : la définition baisse un peu seulement quand ça rame, pour garder les FPS visés (60 à 240), puis remonte toute seule."
+    ]
+  },
+  {
     "version": "1.64.0",
     "date": "2026-11-29",
     "title": "Cartes compétitives retravaillées (même plan, nouveau décor)",

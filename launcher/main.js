@@ -41,6 +41,18 @@ function normalizeServer(url) {
 loadSettings();
 if (settings.fpsUnlock) { app.commandLine.appendSwitch('disable-frame-rate-limit'); app.commandLine.appendSwitch('disable-gpu-vsync'); }
 if (settings.highPerfGpu) app.commandLine.appendSwitch('force_high_performance_gpu');
+// 2.4 : sous Windows, l'option Chrome ne suffit pas toujours sur les portables (le launcher restait sur la puce intégrée alors que
+// Chrome est sur la carte dédiée). On écrit le réglage officiel de Windows « Performances élevées » pour ce seul programme
+// (Paramètres > Affichage > Graphisme), dans le registre de l'utilisateur, et on le retire si l'option est décochée.
+if (process.platform === 'win32' && app.isPackaged) {
+  try {
+    const key = 'HKCU\\Software\\Microsoft\\DirectX\\UserGpuPreferences';
+    const args = settings.highPerfGpu ? ['add', key, '/v', process.execPath, '/t', 'REG_SZ', '/d', 'GpuPreference=2;', '/f'] : ['delete', key, '/v', process.execPath, '/f'];
+    require('child_process').execFileSync('reg', args, { windowsHide: true, timeout: 3000, stdio: 'ignore' });
+  } catch { /* valeur déjà absente ou registre indisponible */ }
+}
+// même moteur de rendu 3D que Chrome sous Windows (Direct3D 11)
+if (process.platform === 'win32') app.commandLine.appendSwitch('use-angle', 'd3d11');
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required'); // sons du jeu dès l'ouverture
 // Mode performance (2.1) : contre les saccades et la latence
 //  - carte graphique utilisée même si Chrome la croit incompatible (sinon rendu logiciel, très lent)
@@ -49,7 +61,6 @@ app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required'); // 
 if (settings.perfMode !== false) {
   app.commandLine.appendSwitch('ignore-gpu-blocklist');
   app.commandLine.appendSwitch('enable-gpu-rasterization');
-  app.commandLine.appendSwitch('enable-zero-copy');
   app.commandLine.appendSwitch('disable-renderer-backgrounding');
   app.commandLine.appendSwitch('disable-background-timer-throttling');
   app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
@@ -198,6 +209,7 @@ function applyDiscord() {
   } else if (presence) presence.stop();
 }
 // état envoyé par le jeu : accepté seulement depuis la fenêtre de jeu, sur le site du serveur choisi
+ipcMain.handle('gpu:info', () => gpuInfo());
 ipcMain.on('presence:set', (e, st) => {
   if (!gameWin || e.sender !== gameWin.webContents) return;
   try { if (new URL(e.senderFrame?.url || e.sender.getURL()).origin !== new URL(normalizeServer(settings.server)).origin) return; } catch { return; }
@@ -227,6 +239,18 @@ function boostPriority(wc) {
 }
 
 // test de connexion (2.1) : plusieurs allers-retours vers le serveur → ping moyen, minimum, maximum et variation (gigue)
+// 2.4 : carte graphique réellement utilisée par le jeu (diagnostic affiché dans les paramètres)
+async function gpuInfo() {
+  try {
+    const i = await app.getGPUInfo('complete');
+    const dev = (i.gpuDevice || []).find(d => d.active) || (i.gpuDevice || [])[0] || {};
+    const renderer = String(i.auxAttributes?.glRenderer || dev.deviceString || '').replace(/^ANGLE \(/, '').replace(/\)$/, '');
+    const st = app.getGPUFeatureStatus?.() || {};
+    const soft = /SwiftShader|Basic Render|llvmpipe|Software/i.test(renderer) || /disabled|software/i.test(String(st.webgl2 || ''));
+    const integrated = !soft && /Intel|UHD|Iris|Radeon\(TM\) Graphics|Vega \d+ Graphics|Microsoft/i.test(renderer);
+    return { ok: true, renderer: renderer.slice(0, 120), driver: String(dev.driverVersion || '').slice(0, 40), count: (i.gpuDevice || []).length, webgl: String(st.webgl2 || st.webgl || ''), soft, integrated };
+  } catch (e) { return { ok: false, error: String(e?.message || e).slice(0, 120) }; }
+}
 async function netTest(server = settings.server) {
   const base = normalizeServer(server);
   if (!base) return { ok: false, error: 'Adresse invalide' };

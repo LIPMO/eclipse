@@ -195,3 +195,14 @@ $('s-reset').onclick = async () => { settings = { ...settings, ...(await L.reset
   renderUpd(await L.update());
   setInterval(refreshStatus, 15000);
 })();
+
+// 2.4 : diagnostic de la carte graphique utilisée
+(async () => {
+  const el = document.getElementById('gpu-info'); if (!el || !window.launcher.gpuInfo) return;
+  const g = await window.launcher.gpuInfo().catch(() => null);
+  if (!g?.ok) { el.textContent = 'Carte graphique : inconnue'; return; }
+  el.textContent = `Carte graphique utilisée : ${g.renderer || 'inconnue'}`;
+  if (g.soft) { el.textContent += ' — ⚠ rendu logiciel (très lent) : mets à jour le pilote de ta carte graphique, puis redémarre le launcher.'; el.className = 'help warn'; }
+  else if (g.integrated && g.count > 1) { el.textContent += ' — ⚠ c\'est la puce intégrée alors que ton PC a une carte plus puissante : coche « carte graphique la plus puissante » et redémarre le launcher.'; el.className = 'help warn'; }
+  else el.className = 'help ok';
+})();

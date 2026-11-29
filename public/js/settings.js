@@ -137,6 +137,8 @@ const SECTIONS = [
     { k: 'fov', t: 'range', label: 'Champ de vision horizontal', min: 80, max: 120, step: 1, unit: '°', num: true },
     { k: 'vmFov', t: 'range', label: 'Champ de vision de l\'arme', min: 45, max: 85, step: 1, unit: '°' },
     { k: 'renderScale', t: 'range', label: 'Résolution de rendu', min: 0.5, max: 1, step: 0.05, pct: true, hint: 'Baisse-la pour gagner des FPS' },
+    { k: 'dynRes', t: 'toggle', label: 'Résolution dynamique', hint: 'Baisse un peu la définition seulement quand ça rame (grosses fusillades, fumées), pour garder les FPS visés. Remonte toute seule ensuite.' },
+    { k: 'dynResTarget', t: 'select', label: 'FPS visés (résolution dynamique)', opts: [['60', '60'], ['90', '90'], ['120', '120'], ['144', '144'], ['165', '165'], ['240', '240']] },
     { k: 'brightness', t: 'range', label: 'Luminosité', min: 0.6, max: 1.6, step: 0.05, pct: true },
     { k: 'quality', t: 'select', label: 'Qualité graphique', opts: [['high', 'Haute (ombres)'], ['low', 'Basse (sans ombres)']], hint: 'Appliquée à la prochaine partie' },
     { k: 'bloom', t: 'toggle', label: 'Halo lumineux (bloom) et vignettage', hint: 'Les lumières, néons et tirs rayonnent. Sur téléphone, actif seulement avec le préréglage Haut ou Ultra' },

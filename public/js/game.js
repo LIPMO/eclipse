@@ -289,7 +289,7 @@ export class Game {
 
   onResize() {
     const w = window.innerWidth, h = window.innerHeight;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, ST().gfxPreset === 'ultra' ? 2 : ST().quality === 'high' ? 1.5 : 1) * ST().renderScale * (this.trollOn?.('pixel') ? 0.12 : 1));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, ST().gfxPreset === 'ultra' ? 2 : ST().quality === 'high' ? 1.5 : 1) * ST().renderScale * (ST().dynRes ? (this.dynScale || 1) : 1) * (this.trollOn?.('pixel') ? 0.12 : 1));
     this.renderer.setSize(w, h, false);
     if (this.composer) { this.composer.setPixelRatio(this.renderer.getPixelRatio()); this.composer.setSize(w, h); }
     if (this.fxaaPass) { const pr = this.renderer.getPixelRatio(); this.fxaaPass.material.uniforms.resolution.value.set(1 / (w * pr), 1 / (h * pr)); }
@@ -2201,6 +2201,13 @@ export class Game {
     if (this.fpsAcc > 0.5) {
       const fpsNow = Math.round(this.fpsN / this.fpsAcc);
       $('fps').textContent = fpsNow + ' FPS'; this.fpsAcc = 0; this.fpsN = 0;
+      // 1.65 : résolution dynamique (par paliers, avec un temps de stabilisation pour ne pas « pomper »)
+      if (ST().dynRes) {
+        const target = Number(ST().dynResTarget) || 120, cap = this.fpsLimit(t), want = cap ? Math.min(target, cap) : target, s0 = this.dynScale || 1;
+        this.dynLow = fpsNow < want - 4 ? (this.dynLow || 0) + 1 : 0; this.dynHigh = fpsNow > want + 12 ? (this.dynHigh || 0) + 1 : 0;
+        if (this.dynLow >= 2 && s0 > 0.55) { this.dynScale = Math.max(0.55, s0 - 0.1); this.dynLow = 0; this.onResize(); }
+        else if (this.dynHigh >= 6 && s0 < 1) { this.dynScale = Math.min(1, s0 + 0.05); this.dynHigh = 0; this.onResize(); }
+      } else if (this.dynScale && this.dynScale !== 1) { this.dynScale = 1; this.onResize(); }
       // conseil « PC faible » si le jeu rame longtemps
       if (ST().lowFpsTip && ST().gfxPreset !== 'low' && !this.lowTipDone && fpsNow > 0) {
         this.lowFps = fpsNow < 28 ? (this.lowFps || 0) + 1 : 0;
