@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.62.0",
+    "date": "2026-11-29",
+    "title": "Nouvelle carte VAL-FLEURI : de vraies maisons",
+    "items": [
+      "Nouvelle carte de Battle Royale VAL-FLEURI : un quartier avec 36 vrais bâtiments, des murs fins, des portes, des fenêtres et des toits (on peut atterrir et marcher sur les toits).",
+      "Maisons meublées : salon avec canapé, télé et tapis, cuisine avec plan de travail et frigo, chambres avec lits et armoires, salle de bain dans les villas. Des coffres sont cachés dans les pièces.",
+      "Deux grands entrepôts avec étagères, palettes, chariot élévateur et conteneurs, une station-service avec son auvent, ses pompes et sa boutique (caisse, rayons, frigos à boissons), et des garages avec une voiture dedans.",
+      "Dehors : voitures garées, arbres, haies, bancs. 81 coffres et 7 distributeurs.",
+      "Les bots passent par les portes pour aller chercher les coffres dans les maisons."
+    ]
+  },
+  {
     "version": "1.61.1",
     "date": "2026-11-29",
     "title": "Correction : zone et spectateur qui restaient affichés",

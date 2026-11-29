@@ -9,6 +9,7 @@ import { indexBoxes, collideMove, overlaps, depenetrate, raycastBoxes, rayAABB, 
 import { setTextureQuality, envTexture, normalMapFor, buildWeapon, buildCharacter, setCharacterOpacity, animateSkins, agentIconHTML, drawMapPreview } from './models.js';
 import * as SFX from './audio.js';
 import { Fx, themeOf } from './fx.js';
+import { buildStructures } from './buildings.js';
 import { TouchControls, isTouchDevice } from './touch.js';
 import { pad } from './gamepad.js';
 import { emojify, isFriendName, openFeedback } from './hub.js';
@@ -345,6 +346,7 @@ export class Game {
     const wallGeos = [], crateGeos = [];
     const relief = ST().relief !== false && ST().gfxPreset !== 'low';
     for (const b of m.boxes) {
+      if (b.vis !== undefined) continue; // 1.62 : bâtiments, toits et meubles dessinés à part (buildings.js)
       const sx = b.max[0] - b.min[0], sy = b.max[1] - b.min[1], sz = b.max[2] - b.min[2];
       const g = new THREE.BoxGeometry(sx, sy, sz);
       if (b.kind === 'wall') fixUV(g, sx, sy, sz, 4);
@@ -382,6 +384,7 @@ export class Game {
       ? new THREE.MeshStandardMaterial({ color: th.accent, emissive: th.accent, emissiveIntensity: 1.5 })
       : new THREE.MeshStandardMaterial({ color: new THREE.Color(th.hemiGround).multiplyScalar(1.2), roughness: 0.9 });
     S.add(new THREE.Mesh(mergeGeometries(trimGeos), trimMat));
+    if (m.structures) buildStructures(S, m, { shadows: true });
 
     // sol
     const floorTex = envTexture(th.floor, th.accent).clone();

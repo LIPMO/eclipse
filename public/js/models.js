@@ -1,5 +1,6 @@
 // Modèles procéduraux : textures, armes (avec skins), personnages.
 import * as THREE from 'three';
+import { drawStructures } from './buildings.js';
 import { SKINS, AGENTS, OUTFITS } from '/shared/data.js';
 
 // ---------- utilitaires canvas ----------
@@ -723,7 +724,7 @@ export function drawMapPreview(canvas, map, opts = {}) {
   const s = Math.min(W / map.w, H / map.h);
   const ox = (W - map.w * s) / 2, oy = (H - map.h * s) / 2;
   g.clearRect(0, 0, W, H);
-  const colors = { '.': '#3b4256', c: '#5b5240', C: '#6d6044', A: '#5a3a52', B: '#3a4a62', T: '#1f4d47', D: '#4d2232' };
+  const colors = { '.': '#3b4256', H: '#3b4256', c: '#5b5240', C: '#6d6044', A: '#5a3a52', B: '#3a4a62', T: '#1f4d47', D: '#4d2232' };
   for (let j = 0; j < map.h; j++) for (let i = 0; i < map.w; i++) {
     const c = map.grid[j][i];
     const col = colors[c];
@@ -731,6 +732,7 @@ export function drawMapPreview(canvas, map, opts = {}) {
     g.fillStyle = col;
     g.fillRect(ox + i * s, oy + j * s, s + 0.5, s + 0.5);
   }
+  if (map.structures) drawStructures(g, map, s, ox, oy);
   if (opts.labels !== false) {
     g.font = `bold ${Math.max(10, s * 1.6)}px Chakra Petch, sans-serif`;
     g.textAlign = 'center'; g.textBaseline = 'middle';

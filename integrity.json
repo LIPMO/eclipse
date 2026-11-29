@@ -1,5 +1,5 @@
 {
- "generated": "2026-11-29T13:12:09.314Z",
+ "generated": "2026-11-29T14:19:42.207Z",
  "files": {
   "node_modules/three/build/three.module.js": "ce1fa418de16a19495a9f72495580e3015d7745c296d3ce0485897f902ddedfb",
   "node_modules/three/examples/jsm/postprocessing/EffectComposer.js": "d234e578618fa816955ebdc059c049c577e203e650e33cf22bde3f232c29e669",
@@ -40,17 +40,18 @@
   "public/img/logo-512.png": "d4c707080b9c2a9235308356f34ceceae9041717c15d33a130d771fa78496e77",
   "public/img/og-image.png": "b6a1d70cb9decebc4029b6cceba08f459ab4b443f1823420b0d95288d3708599",
   "public/index.html": "e00744e22ee70c720291078b4ca5a9bdae5b7239b9f03330a5281ea5700dd145",
-  "public/js/admin.js": "a7662b6fd4f11b8a50f0f6812dbce633dd20f4692bc2eaf064bbbff1505b87cf",
+  "public/js/admin.js": "bcf9976e184131173c5457c624eb97952ae9830ccc1fb9b490cb68d38cfbc2cd",
   "public/js/audio.js": "1ad182c944f7de74f3b2be6dbac9da62191b01597863ce9771d0b8537024e34e",
+  "public/js/buildings.js": "9cb589fc8b5d25c1429a815cb90baaf1f6bf9dfc848c96b429eadfab1a3feefe",
   "public/js/clans.js": "dfae1f1c35736a3e05adce0488c507b85fe84fb58125ed3a81734dfb6e598d84",
   "public/js/creator.js": "e3e597f4a6e1b3ea8cf399d8ef44ecb8fd748e2c6fa32f69a86a698b0b3f9df0",
   "public/js/fx.js": "5fb45d68bb6e4a16eb9d3765cfced25abfea8b8d9af781b3722d93be56c32156",
-  "public/js/game.js": "01b44f21a672adce5bc056c613dc70b15c8b1ba4a590a170c9afdd92eae3aff1",
+  "public/js/game.js": "88b3d86bfcf91d75477482fa50dcad237811692a127e6b78dd6eb2488cd6ec89",
   "public/js/gamepad.js": "ab4d0225a3e66baf1aee4a3936919ad6e459d081c6e6c826c708f6a0147de1c6",
   "public/js/hub.js": "dc757fe94f56030b12122ce0a3653667a997b9b2f1139bee6057a63c37b19c57",
   "public/js/i18n.js": "0c0cb63bd280bfc9318a8185a77b688635ae070acbad588ca818603096fb4511",
   "public/js/main.js": "d89513afe9045ee5d3e2e469dd47f24efc5a4f21cb20f55d60d0cc4028548787",
-  "public/js/models.js": "507a4d332337fa5f0a0e86aff259ee51b1b27152d38d494e7957c323c5427947",
+  "public/js/models.js": "9c27fc085807b468752818a9e2a6aaa8ebcea03b8f3626af466f2c43c7305e87",
   "public/js/net.js": "c15e62ff164f84e8f7e792a2598ad61a5a003b78eb1e5873de2861e259375c49",
   "public/js/settings.js": "45308b9e3ae9bccef56ffd01932afeeee8e2c5700f8112d22a95cc7859ac90f8",
   "public/js/store.js": "be963e425f12958439b087dff95224e8b09b4b4a98d81ec8b698f797abfa3f17",
@@ -59,7 +60,7 @@
   "public/mentions-legales.html": "4235787e732c23eb6f4d836ceab5c900883819dbd85e0d1e4afadd85e672e58a",
   "public/robots.txt": "46a7b87c779cefa66d2db8782ca3445a1ae4d0867563f4faaae95d8d83107e00",
   "shared/data.js": "e85ea215e05bc726b8378814228ccf7523deac9ce6eb52b2e2b45dcc214e9e0c",
-  "shared/maps.js": "726574b8452f0a9e68f7e76a70293b1c45bbdb1fe9ff5e9049cd22f4ef260b21",
+  "shared/maps.js": "fa4cc0b58d4cb7d7f83320aad6da164e58e979194584656af5d95e4f321d2874",
   "shared/physics.js": "57dd3baca7ec919a958805620a7d37043d5de1358e6622b935b18cb9dafdcfee",
   "shared/progress.js": "af206b8ea1ec805cf0616ad033601ecb6d57a76dc63c5ffe703641049e66bb99"
  }
