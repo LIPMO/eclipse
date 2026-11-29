@@ -189,7 +189,7 @@ const server = http.createServer((req, res) => {
     if (!url.startsWith(prefix)) continue;
     const file = path.normalize(path.join(dir, url.slice(prefix.length)));
     if (file !== dir && !file.startsWith(dir + path.sep)) break; // empêche de sortir du dossier (y compris vers un dossier voisin)
-    const headers = { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': versioned === 'current' ? 'public, max-age=31536000, immutable' : versioned === 'old' ? 'no-store' : 'no-cache' };
+    const headers = { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': versioned === 'current' || url.startsWith('/fonts/') ? 'public, max-age=31536000, immutable' : versioned === 'old' ? 'no-store' : 'no-cache' };
     if (url === '/index.html') headers['Content-Security-Policy'] = GAME_CSP;
     if (VERIFIED) {
       // mode protégé : seuls les fichiers vérifiés au démarrage (empreinte conforme au manifeste) sont servis, depuis la mémoire

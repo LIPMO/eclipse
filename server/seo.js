@@ -2,13 +2,19 @@
 // à partir des données du jeu (agents, modes, cartes, nouveautés). Aucun script, aucune donnée personnelle.
 import fs from 'node:fs';
 import { AGENTS, AGENT_ORDER, ABILITY_ICONS, ROLES, SKINS } from '../shared/data.js';
-import { MAP_INFO, MAP_ORDER, mapsForMode } from '../shared/maps.js';
+import { MAP_INFO, MAP_ORDER, BR_MAPS, mapsForMode, parseMap } from '../shared/maps.js';
+const ALL_MAPS = [...BR_MAPS, ...MAP_ORDER];
+// description courte (Google coupe vers 160 caractères)
+const cut = (t, n = 158) => { t = String(t).replace(/\s+/g, ' ').trim(); if (t.length <= n) return t; const c = t.slice(0, n - 1); return c.slice(0, c.lastIndexOf(' ')).replace(/[,;:.\s]+$/, '') + '…'; };
 
 const SITE = (process.env.SITE_URL || 'https://eclipseee.online').replace(/\/$/, '');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const slug = id => id; // les identifiants d'agents sont déjà en minuscules sans accent
 
 export const MODES = [
+  { id: 'br', name: 'Battle Royale', short: '16 joueurs, un seul survivant', text: 'Saute du dirigeable, ouvre ton parachute et atterris où tu veux. Pille les coffres des maisons, des entrepôts et des magasins pour trouver des armes (commune, rare, épique, légendaire), des potions, des bandages et des grenades. La zone se resserre : le dernier encore debout remporte la VICTOIRE ROYALE. Chaque élimination rend 50 points de vie.' },
+  { id: 'br2', name: 'Battle Royale en duo', short: 'Par équipes de deux', text: 'Le Battle Royale à deux : un coéquipier à terre peut être réanimé tant que l\'autre est en vie. Communiquez, partagez le butin et survivez ensemble.' },
+  { id: 'br4', name: 'Battle Royale en escouade', short: 'Par équipes de quatre', text: 'Le Battle Royale à quatre : atterrissez ensemble, réanimez vos coéquipiers et dominez la carte en escouade.' },
   { id: 'assault', name: 'Assaut 5v5', short: 'Pose ou désamorce le Noyau', text: 'Deux équipes de cinq s\'affrontent en manches. Les attaquants doivent poser le Noyau sur l\'un des deux sites (A ou B) et le défendre jusqu\'à l\'explosion ; les défenseurs doivent les éliminer ou désamorcer le Noyau. Entre les manches, chacun achète ses armes et son armure avec les crédits gagnés. Les équipes changent de côté à la mi-temps : la première à 7 manches gagne.' },
   { id: 'duel', name: 'Duel 1v1', short: 'Face à face, premier à 5 manches', text: 'Un contre un sur de petites arènes. Entre deux comptes, le duel compte pour le classement Elo de la saison : c\'est le mode pour prouver qui vise le mieux.' },
   { id: 'ffa', name: 'Mêlée', short: 'Chacun pour soi', text: 'Jusqu\'à 8 joueurs, réapparition immédiate et équipement complet : le premier à 25 éliminations gagne. Idéal pour s\'échauffer. Éliminer le meneur rapporte une prime.' },
@@ -44,10 +50,10 @@ h1{font-size:36px;letter-spacing:.04em;margin:18px 0 6px}h2{margin-top:28px;bord
 .ab .ic{font-size:28px;line-height:1}.cta{display:inline-block;margin:24px 0;background:linear-gradient(135deg,#a07bff,#5b2fd6);color:#fff;text-decoration:none;font-weight:800;letter-spacing:.12em;padding:14px 30px;font-size:18px}
 footer{border-top:1px solid #1d2338;color:#8d93ab;font-size:13px;margin-top:30px}ul{padding-left:20px}
 </style></head><body>
-<header><a class="logo" href="/">ECLIPSE</a><nav><a href="/jeu">Le jeu</a><a href="/agents">Agents</a><a href="/modes">Modes</a><a href="/cartes">Cartes</a><a href="/guide">Guide</a><a href="/nouveautes">Nouveautés</a></nav><a class="play" href="/">JOUER</a></header>
+<header><a class="logo" href="/">ECLIPSE</a><nav><a href="/jeu">Le jeu</a><a href="/battle-royale">Battle Royale</a><a href="/agents">Agents</a><a href="/modes">Modes</a><a href="/cartes">Cartes</a><a href="/guide">Guide</a><a href="/nouveautes">Nouveautés</a></nav><a class="play" href="/">JOUER</a></header>
 <main><h1>${esc(h1)}</h1>${body}
 <a class="cta" href="/">JOUER GRATUITEMENT</a></main>
-<footer>ECLIPSE — shooter tactique gratuit dans le navigateur · <a href="/mentions-legales.html">Mentions légales</a> · <a href="/cgu.html">CGU</a> · <a href="/confidentialite.html">Confidentialité</a> · <a href="https://github.com/LIPMO/eclipse">Code source (AGPL-3.0)</a> · <a href="/telecharger"><b>⬇ Télécharger le launcher</b></a></footer>
+<footer>ECLIPSE — Battle Royale et shooter tactique gratuits dans le navigateur · <a href="/mentions-legales.html">Mentions légales</a> · <a href="/cgu.html">CGU</a> · <a href="/confidentialite.html">Confidentialité</a> · <a href="https://github.com/LIPMO/eclipse">Code source (AGPL-3.0)</a> · <a href="/createur">Programme créateur</a> · <a href="/telecharger"><b>⬇ Télécharger le launcher</b></a></footer>
 </body></html>`;
 }
 
@@ -55,21 +61,22 @@ const roleOf = a => ROLES[a.role] || { icon: '•', desc: '' };
 const agentCard = id => { const a = AGENTS[id]; return `<div class="card" style="--c:${a.color}"><h3><a href="/agents/${slug(id)}">${esc(a.name)}</a></h3><div class="muted">${roleOf(a).icon} ${esc(a.role)}</div><p>${esc(a.bio)}</p></div>`; };
 
 function pJeu() {
-  return page({ path: '/jeu', title: 'ECLIPSE — shooter tactique 5v5 gratuit dans le navigateur', desc: `ECLIPSE est un FPS tactique gratuit jouable dans le navigateur : ${AGENT_ORDER.length} agents à capacités, ${MODES.length} modes, ${MAP_ORDER.length} cartes, parties perso entre amis, duels classés.`,
-    h1: 'ECLIPSE, le shooter tactique gratuit',
-    body: `<p class="lead">ECLIPSE est un jeu de tir tactique en équipe qui se joue directement dans ton navigateur, sans téléchargement. Choisis un agent, achète tes armes et affronte d'autres joueurs ou des bots.</p>
+  return page({ path: '/jeu', title: 'ECLIPSE — Battle Royale et FPS tactique gratuit', desc: cut(`ECLIPSE : jeu de tir gratuit dans le navigateur. Battle Royale à 16 (solo, duo, escouade), Assaut 5v5, ${AGENT_ORDER.length} agents, ${ALL_MAPS.length} cartes, sans téléchargement.`),
+    h1: 'ECLIPSE, le Battle Royale et FPS tactique gratuit',
+    body: `<p class="lead">ECLIPSE est un jeu de tir gratuit qui se joue directement dans ton navigateur, sans téléchargement : un <a href="/battle-royale">Battle Royale</a> à 16 joueurs et un shooter tactique 5v5. Joue avec tes amis, contre d'autres joueurs ou contre des bots.</p>
     <h2>Ce qui t'attend</h2><ul>
     <li><b>${AGENT_ORDER.length} agents</b> avec chacun trois capacités : fumées, flashs, murs, soins, grappin, drone, pièges… (<a href="/agents">voir les agents</a>)</li>
-    <li><b>${MODES.length} modes de jeu</b> : Assaut 5v5, Duel 1v1 classé, Mêlée, Gun Game et Dernier debout (<a href="/modes">voir les modes</a>)</li>
-    <li><b>${MAP_ORDER.length} cartes</b>, des grands sites d'Assaut aux petites arènes de duel (<a href="/cartes">voir les cartes</a>)</li>
+    <li><b><a href="/battle-royale">Battle Royale</a></b> à 16 joueurs, en solo, en duo ou en escouade : dirigeable, parachute, coffres, zone qui se resserre et réanimation des coéquipiers</li>
+    <li><b>${MODES.length} modes de jeu</b> : Battle Royale, Assaut 5v5, Duel 1v1 classé, Mêlée, Gun Game et Dernier debout (<a href="/modes">voir les modes</a>)</li>
+    <li><b>${ALL_MAPS.length} cartes</b> : ${BR_MAPS.length} villes et villages de Battle Royale avec de vraies maisons à fouiller, et ${MAP_ORDER.length} cartes compétitives (<a href="/cartes">voir les cartes</a>)</li>
     <li><b>Salon de groupe</b> : joue avec jusqu'à 3 amis, dans la même équipe</li>
     <li><b>Parties personnalisées</b> : vitesse, dégâts, armes autorisées, argent illimité, taille des équipes…</li>
-    <li><b>${SKINS.length} skins d'armes</b> en collections, tenues d'agents, quêtes quotidiennes et hebdomadaires, succès et titres</li>
+    <li><b>${SKINS.length} skins d'armes</b> en collections (dont des skins animés), couteaux à choisir, 90 emotes, animations d'élimination, tenues d'agents, quêtes, succès et titres</li>
     <li>Clans, tournois, amis, classements et duels classés par saison</li>
     <li>Jouable au clavier et à la souris, à la manette, et sur téléphone</li></ul>
     <h2>Gratuit et sans installation</h2><p>Le jeu tourne dans Chrome, Firefox, Edge ou Safari. Tu peux jouer en invité tout de suite, ou créer un compte gratuit pour garder ta progression, tes skins et tes amis.</p>`,
     crumbs: [['Le jeu', '/jeu']],
-    ld: { '@context': 'https://schema.org', '@type': 'VideoGame', name: 'ECLIPSE', url: SITE + '/', genre: ['Shooter', 'Tactical shooter', 'FPS'], gamePlatform: ['Web browser'], applicationCategory: 'Game', operatingSystem: 'Any', inLanguage: 'fr', offers: { '@type': 'Offer', price: '0', priceCurrency: 'EUR' }, numberOfPlayers: { '@type': 'QuantitativeValue', minValue: 1, maxValue: 10 }, playMode: ['MultiPlayer', 'SinglePlayer'] } });
+    ld: { '@context': 'https://schema.org', '@type': 'VideoGame', name: 'ECLIPSE', url: SITE + '/', genre: ['Battle royale', 'Shooter', 'Tactical shooter', 'FPS'], gamePlatform: ['Web browser', 'Windows'], applicationCategory: 'Game', operatingSystem: 'Any', inLanguage: 'fr', offers: { '@type': 'Offer', price: '0', priceCurrency: 'EUR' }, numberOfPlayers: { '@type': 'QuantitativeValue', minValue: 1, maxValue: 16 }, playMode: ['MultiPlayer', 'SinglePlayer'] } });
 }
 function pAgents() {
   const byRole = Object.keys(ROLES).map(r => `<h2>${ROLES[r].icon} ${esc(r)}s</h2><p class="muted">${esc(ROLES[r].desc)}</p><div class="grid">${AGENT_ORDER.filter(id => AGENTS[id].role === r).map(agentCard).join('')}</div>`).join('');
@@ -80,28 +87,61 @@ function pAgent(id) {
   const a = AGENTS[id]; const r = roleOf(a);
   const abs = ['q', 'e', 'x'].map(k => { const b = a.abilities[k]; return `<div class="ab" style="--c:${a.color}"><span class="ic">${ABILITY_ICONS[b.type] || '•'}</span><div><b>${esc(b.name)}</b> <span class="muted">${k === 'x' ? `· ultime (${b.cost} points)` : `· touche ${k.toUpperCase()} · ${b.charges} charge${b.charges > 1 ? 's' : ''}`}</span><br>${esc(b.desc)}</div></div>`; }).join('');
   const others = AGENT_ORDER.filter(x => x !== id && AGENTS[x].role === a.role);
-  return page({ path: '/agents/' + slug(id), title: `${a.name} — agent ${a.role} d'ECLIPSE : capacités et conseils`, desc: `${a.name}, agent ${a.role.toLowerCase()} d'ECLIPSE. ${a.bio} Capacités : ${['q', 'e', 'x'].map(k => a.abilities[k].name).join(', ')}.`,
+  return page({ path: '/agents/' + slug(id), title: `${a.name}, agent ${a.role} : capacités — ECLIPSE`, desc: cut(`${a.name}, agent ${a.role.toLowerCase()} d'ECLIPSE : ${['q', 'e', 'x'].map(k => a.abilities[k].name).join(', ')}. ${a.bio}`),
     h1: `${a.name} · ${a.role}`, body: `<p class="lead">${esc(a.bio)}</p><p>${r.icon} <b>${esc(a.role)}</b> : ${esc(r.desc)}</p><h2>Capacités</h2>${abs}
     <h2>Tenues</h2><p>Ombre, Néon, Givre, Or et Éclipse : ces tenues se débloquent en montant la maîtrise de ${esc(a.name)} (en jouant des parties avec cet agent).</p>
     ${others.length ? `<h2>Autres ${esc(a.role.toLowerCase())}s</h2><div class="grid">${others.map(agentCard).join('')}</div>` : ''}`,
     crumbs: [['Agents', '/agents'], [a.name, '/agents/' + slug(id)]] });
 }
 function pModes() {
-  return page({ path: '/modes', title: 'Modes de jeu d\'ECLIPSE : Assaut 5v5, Duel classé, Mêlée, Gun Game', desc: 'Tous les modes d\'ECLIPSE : Assaut 5v5 avec pose du Noyau, Duel 1v1 classé Elo, Mêlée, Gun Game, Dernier debout et parties personnalisées.',
+  return page({ path: '/modes', title: 'Modes d\'ECLIPSE : Battle Royale, Assaut 5v5, Duel', desc: 'Les modes d\'ECLIPSE : Battle Royale à 16 (solo, duo, escouade), Assaut 5v5, Duel 1v1 classé, Mêlée, Gun Game, Dernier debout et parties perso.',
     h1: 'Les modes de jeu', body: MODES.map(m => `<h2 id="${m.id}">${esc(m.name)}</h2><p class="muted">${esc(m.short)} · cartes : ${mapsForMode(m.id).map(id => esc(MAP_INFO[id].name)).join(', ')}</p><p>${esc(m.text)}</p>`).join('')
       + `<h2 id="perso">Parties personnalisées</h2><p>Crée tes propres règles et rejoue-les avec tes amis : vitesse des joueurs, dégâts reçus, armes autorisées (pistolets, snipers, fusils à pompe ou couteau seulement), argent illimité, durée des manches, taille des équipes de 1v1 à 5v5, gravité basse, grosses têtes… Après chaque partie, tout le monde revient au salon.</p>`,
     crumbs: [['Modes', '/modes']] });
 }
 function pCartes() {
-  return page({ path: '/cartes', title: `Les ${MAP_ORDER.length} cartes d'ECLIPSE`, desc: `Les cartes d'ECLIPSE : ${MAP_ORDER.map(id => MAP_INFO[id].name).join(', ')}. Sites d'Assaut et arènes de duel.`,
-    h1: 'Les cartes', body: `<div class="grid">${MAP_ORDER.map(id => { const m = MAP_INFO[id]; const modes = MODES.filter(x => mapsForMode(x.id).includes(id)).map(x => x.name); return `<div class="card" style="--c:${m.theme?.accent || '#8b5cff'}"><h3>${esc(m.name)}</h3><div class="muted">${esc(m.subtitle)}</div><p>${m.small ? 'Petite arène pensée pour les duels et les combats rapprochés.' : 'Grande carte avec deux sites (A et B) pour l\'Assaut 5v5.'}</p><p class="muted">Modes : ${esc(modes.join(', '))}</p></div>`; }).join('')}</div>`,
+  const card = id => { const m = MAP_INFO[id], br = BR_MAPS.includes(id); const modes = MODES.filter(x => mapsForMode(x.id).includes(id)).map(x => x.name); return `<div class="card" style="--c:${m.theme?.accent || '#8b5cff'}"><h3>${br ? `<a href="/battle-royale/${id}">${esc(m.name)}</a>` : esc(m.name)}</h3><div class="muted">${esc(m.subtitle)}</div><p>${br ? 'Carte de Battle Royale avec de vrais bâtiments meublés à fouiller.' : m.small ? 'Petite arène pensée pour les duels et les combats rapprochés.' : 'Grande carte avec deux sites (A et B) pour l\'Assaut 5v5.'}</p><p class="muted">Modes : ${esc([...new Set(modes)].join(', '))}</p></div>`; };
+  return page({ path: '/cartes', title: `Les ${ALL_MAPS.length} cartes d'ECLIPSE : Battle Royale et 5v5`, desc: cut(`Les ${ALL_MAPS.length} cartes d'ECLIPSE : ${BR_MAPS.map(id => MAP_INFO[id].name).join(', ')} pour le Battle Royale, et ${MAP_ORDER.map(id => MAP_INFO[id].name).join(', ')}.`),
+    h1: 'Les cartes', body: `<h2>Cartes Battle Royale</h2><div class="grid">${BR_MAPS.map(card).join('')}</div><h2>Cartes compétitives (Assaut, Duel, Mêlée)</h2><div class="grid">${MAP_ORDER.map(card).join('')}</div>`,
     crumbs: [['Cartes', '/cartes']] });
 }
+// 1.66 : pages Battle Royale
+const brStats = id => { try { const m = parseMap(id), S = m.structures; const kinds = {}; for (const b of S?.buildings || []) kinds[b.k] = (kinds[b.k] || 0) + 1; return { size: m.size[0], chests: m.chests.length, buildings: S?.buildings.length || 0, kinds, disp: (m.disp || []).length }; } catch { return null; } };
+const KIND_FR = { maison: 'maisons', villa: 'villas', bungalow: 'bungalows', entrepot: 'entrepôts', station: 'station-service', garage: 'garages', eglise: 'église', mairie: 'mairie', cafe: 'cafés', magasin: 'épiceries', ecole: 'école', grange: 'granges', immeuble: 'immeubles', gare: 'gare' };
+function pBR() {
+  return page({ path: '/battle-royale', title: 'Battle Royale gratuit dans le navigateur — ECLIPSE', desc: 'Battle Royale gratuit sans téléchargement : 16 joueurs en solo, duo ou escouade, parachute, coffres dans de vraies maisons et zone qui se resserre.',
+    h1: 'Le Battle Royale d\'ECLIPSE', body: `<p class="lead">Un Battle Royale complet, gratuit, qui se lance directement dans ton navigateur : pas de téléchargement, pas d'installation. 16 joueurs, un seul gagnant.</p>
+    <h2>Comment se déroule une partie</h2><ol>
+    <li><b>Le dirigeable</b> survole la carte : appuie sur Espace pour sauter quand tu veux.</li>
+    <li><b>Le parachute</b> s'ouvre tout seul : dirige-toi vers une maison, un entrepôt, une station-service ou un toit.</li>
+    <li><b>Les coffres</b> sont cachés dans les pièces (salons, chambres, entrepôts, boutiques) : armes de rareté commune, rare, épique ou légendaire, potions de soin et de bouclier, bandages, mini-boucliers et grenades. Un sac à dos garde trois armes de plus.</li>
+    <li><b>La zone</b> se resserre par étapes : reste dedans, sinon tu perds des points de vie.</li>
+    <li><b>Chaque élimination</b> rend 50 points de vie (le reste passe dans le bouclier). Des distributeurs de soin et une petite boutique aident à tenir.</li>
+    <li>Le dernier debout remporte la <b>VICTOIRE ROYALE</b>, avec une petite danse de victoire et le classement de la partie.</li></ol>
+    <h2>Solo, duo ou escouade</h2><p>Joue seul, à deux ou à quatre. En équipe, un coéquipier à terre peut être réanimé tant que les autres sont debout. Invite tes amis dans ton groupe depuis le menu et lancez la partie ensemble.</p>
+    <h2>Les cartes Battle Royale</h2><div class="grid">${BR_MAPS.map(id => { const m = MAP_INFO[id], st = brStats(id); return `<div class="card" style="--c:${m.theme?.accent || '#8b5cff'}"><h3><a href="/battle-royale/${id}">${esc(m.name)}</a></h3><div class="muted">${esc(m.subtitle)}</div>${st ? `<p>${st.buildings} bâtiments · ${st.chests} coffres · ${st.size} m de côté</p>` : ''}</div>`; }).join('')}</div>
+    <h2>Gratuit, sur PC et sur téléphone</h2><p>Le jeu tourne dans Chrome, Edge, Firefox ou Safari, au clavier et à la souris, à la manette ou sur téléphone. Un <a href="/telecharger">launcher Windows</a> gratuit est aussi disponible.</p>`,
+    crumbs: [['Battle Royale', '/battle-royale']],
+    ld: { '@context': 'https://schema.org', '@type': 'VideoGame', name: 'ECLIPSE — Battle Royale', url: SITE + '/battle-royale', genre: ['Battle royale', 'Shooter'], gamePlatform: ['Web browser', 'Windows'], inLanguage: 'fr', offers: { '@type': 'Offer', price: '0', priceCurrency: 'EUR' }, numberOfPlayers: { '@type': 'QuantitativeValue', minValue: 1, maxValue: 16 }, playMode: ['MultiPlayer', 'CoOp'] } });
+}
+function pBRMap(id) {
+  const m = MAP_INFO[id], st = brStats(id) || { kinds: {} };
+  const list = Object.entries(st.kinds).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<li>${n > 1 ? n + ' ' : ''}${esc(KIND_FR[k] || k)}</li>`).join('');
+  const others = BR_MAPS.filter(x => x !== id);
+  return page({ path: '/battle-royale/' + id, title: `${m.name} — carte Battle Royale d'ECLIPSE`, desc: cut(`${m.name}, carte de Battle Royale d'ECLIPSE : ${m.subtitle.replace(/ \(Battle Royale\)/, '').toLowerCase()}. ${st.buildings} bâtiments, ${st.chests} coffres, ${st.size} m de côté.`),
+    h1: `${m.name} · Battle Royale`, body: `<p class="lead">${esc(m.subtitle.replace(/ \(Battle Royale\)/, ''))}.</p>
+    <h2>En chiffres</h2><ul><li><b>${st.size} m</b> de côté</li><li><b>${st.buildings}</b> bâtiments meublés, avec des portes, des fenêtres et un toit (on peut atterrir dessus)</li><li><b>${st.chests}</b> coffres et <b>${st.disp}</b> distributeurs de soin</li></ul>
+    ${list ? `<h2>Bâtiments à fouiller</h2><ul>${list}</ul>` : ''}
+    <h2>Conseils</h2><ul><li>Les coffres sont souvent dans les chambres, les cuisines et derrière les comptoirs : fouille chaque pièce.</li><li>Atterrir sur un toit te donne une vue sur les alentours.</li><li>Garde une potion de bouclier pour la fin : la zone devient petite très vite.</li></ul>
+    <h2>Autres cartes Battle Royale</h2><div class="grid">${others.map(x => `<div class="card" style="--c:${MAP_INFO[x].theme?.accent || '#8b5cff'}"><h3><a href="/battle-royale/${x}">${esc(MAP_INFO[x].name)}</a></h3><div class="muted">${esc(MAP_INFO[x].subtitle)}</div></div>`).join('')}</div>`,
+    crumbs: [['Battle Royale', '/battle-royale'], [m.name, '/battle-royale/' + id]] });
+}
 function pGuide() {
-  return page({ path: '/guide', title: 'Guide pour débuter sur ECLIPSE : commandes, économie, conseils', desc: 'Bien débuter sur ECLIPSE : commandes clavier et manette, achat des armes, capacités, glissade, visée au viseur et conseils pour gagner tes premières parties.',
+  return page({ path: '/guide', title: 'Guide ECLIPSE : commandes, économie et conseils', desc: 'Bien débuter sur ECLIPSE : commandes clavier et manette, achat des armes, capacités, glissade, visée au viseur et conseils pour gagner tes premières parties.',
     h1: 'Guide du débutant', body: `<h2>Commandes de base</h2><ul><li><b>ZQSD / WASD</b> : se déplacer · <b>Espace</b> : sauter · <b>C</b> : s'accroupir (en courant : glissade)</li><li><b>Clic gauche</b> : tirer · <b>Clic droit</b> : viser (viseur ou lunette) · <b>R</b> : recharger</li><li><b>Q / E</b> : capacités · <b>X</b> : ultime · <b>B</b> : boutique · <b>Tab</b> : tableau des scores</li><li>Toutes les touches se changent dans les paramètres ; la manette est aussi prise en charge.</li></ul>
     <h2>L'économie en Assaut</h2><p>Au début de chaque manche, tu as quelques secondes pour acheter. Gagner une manche, éliminer un ennemi ou poser le Noyau rapporte des crédits. Si ton équipe manque d'argent, faites une manche « éco » au pistolet pour acheter des fusils à la suivante.</p>
     <h2>Conseils pour débuter</h2><ul><li>Vise à hauteur de tête : les tirs à la tête font beaucoup plus de dégâts.</li><li>Arrête-toi pour tirer : tirer en courant est moins précis.</li><li>Utilise tes capacités avant d'entrer sur un site : une fumée ou un flash change tout.</li><li>Entraîne-toi contre les bots ou sur le champ de tir avant les parties classées.</li><li>Joue avec des amis dans le salon de groupe : vous êtes toujours dans la même équipe.</li></ul>
+    <h2>Bien débuter en Battle Royale</h2><ul><li>Saute du dirigeable loin de la foule pour avoir le temps de fouiller.</li><li>Ouvre tous les coffres d'une maison avant de sortir : armes, potions et grenades.</li><li>Surveille la zone sur la minicarte et déplace-toi tôt.</li><li>En duo ou en escouade, reste près de tes coéquipiers pour pouvoir les réanimer.</li></ul>
     <h2>Progression</h2><p>Chaque partie rapporte de l'XP et des Éclats. Les quêtes du jour et de la semaine, les succès et les collections de skins donnent des récompenses en plus. La maîtrise de chaque agent débloque des tenues.</p>`,
     crumbs: [['Guide', '/guide']] });
 }
@@ -114,7 +154,7 @@ function pNews(newsPath) {
 function sitemap(newsPath) {
   let last = new Date().toISOString().slice(0, 10);
   try { const n = JSON.parse(fs.readFileSync(newsPath, 'utf8')); if (n[0]?.date) last = n[0].date; } catch { /* */ }
-  const urls = [['/', '1.0', 'weekly'], ['/jeu', '0.9', 'weekly'], ['/agents', '0.8', 'weekly'], ...AGENT_ORDER.map(id => ['/agents/' + slug(id), '0.6', 'monthly']), ['/modes', '0.7', 'monthly'], ['/cartes', '0.7', 'monthly'], ['/guide', '0.7', 'monthly'], ['/nouveautes', '0.6', 'weekly'], ['/telecharger', '0.7', 'weekly'], ['/createur', '0.5', 'monthly'],
+  const urls = [['/', '1.0', 'weekly'], ['/jeu', '0.9', 'weekly'], ['/agents', '0.8', 'weekly'], ...AGENT_ORDER.map(id => ['/agents/' + slug(id), '0.6', 'monthly']), ['/battle-royale', '0.9', 'weekly'], ...BR_MAPS.map(id => ['/battle-royale/' + id, '0.6', 'monthly']), ['/modes', '0.7', 'monthly'], ['/cartes', '0.7', 'monthly'], ['/guide', '0.7', 'monthly'], ['/nouveautes', '0.6', 'weekly'], ['/telecharger', '0.7', 'weekly'], ['/createur', '0.5', 'monthly'],
     ['/mentions-legales.html', '0.2', 'yearly'], ['/cgu.html', '0.2', 'yearly'], ['/confidentialite.html', '0.2', 'yearly']];
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(([p, pr, f]) => `  <url><loc>${SITE}${p}</loc><lastmod>${last}</lastmod><changefreq>${f}</changefreq><priority>${pr}</priority></url>`).join('\n')}\n</urlset>\n`;
 }
@@ -160,6 +200,8 @@ export function seoRoute(url, newsPath) {
   if (u.startsWith('/agents/')) { const id = u.slice(8).toLowerCase(); return AGENTS[id] ? html(pAgent(id)) : null; }
   if (u === '/modes') return html(pModes());
   if (u === '/cartes') return html(pCartes());
+  if (u === '/battle-royale') return html(pBR());
+  if (u.startsWith('/battle-royale/')) { const id = u.slice(15).toLowerCase(); return BR_MAPS.includes(id) ? html(pBRMap(id)) : null; }
   if (u === '/guide') return html(pGuide());
   if (u === '/nouveautes') return html(pNews(newsPath));
   return null;

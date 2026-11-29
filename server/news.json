@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.66.0",
+    "date": "2026-11-29",
+    "title": "Site : nouvelle page Battle Royale",
+    "items": [
+      "Nouvelle page « Battle Royale » sur le site (déroulé d'une partie, solo, duo, escouade) et une page pour chacune des 5 cartes Battle Royale.",
+      "Les pages du site parlent maintenant du Battle Royale et des 12 cartes ; titres et descriptions raccourcis pour Google.",
+      "Polices mises en cache plus longtemps et meilleur contraste du menu."
+    ]
+  },
+  {
     "version": "1.65.1",
     "date": "2026-11-29",
     "title": "Correction : barre de bouclier géante",
