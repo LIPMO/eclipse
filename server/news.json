@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.72.0",
+    "date": "2026-11-30",
+    "title": "Discord : l’équipe peut lier les comptes",
+    "items": [
+      "L’administration peut maintenant lier ton compte Discord à ton compte du jeu (tu reçois un message dans le jeu). Tu peux toujours délier depuis ton Profil.",
+      "Bot Discord : petites améliorations et statistiques d’utilisation des commandes."
+    ]
+  },
+  {
     "version": "1.71.1",
     "date": "2026-11-30",
     "title": "Bot Discord : plus de commandes en double, 40 commandes",

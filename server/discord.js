@@ -61,7 +61,7 @@ export class DiscordBot {
     // ctx : { accounts, admin, clients, rooms, social, clans, tournaments, creators, publicCard, roomSummary, dailyShop, createRoom, roomCode, closeRoom, send, dataDir, version }
     this.ctx = ctx;
     this.file = path.join(ctx.dataDir, 'discord-bot.json');
-    this.cfg = { token: '', guildId: '', linkRole: '', dailyEclats: 50, enabled: true, cmdHash: '', cmdGuild: '', by: '', at: 0 };
+    this.cfg = { token: '', guildId: '', linkRole: '', dailyEclats: 50, enabled: true, cmdHash: '', cmdGuild: '', disabled: [], usage: {}, by: '', at: 0 };
     try { Object.assign(this.cfg, JSON.parse(fs.readFileSync(this.file, 'utf8'))); } catch { /* pas encore configuré */ }
     this.ws = null; this.connected = false; this.user = null; this.appId = null; this.seq = null; this.session = null; this.resumeUrl = null;
     this.hb = null; this.acked = true; this.backoff = 1000; this.stopped = false; this.lastError = ''; this.lastReady = 0; this.handled = 0; this.cleaned = 0;
@@ -70,7 +70,27 @@ export class DiscordBot {
     this.byDiscord = new Map(); // id Discord → clé du compte
     for (const [k, u] of Object.entries(ctx.accounts.data.users)) if (u?.discord?.id) this.byDiscord.set(u.discord.id, k);
     this.commands = this.buildCommands();
+    // membres Discord qui ont utilisé le bot (pour les lier à la main depuis l'administration)
+    this.usersFile = path.join(ctx.dataDir, 'discord-users.json');
+    this.seen = new Map();
+    try { for (const x of Object.values(JSON.parse(fs.readFileSync(this.usersFile, 'utf8')))) if (x?.id) this.seen.set(x.id, x); } catch { /* aucun */ }
+    this.activity = []; // 100 dernières commandes (mémoire seulement)
   }
+  active() { const off = new Set(this.cfg.disabled || []); return this.commands.filter(c => !off.has(c.def.name)); }
+  saveSoon() {
+    clearTimeout(this.saveT);
+    this.saveT = setTimeout(() => {
+      try { this.saveCfg(); const tmp = this.usersFile + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(Object.fromEntries(this.seen)), { mode: 0o600 }); fs.renameSync(tmp, this.usersFile); } catch (e) { console.error('Bot Discord : sauvegarde', e.message); }
+    }, 3000);
+    this.saveT.unref?.();
+  }
+  see(user) {
+    if (!user?.id || user.bot) return;
+    const prev = this.seen.get(user.id);
+    this.seen.set(user.id, { id: user.id, username: clip(user.username || '', 32), global_name: clip(user.global_name || '', 32), at: Date.now(), n: (prev?.n || 0) + 1, first: prev?.first || Date.now() });
+    if (this.seen.size > 1000) { const old = [...this.seen.values()].sort((a, b) => a.at - b.at)[0]; this.seen.delete(old.id); }
+  }
+  displayName(id) { const x = this.seen.get(id); return x ? (x.global_name || x.username || id) : null; }
   token() { return String(process.env.DISCORD_BOT_TOKEN || this.cfg.token || ''); }
   saveCfg() {
     const tmp = this.file + '.tmp';
@@ -82,7 +102,7 @@ export class DiscordBot {
     const t = this.token();
     return { tokenSet: !!t, tokenHint: t ? '…' + t.slice(-4) : '', fromEnv: !!process.env.DISCORD_BOT_TOKEN, enabled: this.cfg.enabled, connected: this.connected,
       bot: this.user ? `${this.user.username}${this.user.discriminator && this.user.discriminator !== '0' ? '#' + this.user.discriminator : ''}` : null, appId: this.appId,
-      guildId: this.cfg.guildId, linkRole: this.cfg.linkRole, dailyEclats: this.cfg.dailyEclats, commands: this.commands.length, linked: this.byDiscord.size,
+      guildId: this.cfg.guildId, linkRole: this.cfg.linkRole, dailyEclats: this.cfg.dailyEclats, commands: this.active().length, commandsTotal: this.commands.length, linked: this.byDiscord.size,
       handled: this.handled, cleaned: this.cleaned, lastError: this.lastError, lastReady: this.lastReady,
       invite: this.appId ? `https://discord.com/oauth2/authorize?client_id=${this.appId}&scope=bot%20applications.commands&permissions=${268435456 + 2048 + 16384}` : null };
   }
@@ -196,7 +216,7 @@ export class DiscordBot {
   }
   async registerCommands() {
     if (!this.appId) return;
-    const body = this.commands.map(c => c.def);
+    const body = this.active().map(c => c.def);
     const h = crypto.createHash('sha256').update(JSON.stringify({ body, g: this.cfg.guildId, a: this.appId })).digest('hex');
     if (h === this.cfg.cmdHash) return; // déjà à jour : on n'embête pas Discord à chaque redémarrage
     await this.rest('PUT', this.cfg.guildId ? `/applications/${this.appId}/guilds/${this.cfg.guildId}/commands` : `/applications/${this.appId}/commands`, body);
@@ -233,24 +253,34 @@ export class DiscordBot {
   async onInteraction(ix) {
     if (ix.type !== 2 || !ix.data?.name) return; // seulement les commandes « / »
     const user = ix.member?.user || ix.user; if (!user?.id) return;
-    let out;
+    this.see(user);
+    for (const u of Object.values(ix.data.resolved?.users || {})) this.see(u);
+    let out, okRun = true;
     try { out = await this.run(ix, user); }
     catch (e) {
+      okRun = false;
       if (!(e instanceof UserError)) console.error('Bot Discord : commande', ix.data.name, e);
       out = oops(e instanceof UserError ? e.message : 'Erreur interne, réessaie dans un instant.');
     }
     this.handled++;
+    const name = ix.data.name;
+    this.cfg.usage = this.cfg.usage || {}; this.cfg.usage[name] = (this.cfg.usage[name] || 0) + 1;
+    const lk = this.linkedKey(user.id);
+    this.activity.unshift({ t: Date.now(), cmd: name, user: clip(user.global_name || user.username || user.id, 32), account: lk ? this.A.data.users[lk]?.name || null : null, ok: okRun, err: okRun ? '' : clip(out?.embeds?.[0]?.description?.replace(/^❌ /, '') || '', 120) });
+    if (this.activity.length > 100) this.activity.length = 100;
+    this.saveSoon();
     try { await this.respond(ix, out); } catch (e) { this.lastError = 'Réponse à une commande : ' + e.message; }
   }
   async run(ix, user) {
     const cmd = this.commands.find(c => c.def.name === ix.data.name); if (!cmd) fail('Commande inconnue.');
+    if ((this.cfg.disabled || []).includes(cmd.def.name)) fail('Cette commande est désactivée pour le moment.');
     // anti-spam : 8 commandes par 20 s et par personne
     const now = Date.now(), hist = (this.rate.get(user.id) || []).filter(t => now - t < 20000);
     if (hist.length >= RATE_MAX) fail('Doucement ! Attends quelques secondes.');
     hist.push(now); this.rate.set(user.id, hist);
     if (this.rate.size > 5000) this.rate.clear();
     const opts = {}; for (const o of ix.data.options || []) { if (o.type === 1) { opts._sub = o.name; for (const x of o.options || []) opts[x.name] = x.value; } else opts[o.name] = o.value; }
-    return cmd.run.call(this, { ix, user, opts });
+    return cmd.run.call(this, { ix, user, opts, resolved: ix.data.resolved || {} });
   }
 
   // ======================= outils =======================
@@ -346,13 +376,100 @@ export class DiscordBot {
     if (!msg.ok) { this.editOriginal(p.token, reply(embed('Liaison refusée', `❌ La demande a été refusée dans le jeu par **${safe(u.name)}**.`, RED))); return; }
     if (u.discord?.id && u.discord.id !== p.discordId) this.unlink(u, 'remplacement');
     const old = this.linkedKey(p.discordId); if (old && old !== c.account) this.unlink(this.A.data.users[old], 'remplacement');
-    u.discord = { id: p.discordId, name: p.discordName, at: Date.now() };
+    u.discord = { id: p.discordId, name: p.discordName, at: Date.now(), by: 'joueur' };
     this.byDiscord.set(p.discordId, c.account); this.A.save();
     this.ctx.admin.log('compte', `${u.name} a lié son compte Discord (${p.discordName})`);
     this.ctx.send(c.id, { type: 'chat', from: 'SYSTÈME', text: `Compte Discord « ${p.discordName} » lié ! Tu peux utiliser /moi, /quetes, /amis et /bonus sur Discord.`, system: true });
     this.sendInfo(c);
     this.setRole(p.discordId, true);
     this.editOriginal(p.token, reply(embed('✅ Compte lié !', `Ton Discord est maintenant lié à **${safe(u.name)}**.\nEssaie **/moi**, **/quetes**, **/amis** ou **/bonus**.`, GREEN)));
+  }
+  // ======================= gestion par le propriétaire (administration et /admin) =======================
+  async resolveDiscord(id) {
+    id = String(id || '').trim().replace(/^<@!?(\d+)>$/, '$1');
+    if (!/^\d{15,22}$/.test(id)) fail('Identifiant Discord invalide : 15 à 22 chiffres (Discord → clic droit sur la personne → Copier l\'identifiant).');
+    const known = this.seen.get(id);
+    if (known) return { id, name: known.global_name || known.username || id, username: known.username };
+    if (this.connected && this.token()) {
+      try { const u = await this.rest('GET', `/users/${id}`); if (u?.id) { this.see(u); return { id, name: u.global_name || u.username, username: u.username }; } }
+      catch (e) { if (/ 404 /.test(e.message) || / 400 /.test(e.message)) fail('Aucun compte Discord avec cet identifiant.'); }
+    }
+    return { id, name: 'Discord ' + id.slice(-4), username: '' };
+  }
+  async adminLink(accountName, discordId, by, force = false) {
+    const u = this.A.get(String(accountName || '').trim().slice(0, 16)); if (!u) fail(`Compte « ${String(accountName || '').slice(0, 16)} » introuvable.`);
+    const d = await this.resolveDiscord(discordId), key = this.A.key(u.name);
+    if (u.discord?.id === d.id) fail(`${u.name} est déjà lié à ce Discord.`);
+    const other = this.linkedKey(d.id), otherU = other && other !== key ? this.A.data.users[other] : null;
+    if (!force && (otherU || u.discord?.id)) {
+      const e = new UserError([otherU ? `Ce Discord est déjà lié à ${otherU.name}.` : '', u.discord?.id ? `${u.name} est déjà lié à ${u.discord.name}.` : ''].filter(Boolean).join(' ') + ' Confirmer pour remplacer ?');
+      e.conflict = true; e.status = 409; throw e;
+    }
+    if (otherU) this.unlink(otherU, `remplacé par ${by}`);
+    if (u.discord?.id) this.unlink(u, `remplacé par ${by}`);
+    for (const [pid, p] of this.pending) if (p.key === key || p.discordId === d.id) this.pending.delete(pid);
+    u.discord = { id: d.id, name: clip(d.name, 32), at: Date.now(), by: 'admin:' + by };
+    this.byDiscord.set(d.id, key); this.A.save();
+    this.ctx.admin.log('compte', `${u.name} lié au Discord ${d.name} par ${by}`);
+    this.setRole(d.id, true);
+    const c = this.ctx.social.clientOfKey(key);
+    if (c) { this.ctx.send(c.id, { type: 'chat', from: 'SYSTÈME', text: `L'administration a lié ton compte au Discord « ${d.name} ». Tu peux le délier dans ton Profil.`, system: true }); this.sendInfo(c); }
+    return { account: u.name, discord: u.discord };
+  }
+  adminUnlink(accountName, by) {
+    const u = this.A.get(String(accountName || '').trim().slice(0, 16)); if (!u) fail('Compte introuvable.');
+    if (!u.discord) fail(`${u.name} n'est lié à aucun Discord.`);
+    const name = u.discord.name; this.unlink(u, `par ${by}`);
+    const c = this.ctx.social.clientOfKey(this.A.key(u.name));
+    if (c) this.ctx.send(c.id, { type: 'chat', from: 'SYSTÈME', text: `L'administration a délié ton compte Discord « ${name} ».`, system: true });
+    return { account: u.name };
+  }
+  pendingList() {
+    const now = Date.now();
+    return [...this.pending.values()].filter(p => p.exp > now).map(p => ({ id: p.id, account: this.A.data.users[p.key]?.name || p.key, discordId: p.discordId, discord: p.discordName, username: p.username, exp: p.exp }));
+  }
+  async approvePending(id, by) {
+    const p = this.pending.get(String(id || '')); if (!p) fail('Demande introuvable ou expirée.');
+    const name = this.A.data.users[p.key]?.name; if (!name) fail('Compte introuvable.');
+    const out = await this.adminLink(name, p.discordId, by, true);
+    this.editOriginal(p.token, reply(embed('✅ Compte lié !', `Ton Discord est maintenant lié à **${safe(name)}** (validé par l'administration).`, GREEN)));
+    return out;
+  }
+  cancelPending(id) {
+    const p = this.pending.get(String(id || '')); if (!p) fail('Demande introuvable ou expirée.');
+    this.pending.delete(p.id);
+    this.editOriginal(p.token, reply(embed('Demande annulée', '❌ La demande de liaison a été annulée par l\'administration.', RED)));
+    return { ok: true };
+  }
+  async search(q) {
+    q = String(q || '').trim().toLowerCase().slice(0, 32);
+    const out = new Map();
+    for (const x of this.seen.values()) if (!q || x.username.toLowerCase().includes(q) || x.global_name.toLowerCase().includes(q) || x.id === q) out.set(x.id, { id: x.id, username: x.username, global_name: x.global_name, source: 'bot' });
+    let guildNote = '';
+    if (q && this.connected && this.cfg.guildId) {
+      try {
+        const l = await this.rest('GET', `/guilds/${this.cfg.guildId}/members/search?query=${encodeURIComponent(q)}&limit=15`);
+        for (const m of l || []) if (m?.user?.id && !m.user.bot) { this.see(m.user); out.set(m.user.id, { id: m.user.id, username: m.user.username, global_name: m.user.global_name || m.nick || '', source: 'serveur' }); }
+      } catch { guildNote = 'Recherche dans le serveur Discord impossible : active « Server Members Intent » (Developer Portal → Bot) pour chercher tous les membres. Sinon, colle l\'identifiant.'; }
+    }
+    return { results: [...out.values()].slice(0, 30).map(x => ({ ...x, linkedTo: (k => k ? this.A.data.users[k]?.name : null)(this.linkedKey(x.id)) })), note: guildNote };
+  }
+  setDisabled(list) {
+    const names = new Set(this.commands.map(c => c.def.name));
+    const off = [...new Set((Array.isArray(list) ? list : []).map(String))].filter(n => names.has(n) && !['aide', 'admin'].includes(n));
+    this.cfg.disabled = off; this.saveCfg();
+    this.registerCommands().catch(e => { this.lastError = 'Enregistrement des commandes : ' + e.message; });
+    return { disabled: off, active: this.active().length };
+  }
+  overview() {
+    const linked = Object.values(this.A.data.users).filter(u => u?.discord?.id).map(u => {
+      const k = this.A.key(u.name), seen = this.seen.get(u.discord.id);
+      return { account: u.name, level: levelInfo(u.xp).level, role: u.role || 'player', online: !!this.ctx.social.clientOfKey(k), discordId: u.discord.id, discord: u.discord.name, username: seen?.username || '', at: u.discord.at, by: u.discord.by || 'joueur', lastUse: seen?.at || 0, uses: seen?.n || 0 };
+    }).sort((a, b) => b.at - a.at);
+    const seen = [...this.seen.values()].sort((a, b) => b.at - a.at).slice(0, 200).map(x => ({ ...x, linkedTo: (k => k ? this.A.data.users[k]?.name : null)(this.linkedKey(x.id)) }));
+    const off = new Set(this.cfg.disabled || []);
+    const commands = this.commands.map(c => ({ name: c.def.name, description: c.def.description, disabled: off.has(c.def.name), locked: ['aide', 'admin'].includes(c.def.name), admin: !!c.def.default_member_permissions, uses: this.cfg.usage?.[c.def.name] || 0 }));
+    return { info: this.info(), linked, pending: this.pendingList(), seen, commands, activity: this.activity.slice(0, 50) };
   }
   unlink(u, why) {
     const id = u.discord?.id; if (!id) return;
@@ -425,7 +542,7 @@ export class DiscordBot {
         return reply(embed('🎮 Jouer à ECLIPSE', 'Shooter tactique gratuit, directement dans le navigateur. Ou télécharge le launcher pour Windows.'), { components: [row(linkBtn('Jouer dans le navigateur', SITE), linkBtn('Télécharger le launcher', SITE + '/telecharger'))] });
       }),
       C('aide', 'Liste des commandes du bot', function () {
-        const pub = this.commands.filter(c => !c.def.default_member_permissions);
+        const pub = this.active().filter(c => !c.def.default_member_permissions);
         return reply(embed('📖 Commandes ECLIPSE', pub.map(c => `**/${c.def.name}** — ${c.def.description}`).join('\n') + '\n\nCommence par **/register** pour lier ton compte du jeu.'), { flags: EPHEMERAL });
       }),
 
@@ -612,8 +729,22 @@ export class DiscordBot {
         this.ctx.admin.audit(me.name, 'Annonce globale (Discord)', text);
         return reply(embed('📢 Annonce envoyée', `À ${on.length} joueur(s) :\n> ${safe(text)}`), { flags: EPHEMERAL });
       }, [str('texte', 'Message (300 caractères maximum)', true, { max_length: 300 })], { default_member_permissions: '8' }),
-      C('admin', '[Admin] Contrôle du serveur à distance', function ({ user, opts }) {
+      C('admin', '[Admin] Contrôle du serveur à distance', async function ({ user, opts, resolved }) {
         const me = this.admin(user), A = this.ctx.admin, act = opts.action;
+        if (act === 'lier' || act === 'delier') {
+          if (this.levelOf(me) < 3) fail('Seul le propriétaire du jeu peut lier ou délier les comptes des autres.');
+          if (act === 'lier') {
+            if (!opts.membre || !opts.pseudo) fail('Choisis le **membre** (avec @) et écris son **pseudo** dans le jeu.');
+            const ru = resolved.users?.[opts.membre]; if (ru) this.see(ru);
+            const r = await this.adminLink(opts.pseudo, opts.membre, me.name, true);
+            return reply(embed('🔗 Compte lié', `<@${opts.membre}> est maintenant lié à **${safe(r.account)}**.`, GREEN), { flags: EPHEMERAL });
+          }
+          let name = opts.pseudo;
+          if (!name && opts.membre) { const k = this.linkedKey(opts.membre); name = k && this.A.data.users[k]?.name; if (!name) fail('Ce membre n\'est lié à aucun compte.'); }
+          if (!name) fail('Indique le **membre** ou le **pseudo** à délier.');
+          const r = this.adminUnlink(name, me.name);
+          return reply(embed('Compte délié', `**${safe(r.account)}** n'est plus lié à Discord.`), { flags: EPHEMERAL });
+        }
         if (act === 'statut') {
           const all = [...this.ctx.rooms.values()], up = Math.round(process.uptime()), mem = process.memoryUsage().rss / 1048576, rep = (A.state.reports || []).filter(r => !r.resolved).length, u = A.updInfo?.() || {};
           const e = embed('🖥️ Serveur (accès à distance)'); e.fields = [field('Version', this.ctx.version), field('En ligne depuis', `${Math.floor(up / 3600)} h ${Math.floor(up % 3600 / 60)} min`), field('Mémoire', `${Math.round(mem)} Mo`),
@@ -641,7 +772,8 @@ export class DiscordBot {
           return reply(embed('⬇️ Mise à jour demandée', act === 'maj-forcee' ? 'Installation dans quelques secondes (les joueurs sont déconnectés un instant).' : 'Elle sera installée dès qu\'aucune partie n\'est en cours.'), { flags: EPHEMERAL });
         }
         fail('Action inconnue.');
-      }, [str('action', 'Que faire ?', true, { choices: choices({ statut: 'État du serveur', 'maintenance-on': 'Activer la maintenance', 'maintenance-off': 'Terminer la maintenance', maj: 'Installer la mise à jour (après les parties)', 'maj-forcee': 'Installer la mise à jour tout de suite' }) })], { default_member_permissions: '8' }),
+      }, [str('action', 'Que faire ?', true, { choices: choices({ statut: 'État du serveur', lier: 'Lier un membre à un compte du jeu', delier: 'Délier un membre', 'maintenance-on': 'Activer la maintenance', 'maintenance-off': 'Terminer la maintenance', maj: 'Installer la mise à jour (après les parties)', 'maj-forcee': 'Installer la mise à jour tout de suite' }) }),
+        { type: 6, name: 'membre', description: 'Membre Discord (pour lier / délier)', required: false }, str('pseudo', 'Pseudo dans le jeu (pour lier / délier)', false, { max_length: 16 })], { default_member_permissions: '8' }),
     ];
     const seen = new Set(); for (const c of list) { if (seen.has(c.def.name)) throw new Error('Commande Discord en double : ' + c.def.name); seen.add(c.def.name); }
     return list;

@@ -1617,6 +1617,18 @@ const ACTIONS = {
     const out = this.discordBot.configure(body || {}, user.name);
     return { ...out, _detail: [body?.token ? 'nouveau jeton' : '', body?.clearToken ? 'jeton retiré' : '', 'guildId' in (body || {}) ? 'serveur Discord' : '', 'enabled' in (body || {}) ? (body.enabled ? 'activé' : 'désactivé') : ''].filter(Boolean).join(', ') };
   } },
+  // page « Discord » de l'administration (1.72) : comptes liés, liaison à la main, membres vus, demandes, commandes, activité
+  'discordbot/overview': { level: 3, fn() { if (!this.discordBot) fail('Bot Discord indisponible.'); return this.discordBot.overview(); } },
+  'discordbot/search': { level: 3, async fn({ q }) { if (!this.discordBot) fail('Bot Discord indisponible.'); return this.discordBot.search(q.get('q')); } },
+  'discordbot/link': { level: 3, post: true, label: 'Compte lié à Discord (à la main)', async fn({ body, user }) {
+    if (!this.discordBot) fail('Bot Discord indisponible.');
+    const r = await this.discordBot.adminLink(body.account, body.discordId, user.name, !!body.force);
+    return { ...r, _detail: `${r.account} ↔ ${r.discord.name}` };
+  } },
+  'discordbot/unlink': { level: 3, post: true, label: 'Compte délié de Discord', fn({ body, user }) { if (!this.discordBot) fail('Bot Discord indisponible.'); const r = this.discordBot.adminUnlink(body.account, user.name); return { ...r, _detail: r.account }; } },
+  'discordbot/pending/approve': { level: 3, post: true, label: 'Demande /register validée', async fn({ body, user }) { if (!this.discordBot) fail('Bot Discord indisponible.'); const r = await this.discordBot.approvePending(body.id, user.name); return { ...r, _detail: r.account }; } },
+  'discordbot/pending/cancel': { level: 3, post: true, label: 'Demande /register annulée', fn({ body }) { if (!this.discordBot) fail('Bot Discord indisponible.'); return this.discordBot.cancelPending(body.id); } },
+  'discordbot/commands': { level: 3, post: true, label: 'Commandes Discord activées / désactivées', fn({ body }) { if (!this.discordBot) fail('Bot Discord indisponible.'); const r = this.discordBot.setDisabled(body.disabled); return { ...r, _detail: r.disabled.length ? 'désactivées : ' + r.disabled.join(', ') : 'toutes actives' }; } },
   'discordbot/reconnect': { level: 3, post: true, label: 'Bot Discord reconnecté', fn() { if (!this.discordBot) fail('Bot Discord indisponible.'); this.discordBot.restart(); return this.discordBot.info(); } },
   'mcp/status': { level: 3, fn() { return this.mcp ? this.mcp.info() : { enabled: false }; } },
   'mcp/generate': { level: 3, post: true, label: 'Adresse du connecteur Claude générée', fn({ user }) { if (!this.mcp) fail('Connecteur indisponible.'); return { token: this.mcp.generate(user.name) }; } },

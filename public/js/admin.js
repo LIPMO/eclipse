@@ -708,6 +708,53 @@ const VIEWS = {
       <div class="tbl-wrap">${f.length ? `<table><thead><tr><th>Date</th><th>Joueur</th><th>Type</th><th>Message</th><th></th></tr></thead><tbody>${f.map(x => `<tr class="${x.done ? 'muted' : ''}"><td class="small">${fmtDate(x.t)}</td><td><a data-act="openAccount" data-name="${h(x.name)}">${h(x.name)}</a></td><td>${x.kind === 'bug' ? '<span class="badge danger">🐞 Bug</span>' : '<span class="badge ok">💡 Idée</span>'}</td><td>${h(x.text)}${x.where ? ` <span class="muted small">(${h(x.where)})</span>` : ''}</td><td><div class="acts"><button class="btn small" data-act="fbDone" data-id="${h(x.id)}">${x.done ? 'Rouvrir' : '✔ Traité'}</button><button class="btn small ghost" data-act="fbDel" data-id="${h(x.id)}">Supprimer</button></div></td></tr>`).join('')}</tbody></table>` : '<div class="empty">Aucun retour pour le moment. Les joueurs peuvent écrire depuis le menu pause ou l\'onglet PROFIL.</div>'}</div>`;
     },
   },
+  discord: {
+    title: 'Discord', live: true,
+    async load() { S.dc = await api('discordbot/overview'); },
+    render() {
+      const o = S.dc; if (!o) return '<div class="empty">Bot Discord indisponible.</div>';
+      const i = o.info, q = (S.dcQ || '').toLowerCase();
+      const k = (v, l, sub = '') => `<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div>${sub ? `<div class="s">${sub}</div>` : ''}</div>`;
+      const ago = t => t ? fmtDate(t) : '—';
+      const dname = (n, u, id) => `<b>${h(n || '?')}</b>${u ? ` <span class="muted small">@${h(u)}</span>` : ''}<div class="muted small mono">${h(id)}</div>`;
+      const pick = S.dcPick;
+      const searchRows = S.dcSearch ? (S.dcSearch.results.length ? S.dcSearch.results.map(x => `<tr><td>${dname(x.global_name || x.username, x.username, x.id)}</td><td class="small">${x.source === 'serveur' ? 'membre du serveur' : 'a utilisé le bot'}</td><td>${x.linkedTo ? `<span class="badge">lié à ${h(x.linkedTo)}</span>` : ''}</td><td><button class="btn small" data-act="dcPick" data-id="${h(x.id)}" data-name="${h(x.global_name || x.username)}">Choisir</button></td></tr>`).join('') : '<tr><td class="muted">Personne trouvé.</td></tr>') : '';
+      return `<div class="grid kpis">
+        ${k(i.connected ? '🟢' : i.tokenSet ? '🟠' : '⚪', i.connected ? 'Bot connecté' : i.tokenSet ? 'Connexion…' : 'Bot non configuré', i.bot ? h(i.bot) : '')}
+        ${k(o.linked.length, 'Comptes liés', `${o.linked.filter(x => x.by !== 'joueur').length} liés par l'administration`)}
+        ${k(`${i.commands}/${i.commandsTotal}`, 'Commandes actives')}${k(i.handled, 'Commandes traitées', 'depuis le démarrage')}</div>
+      <div class="grid cols-2">
+        <div class="card" data-keep="link"><h3>Lier un compte à la main</h3>
+          <p class="muted small">Pour lier le Discord d'un pote à son compte du jeu sans qu'il ait à faire /register. Il reçoit un message dans le jeu et peut délier depuis son profil.</p>
+          <div class="field"><label>Pseudo dans le jeu</label><input id="dc-acc" maxlength="16" placeholder="ex. Bravo" autocomplete="off"></div>
+          <div class="field"><label>Son Discord</label>${pick ? `<div class="row"><span class="badge ok">${h(pick.name)}</span><span class="muted small mono">${h(pick.id)}</span><button class="btn small ghost" data-act="dcPickClear">Changer</button></div>`
+            : `<div class="row"><input id="dc-s" class="grow" maxlength="32" placeholder="Chercher un nom Discord…" value="${h(S.dcSearchQ || '')}" autocomplete="off"><button class="btn small" data-act="dcSearch">Chercher</button></div>
+            <div class="help">Ou colle son identifiant : <input id="dc-id" maxlength="22" placeholder="ex. 312345678901234567" style="width:220px" autocomplete="off"> <span class="muted">(Discord → clic droit sur la personne → Copier l'identifiant)</span></div>`}</div>
+          ${searchRows ? `<table style="margin:8px 0"><tbody>${searchRows}</tbody></table>${S.dcSearch.note ? `<p class="muted small">${h(S.dcSearch.note)}</p>` : ''}` : ''}
+          <button class="btn primary" data-act="dcLink">Lier</button>
+          <p class="muted small">Aussi sur Discord : <b>/admin action:Lier un membre membre:@ton_pote pseudo:SonPseudo</b></p></div>
+        ${discordBotCard(i)}
+      </div>
+      <div class="card"><h3>Comptes liés (${o.linked.length})</h3>
+        <div class="toolbar"><input id="dc-q" class="grow" placeholder="Filtrer par pseudo, nom Discord ou identifiant…" value="${h(S.dcQ || '')}" autocomplete="off"></div>
+        ${o.linked.length ? `<table><thead><tr><th>Joueur</th><th>Discord</th><th>Lié le</th><th>Par</th><th>Dernière commande</th><th></th></tr></thead><tbody>${o.linked.map(x => { const key = `${x.account} ${x.discord} ${x.username} ${x.discordId}`.toLowerCase(); return `<tr data-dcrow="${h(key)}" ${q && !key.includes(q) ? 'class="hidden"' : ''}><td><b>${h(x.account)}</b> ${x.online ? '<span class="badge ok">en ligne</span>' : ''}<div class="muted small">niveau ${x.level}${x.role !== 'player' ? ' · ' + h(x.role) : ''}</div></td><td>${dname(x.discord, x.username, x.discordId)}</td><td class="small">${ago(x.at)}</td><td class="small">${x.by === 'joueur' ? '/register' : h(x.by.replace(/^admin:/, ''))}</td><td class="small">${x.lastUse ? `${ago(x.lastUse)} · ${x.uses} commande(s)` : '—'}</td><td><button class="btn small danger" data-act="dcUnlink" data-account="${h(x.account)}" data-discord="${h(x.discord)}">Délier</button></td></tr>`; }).join('')}</tbody></table>` : '<p class="muted">Aucun compte lié pour le moment.</p>'}</div>
+      ${o.pending.length ? `<div class="card"><h3>Demandes /register en attente (${o.pending.length})</h3><table><tbody>${o.pending.map(p => `<tr><td>${dname(p.discord, p.username, p.discordId)}</td><td>veut lier <b>${h(p.account)}</b></td><td class="small">expire ${fmtDate(p.exp)}</td><td><button class="btn small primary" data-act="dcApprove" data-id="${h(p.id)}">Valider</button> <button class="btn small ghost" data-act="dcCancel" data-id="${h(p.id)}">Annuler</button></td></tr>`).join('')}</tbody></table></div>` : ''}
+      <div class="grid cols-2">
+        <div class="card"><h3>Membres Discord vus par le bot (${o.seen.length})</h3>
+          ${o.seen.length ? `<div style="max-height:420px;overflow:auto"><table><tbody>${o.seen.map(x => `<tr><td>${dname(x.global_name || x.username, x.username, x.id)}</td><td class="small">${x.n} commande(s)<div class="muted">${ago(x.at)}</div></td><td>${x.linkedTo ? `<span class="badge ok">${h(x.linkedTo)}</span>` : `<button class="btn small" data-act="dcPick" data-id="${h(x.id)}" data-name="${h(x.global_name || x.username)}">Lier…</button>`}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted small">Les membres apparaissent ici dès qu\'ils utilisent une commande du bot.</p>'}</div>
+        <div class="card" data-keep="cmds"><h3>Commandes (${i.commands}/${i.commandsTotal} actives)</h3>
+          <p class="muted small">Décoche une commande pour la retirer de Discord. /aide et /admin restent toujours actives.</p>
+          <div style="max-height:420px;overflow:auto"><table><tbody>${o.commands.map(c => `<tr><td><label class="check" style="margin:0"><input type="checkbox" data-dccmd="${h(c.name)}" ${c.disabled ? '' : 'checked'} ${c.locked ? 'disabled' : ''}> <b>/${h(c.name)}</b></label><div class="muted small">${h(c.description)}</div></td><td class="small" style="text-align:right">${c.uses} utilisation(s)</td></tr>`).join('')}</tbody></table></div>
+          <div class="row" style="margin-top:10px"><button class="btn primary" data-act="dcCmdSave">Enregistrer</button><button class="btn ghost" data-act="dcCmdAll">Tout cocher</button></div></div>
+      </div>
+      <div class="card"><h3>Activité récente</h3>${o.activity.length ? `<div style="max-height:320px;overflow:auto;display:grid;gap:4px">${o.activity.map(a => `<div class="small">${fmtDate(a.t)} · <b>${h(a.user)}</b>${a.account ? ` (${h(a.account)})` : ''} · /${h(a.cmd)} ${a.ok ? '<span class="badge ok">ok</span>' : `<span class="badge warn">refusée</span> <span class="muted">${h(a.err)}</span>`}</div>`).join('')}</div>` : '<p class="muted small">Aucune commande depuis le démarrage du serveur.</p>'}</div>`;
+    },
+    after() {
+      const f = $('dc-q');
+      if (f) f.oninput = () => { S.dcQ = f.value; const q = f.value.toLowerCase(); document.querySelectorAll('[data-dcrow]').forEach(r => r.classList.toggle('hidden', !!q && !r.dataset.dcrow.includes(q))); };
+      const s2 = $('dc-s'); if (s2) s2.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); ACT.dcSearch(); } };
+    },
+  },
   polls: {
     title: 'Sondage du jour', live: false,
     async load() { S.polls = await api('polls'); },
@@ -754,7 +801,7 @@ const VIEWS = {
     title: 'Système & métriques', live: true,
     async load() {
       const [staff, metrics, health, perms, backups, upd] = await Promise.all([lvl() >= 1 ? api('accounts?filter=staff&sort=role&dir=desc').then(r => r.rows) : [], api('metrics'), api('health'), S.perms ? Promise.resolve(S.perms) : api('permissions'), lvl() >= 3 ? api('backups') : Promise.resolve(null), lvl() >= 2 ? api('updStatus').catch(() => null) : null]);
-      [S.mcp, S.dbot] = lvl() >= 3 ? await Promise.all([api('mcp/status').catch(() => null), api('discordbot/status').catch(() => null)]) : [null, null];
+      S.mcp = lvl() >= 3 ? await api('mcp/status').catch(() => null) : null;
       Object.assign(S, { staff, metrics, health, perms, backups, upd });
     },
     after() {
@@ -800,7 +847,7 @@ const VIEWS = {
             ${S.backups.list.length ? `<table style="margin-top:8px"><tbody>${S.backups.list.map(b => `<tr><td>${h(b.name)}</td><td class="muted small">${fmtBytes(b.size)}</td><td><button class="btn small ghost" data-act="backupGet" data-name="${h(b.name)}">⇩</button></td></tr>`).join('')}</tbody></table>` : ''}` : ''}</div>
         ${S.upd ? updCard(S.upd) : ''}
         ${S.mcp ? mcpCard(S.mcp) : ''}
-        ${S.dbot ? discordBotCard(S.dbot) : ''}
+        ${lvl() >= 3 ? '<div class="card"><h3>Bot Discord</h3><p class="muted small">Réglages du bot, comptes liés, commandes : tout est dans la page <a href="#discord" data-act="goDiscord">Discord</a>.</p></div>' : ''}
         <div class="card danger-zone"><h3>Serveur</h3><dl class="kv"><dt>Version</dt><dd>${h(o.version || '')}</dd><dt>En ligne depuis</dt><dd>${o.uptime != null ? fmtDur(o.uptime) : ''}</dd><dt>Node.js</dt><dd>${h(o.node || '')}</dd><dt>Système</dt><dd>${h(o.platform || '')}</dd></dl>
           ${lvl() >= 3 ? `<div class="row" style="margin-top:12px">${o.pendingRestart ? '<button class="btn" data-act="restartCancel">Annuler le redémarrage programmé</button>' : '<button class="btn primary" data-act="restartWhenEmpty">Redémarrer quand plus personne ne joue</button>'}<button class="btn danger" data-act="restart">Redémarrer maintenant</button></div><p class="muted small">« Quand plus personne ne joue » attend la fin de toutes les parties (aucune nouvelle partie ne peut commencer d'ici là). Les joueurs sont déconnectés quelques secondes, puis le service systemd ou Docker relance le jeu.</p>` : ''}</div>
       </div>`;
@@ -1227,10 +1274,34 @@ const ACT = {
     const body = { guildId: $('dbot-guild').value.trim(), linkRole: $('dbot-role').value.trim(), dailyEclats: Number($('dbot-daily').value) || 0, enabled: $('dbot-on').checked };
     const t = $('dbot-token').value.trim(); if (t) body.token = t;
     const r = await act('discordbot/save', body, 'Bot Discord enregistré');
-    if (r) { S.dbot = r; $('dbot-token').value = ''; render(); setTimeout(async () => { S.dbot = await api('discordbot/status').catch(() => S.dbot); render(); }, 4000); }
+    if (r) { $('dbot-token').value = ''; setTimeout(() => refresh(true), 4000); }
   },
-  async dbotReconnect() { const r = await act('discordbot/reconnect', {}, 'Reconnexion…'); if (r) { S.dbot = r; render(); setTimeout(async () => { S.dbot = await api('discordbot/status').catch(() => S.dbot); render(); }, 4000); } },
-  async dbotClear() { if (await confirmBox('Retirer le jeton ? Le bot se déconnecte.', { ok: 'Retirer', danger: true })) { const r = await act('discordbot/save', { clearToken: true }, 'Jeton retiré'); if (r) { S.dbot = r; render(); } } },
+  async dbotReconnect() { if (await act('discordbot/reconnect', {}, 'Reconnexion…')) setTimeout(() => refresh(true), 4000); },
+  async dbotClear() { if (await confirmBox('Retirer le jeton ? Le bot se déconnecte.', { ok: 'Retirer', danger: true })) await act('discordbot/save', { clearToken: true }, 'Jeton retiré'); },
+  goDiscord() { show('discord'); },
+  async dcSearch() {
+    const q = $('dc-s').value.trim();
+    try { const r = await api('discordbot/search?q=' + encodeURIComponent(q)); S.dcSearch = r; S.dcSearchQ = q; render(); } catch (e) { toast(e.message, true); }
+  },
+  dcPick(d) { S.dcPick = { id: d.id, name: d.name }; render(); $('dc-acc')?.focus(); },
+  dcPickClear() { S.dcPick = null; render(); },
+  async dcLink(d) {
+    const account = (d.account || $('dc-acc')?.value || '').trim(), discordId = (S.dcPick?.id || $('dc-id')?.value || '').trim();
+    if (!account || !discordId) { toast('Indique le pseudo du joueur et son Discord (choisis-le dans la liste ou colle son identifiant).', true); return; }
+    const go = async force => {
+      try { const r = await api('discordbot/link', { account, discordId, force }); toast(`${r.account} est lié à ${r.discord.name}`); S.dcPick = null; S.dcSearch = null; if ($('dc-acc')) $('dc-acc').value = ''; if ($('dc-id')) $('dc-id').value = ''; await refresh(true); }
+      catch (e) { if (!force && /Confirmer pour remplacer/.test(e.message)) { if (await confirmBox(e.message, { ok: 'Remplacer', danger: true })) go(true); } else toast(e.message, true); }
+    };
+    go(false);
+  },
+  async dcUnlink(d) { if (await confirmBox(`Délier ${d.account} de son Discord (${d.discord}) ?`, { ok: 'Délier', danger: true })) act('discordbot/unlink', { account: d.account }, 'Compte délié'); },
+  dcApprove(d) { act('discordbot/pending/approve', { id: d.id }, 'Demande validée : compte lié'); },
+  dcCancel(d) { act('discordbot/pending/cancel', { id: d.id }, 'Demande annulée'); },
+  async dcCmdSave() {
+    const disabled = [...document.querySelectorAll('[data-dccmd]')].filter(x => !x.checked).map(x => x.dataset.dccmd);
+    await act('discordbot/commands', { disabled }, disabled.length ? `${disabled.length} commande(s) désactivée(s)` : 'Toutes les commandes sont actives');
+  },
+  dcCmdAll() { document.querySelectorAll('[data-dccmd]').forEach(x => { if (!x.disabled) x.checked = true; }); },
   mcpCopy() { const t = $('mcp-url')?.textContent || ''; (navigator.clipboard?.writeText(t) || Promise.reject()).then(() => toast('Adresse copiée'), () => toast('Copie impossible : sélectionne l\'adresse à la main', true)); },
   async updNow() {
     const force = !!$('upd-force')?.checked;
@@ -1278,7 +1349,7 @@ function render(full = true) {
   v.after?.();
 }
 async function show(view) {
-  if (!VIEWS[view] || ['announce', 'news', 'config', 'economy', 'polls'].includes(view) && lvl() < 2) view = 'dashboard';
+  if (!VIEWS[view] || ['announce', 'news', 'config', 'economy', 'polls'].includes(view) && lvl() < 2 || view === 'discord' && lvl() < 3) view = 'dashboard';
   S.view = view;
   document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('active', a.dataset.view === view));
   $('title').textContent = VIEWS[view].title;
@@ -1313,7 +1384,7 @@ setInterval(() => {
   const v = VIEWS[S.view];
   const editing = document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName) && !document.activeElement.dataset.input;
   // réglages du bot Discord en cours de saisie (jeton collé mais pas encore enregistré) : pas de rafraîchissement qui les effacerait
-  const dbotDirty = [...document.querySelectorAll('[data-section="dbot"] input')].some(i => i.type === 'checkbox' ? i.checked !== i.defaultChecked : i.value !== i.defaultValue);
+  const dbotDirty = [...document.querySelectorAll('[data-section="dbot"] input, [data-keep] input')].some(i => i.type === 'checkbox' ? i.checked !== i.defaultChecked : i.value !== i.defaultValue);
   if (v.live && !editing && !dbotDirty) refresh(true);
   else if (!v.live && !editing) api('overview').then(o => { S.ov = o; updateBadges(); }).catch(() => {});
 }, 3000);

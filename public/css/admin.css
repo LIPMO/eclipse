@@ -194,3 +194,4 @@ table.perms { width: 100%; } table.perms th:not(:first-child), table.perms td:no
 ::-webkit-scrollbar-thumb { background: rgba(139, 92, 255, .6); border-radius: 8px; }
 ::-webkit-scrollbar-thumb:hover { background: rgba(160, 123, 255, .9); }
 ::-webkit-scrollbar-button { display: none; height: 0; width: 0; }
+.mono { font-family: ui-monospace, Menlo, Consolas, monospace; }
