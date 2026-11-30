@@ -1,5 +1,5 @@
 {
- "generated": "2026-11-30T10:36:47.656Z",
+ "generated": "2026-11-30T10:43:27.487Z",
  "files": {
   "node_modules/three/build/three.module.js": "ce1fa418de16a19495a9f72495580e3015d7745c296d3ce0485897f902ddedfb",
   "node_modules/three/examples/jsm/math/SimplexNoise.js": "9b8d541b77b0ddc79afaa6a1de8941452c191b8b9006f04e7b8fc422e2b263f7",
@@ -44,7 +44,7 @@
   "public/img/logo-512.png": "d4c707080b9c2a9235308356f34ceceae9041717c15d33a130d771fa78496e77",
   "public/img/og-image.png": "b6a1d70cb9decebc4029b6cceba08f459ab4b443f1823420b0d95288d3708599",
   "public/index.html": "d187ff236683ed8ab0f75ba379b57d3201f26f19bb29633b7d568402542f665f",
-  "public/js/admin.js": "134b83f3667abf92c0adc4dec816c79cd11cdb500f3805a454539a58c8a93130",
+  "public/js/admin.js": "61617a20c48123265c243c9fb294bcb0d0c20974f5b2ad919f66759e640e09d9",
   "public/js/audio.js": "1ad182c944f7de74f3b2be6dbac9da62191b01597863ce9771d0b8537024e34e",
   "public/js/buildings.js": "9baec372c0ba4ec52bbe51bd620d0b2517d3a0d5ae7136c3af7fa48038d23d46",
   "public/js/clans.js": "dfae1f1c35736a3e05adce0488c507b85fe84fb58125ed3a81734dfb6e598d84",

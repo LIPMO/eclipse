@@ -1625,7 +1625,7 @@ const ACTIONS = {
     const r = await this.discordBot.adminLink(body.account, body.discordId, user.name, !!body.force);
     return { ...r, _detail: `${r.account} ↔ ${r.discord.name}` };
   } },
-  'discordbot/unlink': { level: 3, post: true, label: 'Compte délié de Discord', fn({ body, user }) { if (!this.discordBot) fail('Bot Discord indisponible.'); const r = this.discordBot.adminUnlink(body.account, user.name); return { ...r, _detail: r.account }; } },
+  'discordbot/unlink': { level: 3, post: true, label: 'Compte délié de Discord', fn({ body, user }) { if (!this.discordBot) fail('Bot Discord indisponible.'); const r = this.discordBot.adminUnlink(body.account, user.name, body.discordId || null); return { ...r, _detail: r.account }; } },
   'discordbot/pending/approve': { level: 3, post: true, label: 'Demande /register validée', async fn({ body, user }) { if (!this.discordBot) fail('Bot Discord indisponible.'); const r = await this.discordBot.approvePending(body.id, user.name); return { ...r, _detail: r.account }; } },
   'discordbot/pending/cancel': { level: 3, post: true, label: 'Demande /register annulée', fn({ body }) { if (!this.discordBot) fail('Bot Discord indisponible.'); return this.discordBot.cancelPending(body.id); } },
   'discordbot/commands': { level: 3, post: true, label: 'Commandes Discord activées / désactivées', fn({ body }) { if (!this.discordBot) fail('Bot Discord indisponible.'); const r = this.discordBot.setDisabled(body.disabled); return { ...r, _detail: r.disabled.length ? 'désactivées : ' + r.disabled.join(', ') : 'toutes actives' }; } },

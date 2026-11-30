@@ -20,6 +20,8 @@ const SITE = 'https://eclipseee.online';
 const VIOLET = 0xa259ff, RED = 0xff4d5e, GREEN = 0x3ddc84, LOGO = `${SITE}/img/logo-512.png`;
 const EPHEMERAL = 64;
 const LINK_TTL = 10 * 60000;
+const MAX_LINKS = 3; // comptes Discord par compte du jeu
+const linksOf = u => [u?.discord, ...(u?.discordAlts || [])].filter(x => x?.id);
 const RATE_MAX = Math.max(1, Number(process.env.DISCORD_RATE_LIMIT) || 8); // commandes par 20 s et par personne
 const MODES = { assault: 'Assaut 5v5', duel: 'Duel 1v1', ffa: 'Mêlée', gungame: 'Gun Game', lives: 'Dernier debout', br: 'Battle Royale', br2: 'BR Duo', br4: 'BR Escouades' };
 const MODE_DESC = {
@@ -71,7 +73,7 @@ export class DiscordBot {
     this.pending = new Map(); // id → demande de liaison
     this.rate = new Map(); // id Discord → horodatages des dernières commandes
     this.byDiscord = new Map(); // id Discord → clé du compte
-    for (const [k, u] of Object.entries(ctx.accounts.data.users)) if (u?.discord?.id) this.byDiscord.set(u.discord.id, k);
+    for (const [k, u] of Object.entries(ctx.accounts.data.users)) for (const l of linksOf(u)) this.byDiscord.set(l.id, k);
     this.commands = this.buildCommands();
     // membres Discord qui ont utilisé le bot (pour les lier à la main depuis l'administration)
     this.usersFile = path.join(ctx.dataDir, 'discord-users.json');
@@ -299,11 +301,11 @@ export class DiscordBot {
   get A() { return this.ctx.accounts; }
   linkedKey(discordId) {
     const k = this.byDiscord.get(discordId);
-    if (k && this.A.data.users[k]?.discord?.id === discordId) return k;
+    if (k && linksOf(this.A.data.users[k]).some(l => l.id === discordId)) return k;
     // index périmé (compte renommé ou supprimé) : on le reconstruit, au plus une fois par minute
     if (k || Date.now() - (this.idxAt || 0) > 60000) {
       this.idxAt = Date.now(); this.byDiscord.clear();
-      for (const [key, u] of Object.entries(this.A.data.users)) if (u?.discord?.id) this.byDiscord.set(u.discord.id, key);
+      for (const [key, u] of Object.entries(this.A.data.users)) for (const l of linksOf(u)) this.byDiscord.set(l.id, key);
       const k2 = this.byDiscord.get(discordId); if (k2) return k2;
     }
     return null;
@@ -353,8 +355,8 @@ export class DiscordBot {
     const u = this.A.get(String(name || '').trim().slice(0, 16));
     if (!u) fail(`Aucun compte ECLIPSE ne s'appelle « ${safe(String(name).slice(0, 16))} ». Vérifie l'orthographe de ton pseudo.`);
     const key = this.A.key(u.name);
-    if (u.discord?.id === user.id) fail(`Ton Discord est déjà lié à **${safe(u.name)}**.`);
-    if (u.discord?.id) fail(`Le compte **${safe(u.name)}** est déjà lié à un autre Discord. Son propriétaire doit d'abord le délier (dans le jeu : Paramètres → Compte, ou /delier).`);
+    if (linksOf(u).some(l => l.id === user.id)) fail(`Ton Discord est déjà lié à **${safe(u.name)}**.`);
+    if (linksOf(u).length >= MAX_LINKS) fail(`Le compte **${safe(u.name)}** est déjà lié à 3 comptes Discord (le maximum). Son propriétaire doit d'abord en délier un (dans le jeu : Paramètres → Compte, ou /delier).`);
     const now = Date.now();
     for (const [id, p] of this.pending) if (p.exp < now) this.pending.delete(id);
     const mine = [...this.pending.values()].filter(p => p.discordId === user.id);
@@ -376,7 +378,7 @@ export class DiscordBot {
     this.sendInfo(c);
     this.autoForAccount(c.account).catch(() => {});
   }
-  sendInfo(c) { const u = c.account && this.A.get(c.account); if (u) this.ctx.send(c.id, { type: 'discordInfo', linked: u.discord ? { name: u.discord.name, at: u.discord.at } : null, enabled: !!(this.token() && this.cfg.enabled) }); }
+  sendInfo(c) { const u = c.account && this.A.get(c.account); if (u) this.ctx.send(c.id, { type: 'discordInfo', linked: u.discord ? { name: linksOf(u).map(l => l.name).join(', '), at: u.discord.at } : null, links: linksOf(u).map(l => ({ id: l.id, name: l.name, at: l.at })), enabled: !!(this.token() && this.cfg.enabled) }); }
   // messages du jeu : réponse à une demande de liaison, déliaison
   handle(c, msg) {
     if (msg.type === 'discordLinkAnswer') { this.answer(c, msg); return true; }
@@ -394,9 +396,9 @@ export class DiscordBot {
       if (p.auto) { this.cfg.autoDeclined[`${p.key}:${p.discordId}`] = Date.now(); this.cfg.autoStats.declined++; this.saveCfg(); this.logAuto(`${u.name} a refusé la liaison automatique avec ${p.discordName}`); }
       this.editOriginal(p.token, reply(embed('Liaison refusée', `❌ La demande a été refusée dans le jeu par **${safe(u.name)}**.`, RED))); return;
     }
-    if (u.discord?.id && u.discord.id !== p.discordId) this.unlink(u, 'remplacement');
-    const old = this.linkedKey(p.discordId); if (old && old !== c.account) this.unlink(this.A.data.users[old], 'remplacement');
-    u.discord = { id: p.discordId, name: p.discordName, at: Date.now(), by: p.auto ? 'auto-ok' : 'joueur' };
+    if (linksOf(u).length >= MAX_LINKS && !linksOf(u).some(l => l.id === p.discordId)) { this.ctx.send(c.id, { type: 'error', text: 'Déjà 3 comptes Discord liés : délie-en un dans ton Profil.' }); return; }
+    const old = this.linkedKey(p.discordId); if (old && old !== c.account) this.unlink(this.A.data.users[old], 'remplacement', p.discordId);
+    this.addLink(u, { id: p.discordId, name: p.discordName, at: Date.now(), by: p.auto ? 'auto-ok' : 'joueur' });
     if (p.auto) { this.cfg.autoStats.linked++; this.saveSoon(); this.logAuto(`${u.name} a accepté la liaison automatique avec ${p.discordName}`); }
     this.byDiscord.set(p.discordId, c.account); this.A.save();
     this.ctx.admin.log('compte', `${u.name} a lié son compte Discord (${p.discordName})`);
@@ -420,27 +422,28 @@ export class DiscordBot {
   async adminLink(accountName, discordId, by, force = false, kind = 'admin') {
     const u = this.A.get(String(accountName || '').trim().slice(0, 16)); if (!u) fail(`Compte « ${String(accountName || '').slice(0, 16)} » introuvable.`);
     const d = await this.resolveDiscord(discordId), key = this.A.key(u.name);
-    if (u.discord?.id === d.id) fail(`${u.name} est déjà lié à ce Discord.`);
+    if (linksOf(u).some(l => l.id === d.id)) fail(`${u.name} est déjà lié à ce Discord.`);
     const other = this.linkedKey(d.id), otherU = other && other !== key ? this.A.data.users[other] : null;
-    if (!force && (otherU || u.discord?.id)) {
-      const e = new UserError([otherU ? `Ce Discord est déjà lié à ${otherU.name}.` : '', u.discord?.id ? `${u.name} est déjà lié à ${u.discord.name}.` : ''].filter(Boolean).join(' ') + ' Confirmer pour remplacer ?');
+    if (linksOf(u).length >= MAX_LINKS) fail(`${u.name} a déjà 3 comptes Discord liés (le maximum) : délies-en un d'abord.`);
+    if (!force && otherU) {
+      const e = new UserError([otherU ? `Ce Discord est déjà lié à ${otherU.name}.` : ''].filter(Boolean).join(' ') + ' Confirmer pour remplacer ?');
       e.conflict = true; e.status = 409; throw e;
     }
-    if (otherU) this.unlink(otherU, `remplacé par ${by}`);
-    if (u.discord?.id) this.unlink(u, `remplacé par ${by}`);
+    if (otherU) this.unlink(otherU, `remplacé par ${by}`, d.id);
     for (const [pid, p] of this.pending) if (p.key === key || p.discordId === d.id) this.pending.delete(pid);
-    u.discord = { id: d.id, name: clip(d.name, 32), at: Date.now(), by: kind === 'auto' ? 'auto' : 'admin:' + by };
+    this.addLink(u, { id: d.id, name: clip(d.name, 32), at: Date.now(), by: kind === 'auto' ? 'auto' : 'admin:' + by });
     this.byDiscord.set(d.id, key); this.A.save();
     this.ctx.admin.log('compte', `${u.name} lié au Discord ${d.name} par ${by}`);
     this.setRole(d.id, true);
     const c = this.ctx.social.clientOfKey(key);
     if (c) { this.ctx.send(c.id, { type: 'chat', from: 'SYSTÈME', text: kind === 'auto' ? `Ton compte a été lié automatiquement au Discord « ${d.name} » (même nom). Ce n'est pas toi ? Délie-le dans ton Profil.` : `L'administration a lié ton compte au Discord « ${d.name} ». Tu peux le délier dans ton Profil.`, system: true }); this.sendInfo(c); }
-    return { account: u.name, discord: u.discord };
+    return { account: u.name, discord: linksOf(u).find(l => l.id === d.id) };
   }
-  adminUnlink(accountName, by) {
+  adminUnlink(accountName, by, discordId = null) {
     const u = this.A.get(String(accountName || '').trim().slice(0, 16)); if (!u) fail('Compte introuvable.');
     if (!u.discord) fail(`${u.name} n'est lié à aucun Discord.`);
-    const name = u.discord.name; this.unlink(u, `par ${by}`);
+    const one = discordId && linksOf(u).find(l => l.id === String(discordId));
+    const name = one ? one.name : linksOf(u).map(l => l.name).join(', '); this.unlink(u, `par ${by}`, one ? one.id : null);
     const c = this.ctx.social.clientOfKey(this.A.key(u.name));
     if (c) this.ctx.send(c.id, { type: 'chat', from: 'SYSTÈME', text: `L'administration a délié ton compte Discord « ${name} ».`, system: true });
     return { account: u.name };
@@ -672,7 +675,7 @@ export class DiscordBot {
   }
   undoAuto(by) {
     let n = 0;
-    for (const u of Object.values(this.A.data.users)) if (u?.discord?.by === 'auto') { this.unlink(u, `annulation des liaisons automatiques par ${by}`); n++; }
+    for (const u of Object.values(this.A.data.users)) if (u?.discord?.by === 'auto') { this.unlink(u, `annulation des liaisons automatiques par ${by}`, u.discord.id); n++; }
     return { unlinked: n };
   }
   async approveAll(by) {
@@ -681,19 +684,27 @@ export class DiscordBot {
     return { approved: n, errors };
   }
   overview() {
-    const linked = Object.values(this.A.data.users).filter(u => u?.discord?.id).map(u => {
-      const k = this.A.key(u.name), seen = this.seen.get(u.discord.id);
-      return { account: u.name, level: levelInfo(u.xp).level, role: u.role || 'player', online: !!this.ctx.social.clientOfKey(k), discordId: u.discord.id, discord: u.discord.name, username: seen?.username || '', at: u.discord.at, by: u.discord.by || 'joueur', lastUse: seen?.at || 0, uses: seen?.n || 0 };
-    }).sort((a, b) => b.at - a.at);
+    const linked = Object.values(this.A.data.users).filter(u => u?.discord?.id).flatMap(u => linksOf(u).map((l, i, all) => {
+      const k = this.A.key(u.name), seen = this.seen.get(l.id);
+      return { account: u.name, level: levelInfo(u.xp).level, role: u.role || 'player', online: !!this.ctx.social.clientOfKey(k), discordId: l.id, discord: l.name, username: seen?.username || '', at: l.at, by: l.by || 'joueur', lastUse: seen?.at || 0, uses: seen?.n || 0, nth: all.length > 1 ? `${i + 1}/${all.length}` : '' };
+    })).sort((a, b) => b.at - a.at);
     const seen = [...this.seen.values()].sort((a, b) => (b.at || 0) - (a.at || 0) || (a.global_name || a.username).localeCompare(b.global_name || b.username)).slice(0, 300).map(x => ({ ...x, linkedTo: (k => k ? this.A.data.users[k]?.name : null)(this.linkedKey(x.id)) }));
     const off = new Set(this.cfg.disabled || []);
     const commands = this.commands.map(c => ({ name: c.def.name, description: c.def.description, disabled: off.has(c.def.name), locked: ['aide', 'admin'].includes(c.def.name), admin: !!c.def.default_member_permissions, uses: this.cfg.usage?.[c.def.name] || 0 }));
     return { info: this.info(), linked, pending: this.pendingList(), seen, commands, activity: this.activity.slice(0, 50), panel: { channel: this.cfg.panelChannel, message: this.cfg.panelMessage }, auto: { mode: this.cfg.autoMode, stats: this.cfg.autoStats, declined: Object.keys(this.cfg.autoDeclined || {}).length, autoLinked: Object.values(this.A.data.users).filter(u => u?.discord?.by === 'auto').length, membersIntent: !!this.cfg.membersIntent, lastSync: this.cfg.lastSync }, members: [...this.seen.values()].filter(x => x.member).length };
   }
-  unlink(u, why) {
-    const id = u.discord?.id; if (!id) return;
-    delete u.discord; if (this.byDiscord.get(id) === this.A.key(u.name)) this.byDiscord.delete(id);
-    this.A.save(); this.setRole(id, false);
+  addLink(u, rec) {
+    if (!u.discord?.id) u.discord = rec; else { u.discordAlts = (u.discordAlts || []).filter(l => l.id !== rec.id); u.discordAlts.push(rec); }
+    this.byDiscord.set(rec.id, this.A.key(u.name));
+  }
+  // id : délie seulement ce Discord ; sans id : tous les Discord du compte
+  unlink(u, why, onlyId = null) {
+    const ids = linksOf(u).map(l => l.id).filter(x => !onlyId || x === onlyId); if (!ids.length) return;
+    const rest = linksOf(u).filter(l => !ids.includes(l.id));
+    if (rest.length) { u.discord = rest[0]; u.discordAlts = rest.slice(1); } else { delete u.discord; delete u.discordAlts; }
+    if (!u.discordAlts?.length) delete u.discordAlts;
+    for (const id of ids) { if (this.byDiscord.get(id) === this.A.key(u.name)) this.byDiscord.delete(id); this.setRole(id, false); }
+    this.A.save();
     const c = this.ctx.social.clientOfKey(this.A.key(u.name)); if (c) this.sendInfo(c);
     this.ctx.admin.log('compte', `${u.name} : compte Discord délié (${why})`);
   }
@@ -773,7 +784,7 @@ export class DiscordBot {
           : `Connecte-toi au jeu avec le compte **${safe(r.name)}** dans les 10 minutes : la demande s'affichera, clique sur **Accepter**.\n\nCe message se mettra à jour dès que c'est fait.`), { flags: EPHEMERAL, components: [playRow('Ouvrir le jeu')] });
       }, [str('pseudo', 'Ton pseudo dans le jeu', true, { min_length: 3, max_length: 16 })]),
       C('delier', 'Délie ton Discord de ton compte ECLIPSE', function ({ user }) {
-        const u = this.me(user); this.unlink(u, 'Discord');
+        const u = this.me(user); this.unlink(u, 'Discord', user.id);
         return reply(embed('Compte délié', `Ton Discord n'est plus lié à **${safe(u.name)}**.`), { flags: EPHEMERAL });
       }),
       C('moi', 'Ton profil ECLIPSE (compte lié)', function ({ user }) { return reply(this.statsEmbed(this.me(user)), { components: [playRow()] }); }),
@@ -1108,7 +1119,7 @@ export class DiscordBot {
           let name = opts.pseudo;
           if (!name && opts.membre) { const k = this.linkedKey(opts.membre); name = k && this.A.data.users[k]?.name; if (!name) fail('Ce membre n\'est lié à aucun compte.'); }
           if (!name) fail('Indique le **membre** ou le **pseudo** à délier.');
-          const r = this.adminUnlink(name, me.name);
+          const r = this.adminUnlink(name, me.name, opts.membre || null);
           return reply(embed('Compte délié', `**${safe(r.account)}** n'est plus lié à Discord.`), { flags: EPHEMERAL });
         }
         if (act === 'statut') {

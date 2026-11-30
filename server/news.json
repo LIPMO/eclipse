@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.75.0",
+    "date": "2026-11-30",
+    "title": "Jusqu’à 3 comptes Discord par compte",
+    "items": [
+      "Tu peux lier jusqu’à 3 comptes Discord à ton compte du jeu (chaque nouveau Discord se confirme dans le jeu). /delier ne délie que le Discord avec lequel tu tapes la commande. Le /bonus reste une fois par jour par compte."
+    ]
+  },
+  {
     "version": "1.74.0",
     "date": "2026-11-30",
     "title": "Discord : liaison automatique des comptes",
