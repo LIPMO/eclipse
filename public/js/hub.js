@@ -48,6 +48,10 @@ export function initHub(ctx) {
     if (log && !state.game) { const d = document.createElement('div'); d.className = 'whisper'; d.innerHTML = m.to ? `<i>MP à <b>${esc(m.to)}</b></i> : ${esc(m.text)}` : `<i>MP de <b>${esc(m.from)}</b></i> : ${esc(m.text)}`; log.appendChild(d); log.scrollTop = log.scrollHeight; }
   });
   net.on('playerProfile', m => showPlayerProfile(m.profile));
+  // bot Discord (1.71) : demande de liaison faite avec /register sur Discord, à confirmer ici
+  net.on('discordLink', m => notify({ kind: 'DISCORD', type: null, text: `${m.discord}${m.username && m.username !== m.discord ? ` (@${m.username})` : ''} veut lier son Discord à ton compte avec /register. C'est bien toi ?`, ms: Math.max(10000, Math.min(600000, (m.exp || 0) - Date.now())), cls: 'discord',
+    actions: [['Accepter', () => net.send('discordLinkAnswer', { id: m.id, ok: true })], ['Refuser', () => net.send('discordLinkAnswer', { id: m.id, ok: false })]] }));
+  net.on('discordInfo', m => { H.discord = m; const el = $('pf-discord'); if (el) el.innerHTML = discordPanel(); bindDiscord(); });
   net.on('party', m => { H.party = m.party; renderPartyBar(); if (state.tab === 'friends') renderFriends(); });
   net.on('partyInvite', m => notify({ kind: 'GROUPE', type: 'invite', text: `${m.from} t'invite dans son groupe (${m.size}/4). Vous jouerez ensemble : tu suivras ${m.from} dans ses parties.`, ms: 30000,
     actions: [['Rejoindre', () => net.send('partyAccept', { id: m.id })], ['Refuser', () => net.send('partyDecline', { id: m.id })]] }));
@@ -387,6 +391,7 @@ export function renderProfile() {
     return `<div class="ach ${got ? 'got' : ''}"><div class="ai">${got ? '🏆' : '🔒'}</div><div><b>${esc(a.label)}</b>${rar != null ? ` <span class="ach-rar ${rar < 5 ? 'rare' : ''}" title="Part des joueurs qui ont ce succès">${String(rar).replace('.', ',')} %</span>` : ''}<div class="muted small">${esc(a.desc)}</div><div class="small gold">+${a.reward} Éclats${a.title ? ` · titre « ${esc(TITLES[a.title])} »` : ''}</div></div></div>`;
   }).join('')}</div></div>
   ${pr.seasons?.length ? `<div class="panel"><h3>SAISONS PRÉCÉDENTES</h3><table class="tbl"><tr><th>Saison</th><th>Rang final</th><th>Elo</th><th>Récompense</th></tr>${pr.seasons.map(s => `<tr><td>${esc(s.name)}</td><td>${esc(s.rank)}</td><td>${s.elo} (record ${s.peak})</td><td>${s.reward} Éclats</td></tr>`).join('')}</table></div>` : ''}
+  <div class="panel" id="pf-discord">${discordPanel()}</div>
   <div class="panel pf-sec"><h3>SÉCURITÉ DU COMPTE</h3>
     <form id="pw-form" class="pw-form"><input id="pw-old" type="password" placeholder="Mot de passe actuel" autocomplete="current-password" maxlength="72">
       <input id="pw-new" type="password" placeholder="Nouveau mot de passe (8 caractères min.)" autocomplete="new-password" maxlength="72">
@@ -417,6 +422,16 @@ export function renderProfile() {
     net.send('changePassword', { old: $('pw-old').value, password: $('pw-new').value });
   };
   $('pf-logoutall').onclick = () => { if (confirm('Déconnecter tous tes autres appareils ?')) net.send('logoutAll'); };
+  bindDiscord();
+}
+function discordPanel() {
+  const d = H.discord;
+  return `<h3>DISCORD</h3>${d?.linked ? `<p>Compte Discord lié : <b>${esc(d.linked.name)}</b>${d.linked.at ? ` <span class="muted small">depuis le ${new Date(d.linked.at).toLocaleDateString('fr-FR')}</span>` : ''}</p>
+    <p class="muted small">Sur notre Discord : /moi, /quetes, /amis, /bonus (Éclats chaque jour)…</p><button class="btn ghost small" id="pf-discord-unlink">DÉLIER MON DISCORD</button>`
+    : `<p class="muted small">Lie ton compte à Discord pour voir tes stats, tes quêtes et tes amis depuis Discord, et récupérer un bonus d'Éclats chaque jour. Sur notre serveur Discord, tape <b>/register</b> suivi de ton pseudo (<b>${esc(profile.name || '')}</b>), puis accepte la demande qui apparaît ici.</p>`}`;
+}
+function bindDiscord() {
+  const b = $('pf-discord-unlink'); if (b) b.onclick = () => { if (confirm('Délier ton compte Discord ?')) net.send('discordUnlink'); };
 }
 
 // ---------- classement ----------

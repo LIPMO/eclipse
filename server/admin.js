@@ -1610,6 +1610,14 @@ const ACTIONS = {
   // (installé par scripts/installer-maj-auto.sh) la voit, lance la mise à jour et publie son état
   updStatus: { level: 2, fn() { return this.updInfo(); } },
   // ---- connecteur Claude (MCP, 1.22) ----
+  // bot Discord intégré (1.71) : réservé au propriétaire. Le jeton n'est jamais renvoyé (seulement ses 4 derniers caractères).
+  'discordbot/status': { level: 3, fn() { return this.discordBot ? this.discordBot.info() : { available: false }; } },
+  'discordbot/save': { level: 3, post: true, label: 'Bot Discord configuré', fn({ body, user }) {
+    if (!this.discordBot) fail('Bot Discord indisponible.');
+    const out = this.discordBot.configure(body || {}, user.name);
+    return { ...out, _detail: [body?.token ? 'nouveau jeton' : '', body?.clearToken ? 'jeton retiré' : '', 'guildId' in (body || {}) ? 'serveur Discord' : '', 'enabled' in (body || {}) ? (body.enabled ? 'activé' : 'désactivé') : ''].filter(Boolean).join(', ') };
+  } },
+  'discordbot/reconnect': { level: 3, post: true, label: 'Bot Discord reconnecté', fn() { if (!this.discordBot) fail('Bot Discord indisponible.'); this.discordBot.restart(); return this.discordBot.info(); } },
   'mcp/status': { level: 3, fn() { return this.mcp ? this.mcp.info() : { enabled: false }; } },
   'mcp/generate': { level: 3, post: true, label: 'Adresse du connecteur Claude générée', fn({ user }) { if (!this.mcp) fail('Connecteur indisponible.'); return { token: this.mcp.generate(user.name) }; } },
   'mcp/disable': { level: 3, post: true, label: 'Connecteur Claude désactivé', fn() { this.mcp?.disable(); return { ok: true }; } },

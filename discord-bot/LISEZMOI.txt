@@ -1,18 +1,22 @@
 BOT DISCORD ECLIPSE
 ===================
-Programme séparé du jeu : il lit les infos du serveur par l'API sécurisée (clé secrète).
+DEPUIS LA VERSION 1.71, LE BOT EST INTÉGRÉ AU SERVEUR DU JEU : ce dossier n'est plus nécessaire.
+Plus besoin de start.bat ni de laisser une fenêtre ouverte sur un PC.
 
-1. Installe Node.js (version LTS) : https://nodejs.org
-2. Crée le bot : https://discord.com/developers/applications → New Application
-   - Onglet « Bot » → Reset Token → copie le jeton (DISCORD_TOKEN)
-   - Onglet « General Information » → copie l'Application ID (DISCORD_CLIENT_ID)
-   - Onglet « OAuth2 » → URL Generator → coche « bot » et « applications.commands »,
-     permissions « Send Messages » + « Embed Links » → ouvre le lien et invite le bot sur ton serveur.
-3. Sur le site : Administration → Configuration → « Clé de l'API du bot Discord »
-   → mets une longue clé (au moins 24 caractères, ex. une suite de lettres et chiffres au hasard) → Enregistrer.
-4. Double-clique sur start.bat : la première fois il crée le fichier .env et l'ouvre.
-   Remplis-le (voir les explications dedans), enregistre, puis relance start.bat.
-5. Dans la fenêtre noire, tu dois voir 3 lignes « ✅ ». Le bot est prêt.
+Pour l'activer (propriétaire du jeu uniquement) :
+1. https://discord.com/developers/applications → ton application → onglet « Bot » → Reset Token → copie le jeton.
+2. Sur le site : Administration → Système → carte « Bot Discord » :
+   - colle le jeton (il ne sera plus jamais affiché, seulement ses 4 derniers caractères) ;
+   - colle l'ID de ton serveur Discord (Discord : Paramètres → Avancés → Mode développeur,
+     puis clic droit sur le serveur → Copier l'identifiant) ;
+   - facultatif : l'ID d'un rôle donné automatiquement aux joueurs qui lient leur compte.
+3. Enregistrer : l'état passe à « connecté ». Le bouton « Inviter le bot » ajoute le bot à ton serveur.
+4. Si l'ancien bot (start.bat) tourne encore quelque part, ferme-le : un seul bot doit répondre.
 
-Commandes : /stats /classement /serveur /enligne /salons /creer-partie /boutique /tournois /createur /nouveautes /jouer /aide
-Laisse la fenêtre ouverte : si tu la fermes, le bot s'arrête.
+32 commandes, dont :
+  /register <pseudo>  lie ton Discord à ton compte du jeu (tu confirmes dans le jeu)
+  /moi /quetes /amis /bonus /delier  (compte lié)
+  /stats /comparer /historique /statut /classement /clan /rangs
+  /agent /arme /cartes /modes /defi /boutique /tournois /nouveautes /salons /creer-partie
+  /admin et /annonce : gestion du serveur à distance (comptes liés de l'équipe uniquement)
+Tape /aide sur Discord pour la liste complète.

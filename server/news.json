@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.71.0",
+    "date": "2026-11-30",
+    "title": "Bot Discord intégré : /register et 20 nouvelles commandes",
+    "items": [
+      "Le bot Discord tourne maintenant directement sur le serveur du jeu : il est en ligne 24 h/24.",
+      "Nouveau : /register suivi de ton pseudo lie ton Discord à ton compte. Une notification apparaît dans le jeu : clique sur Accepter. Tu peux délier à tout moment depuis ton Profil.",
+      "Avec un compte lié : /moi, /quetes, /amis, /bonus (des Éclats chaque jour), /signaler.",
+      "Pour tout le monde : /comparer, /historique, /statut, /agent, /arme, /cartes, /modes, /clan, /rangs, /defi et /ping, en plus des anciennes commandes (/aide pour tout voir)."
+    ]
+  },
+  {
     "version": "1.70.1",
     "date": "2026-11-30",
     "title": "Correctif : taches noires aux impacts de balles",

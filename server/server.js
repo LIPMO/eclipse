@@ -26,6 +26,7 @@ import { doPrestige } from './progression.js';
 import { MAP_ORDER, mapsForMode } from '../shared/maps.js';
 import { Creators } from './creators.js';
 import { createBotApi } from './botapi.js';
+import { DiscordBot } from './discord.js';
 import { publicCard } from './progression.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -660,6 +661,7 @@ function handleLobby(c, msg) {
       send(c.id, tournaments.payloadFor(c));
       if (admin.state.poll) send(c.id, { type: 'poll', poll: admin.pollView(admin.state.poll, c.account) });
       clans.onLogin(c, res.user);
+      discordBot.onLogin(c);
       // prévient les amis connectés
       for (const fk of res.user.friends || []) { const fc = social.clientOfKey(fk); if (fc && fc !== c) send(fc.id, { type: 'friendOnline', name: c.name }); }
       if (res.user.settings) send(c.id, { type: 'settingsSync', settings: res.user.settings, at: res.user.settingsAt || 0 });
@@ -1013,6 +1015,7 @@ function handleLobby(c, msg) {
     }
     default:
       if (typeof msg.type === 'string' && /^(party|clan|tour|gift$|endorse$|setProfile$|buyShop$|openBox$|pinFriend$|recent$|shop$|creatorSave$|creatorSupport$|creatorLookup$)/.test(msg.type) && !/^(clanChat|clanGet|tourList)$/.test(msg.type) && !socialLimit.take(c.id)) { send(c.id, { type: 'error', text: 'Doucement : attends un instant.' }); break; }
+      if (typeof msg.type === 'string' && msg.type.startsWith('discord') && discordBot.handle(c, msg)) break;
       if (social.handle(c, msg)) break;
       if (/^creator/.test(msg.type) && creators.handle(c, msg)) break;
       if (parties.handle(c, msg)) break;
@@ -1090,6 +1093,11 @@ function createTourRoom(t, m, name) {
 const tournaments = new Tournaments({ accounts, clients, rooms, send, admin, dataDir: DATA_DIR, createRoom: createTourRoom, joinRoom, startMatch, closeRoom });
 const botApi = createBotApi({ accounts, admin, clients, rooms, social, tournaments, creators, publicCard, roomSummary, dailyShop, createRoom: createOfficialRoom, roomCode, closeRoom, version: PKG_VERSION, fs });
 admin.ctx.tournaments = tournaments;
+// bot Discord intégré (1.71) : se connecte à Discord si le propriétaire a enregistré le jeton (Administration → Système)
+const discordBot = new DiscordBot({ accounts, admin, clients, rooms, social, clans, tournaments, creators, publicCard, roomSummary, dailyShop, createRoom: createOfficialRoom, roomCode, closeRoom, send, kick, dataDir: DATA_DIR, version: PKG_VERSION,
+  onEclats: (c, u) => send(c.id, { type: 'profile', profile: accounts.publicProfile(u) }) });
+admin.discordBot = discordBot;
+discordBot.start();
 try { admin.repairOldRenames(); } catch (e) { console.error('Réparation des renommages', e); }
 accounts.onPurchase = skin => { admin.economy('spend', skin.price); admin.economy('skin', skin.id); };
 for (const a of integrityAlerts) admin.log('securite', a);
@@ -1202,6 +1210,7 @@ for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => {
   console.log(`${sig} reçu, arrêt du serveur…`);
   accounts.flush();
   admin.flush();
+  discordBot.stop();
   for (const c of clients.values()) c.ws.close(1001, 'Serveur arrêté');
   server.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 2000).unref();

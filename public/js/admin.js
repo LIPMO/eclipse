@@ -155,6 +155,26 @@ function mcpCard(m) {
     ${m.enabled ? '<p class="muted small">Générer une nouvelle adresse rend l\'ancienne inutilisable (à faire si elle a fuité).</p>' : ''}
   </div>`;
 }
+// bot Discord intégré (1.71) : réglages réservés au propriétaire
+function discordBotCard(d) {
+  if (d.available === false) return '';
+  const st = !d.tokenSet ? '<span class="badge">jeton manquant</span>' : !d.enabled ? '<span class="badge">désactivé</span>' : d.connected ? '<span class="badge ok">connecté</span>' : '<span class="badge warn">connexion…</span>';
+  return `<div class="card" data-section="dbot"><h3>Bot Discord</h3>
+    <p class="muted small">Le bot tourne directement sur le serveur du jeu (plus besoin de laisser une fenêtre ouverte sur un PC). 32 commandes, dont <b>/register</b> pour lier un compte du jeu (le joueur confirme dans le jeu) et <b>/admin</b>, <b>/annonce</b> pour gérer le serveur à distance (comptes liés de l'équipe uniquement).</p>
+    <dl class="kv"><dt>État</dt><dd>${st}${d.bot ? ' · ' + h(d.bot) : ''}</dd>
+      <dt>Jeton</dt><dd>${d.tokenSet ? `enregistré (${h(d.tokenHint)})${d.fromEnv ? ' · variable DISCORD_BOT_TOKEN' : ''}` : 'aucun'}</dd>
+      <dt>Commandes</dt><dd>${d.commands}${d.guildId ? ' · sur ton serveur Discord (immédiat)' : ' · partout (jusqu\'à 1 h la première fois)'}</dd>
+      <dt>Comptes liés</dt><dd>${d.linked}</dd><dt>Commandes traitées</dt><dd>${d.handled} depuis le démarrage</dd>
+      ${d.lastError ? `<dt>Dernière erreur</dt><dd style="color:#ff8a8a">${h(d.lastError)}</dd>` : ''}</dl>
+    <div class="field"><label>Jeton du bot</label><input id="dbot-token" type="password" maxlength="120" autocomplete="off" placeholder="${d.tokenSet ? 'laisser vide pour garder le jeton actuel' : 'Developer Portal → ton application → Bot → Reset Token'}"><div class="help">Collé ici seulement, jamais affiché ensuite. Ne le donne à personne (ni dans un chat).</div></div>
+    <div class="row"><div class="field"><label>ID du serveur Discord (guilde)</label><input id="dbot-guild" value="${h(d.guildId || '')}" maxlength="22" placeholder="clic droit sur le serveur → Copier l'identifiant"><div class="help">Recommandé : les commandes apparaissent tout de suite sur ce serveur.</div></div>
+      <div class="field"><label>ID du rôle « compte lié » (facultatif)</label><input id="dbot-role" value="${h(d.linkRole || '')}" maxlength="22" placeholder="Paramètres du serveur → Rôles → Copier l'identifiant"><div class="help">Donné automatiquement après /register. Le rôle du bot doit être au-dessus.</div></div></div>
+    <div class="row"><div class="field"><label>Bonus Discord quotidien (Éclats, 0 = désactivé)</label><input id="dbot-daily" type="number" min="0" max="500" value="${d.dailyEclats}"></div>
+      <label class="check"><input type="checkbox" id="dbot-on" ${d.enabled ? 'checked' : ''}> Bot activé</label></div>
+    <div class="row" style="margin-top:10px"><button class="btn primary" data-act="dbotSave">Enregistrer</button><button class="btn" data-act="dbotReconnect">Reconnecter</button>${d.tokenSet && !d.fromEnv ? '<button class="btn danger" data-act="dbotClear">Retirer le jeton</button>' : ''}${d.invite ? `<a class="btn" href="${h(d.invite)}" target="_blank" rel="noopener">Inviter le bot sur un serveur</a>` : ''}</div>
+    <details class="small" style="margin-top:10px"><summary>Comment faire ?</summary><ol><li>discord.com/developers/applications → ton application → onglet <b>Bot</b> → <b>Reset Token</b> → copie le jeton et colle-le ici.</li><li>Dans Discord : Paramètres → Avancés → active le <b>Mode développeur</b>, puis clic droit sur ton serveur → <b>Copier l'identifiant</b> → colle-le dans « ID du serveur ».</li><li>Enregistre : l'état passe à « connecté ». Clique sur « Inviter le bot » si le bot n'est pas encore sur ton serveur.</li><li>Si l'ancien bot (start.bat) tourne encore sur un PC, ferme-le : un seul bot doit répondre.</li></ol></details>
+  </div>`;
+}
 function updCard(u) {
   const st = u.status, [cls, lab] = UPD_STATE[st?.state] || ['', st?.state || '?'];
   return `<div class="card"><h3>Mise à jour à distance</h3>
@@ -733,7 +753,7 @@ const VIEWS = {
     title: 'Système & métriques', live: true,
     async load() {
       const [staff, metrics, health, perms, backups, upd] = await Promise.all([lvl() >= 1 ? api('accounts?filter=staff&sort=role&dir=desc').then(r => r.rows) : [], api('metrics'), api('health'), S.perms ? Promise.resolve(S.perms) : api('permissions'), lvl() >= 3 ? api('backups') : Promise.resolve(null), lvl() >= 2 ? api('updStatus').catch(() => null) : null]);
-      S.mcp = lvl() >= 3 ? await api('mcp/status').catch(() => null) : null;
+      [S.mcp, S.dbot] = lvl() >= 3 ? await Promise.all([api('mcp/status').catch(() => null), api('discordbot/status').catch(() => null)]) : [null, null];
       Object.assign(S, { staff, metrics, health, perms, backups, upd });
     },
     after() {
@@ -779,6 +799,7 @@ const VIEWS = {
             ${S.backups.list.length ? `<table style="margin-top:8px"><tbody>${S.backups.list.map(b => `<tr><td>${h(b.name)}</td><td class="muted small">${fmtBytes(b.size)}</td><td><button class="btn small ghost" data-act="backupGet" data-name="${h(b.name)}">⇩</button></td></tr>`).join('')}</tbody></table>` : ''}` : ''}</div>
         ${S.upd ? updCard(S.upd) : ''}
         ${S.mcp ? mcpCard(S.mcp) : ''}
+        ${S.dbot ? discordBotCard(S.dbot) : ''}
         <div class="card danger-zone"><h3>Serveur</h3><dl class="kv"><dt>Version</dt><dd>${h(o.version || '')}</dd><dt>En ligne depuis</dt><dd>${o.uptime != null ? fmtDur(o.uptime) : ''}</dd><dt>Node.js</dt><dd>${h(o.node || '')}</dd><dt>Système</dt><dd>${h(o.platform || '')}</dd></dl>
           ${lvl() >= 3 ? `<div class="row" style="margin-top:12px">${o.pendingRestart ? '<button class="btn" data-act="restartCancel">Annuler le redémarrage programmé</button>' : '<button class="btn primary" data-act="restartWhenEmpty">Redémarrer quand plus personne ne joue</button>'}<button class="btn danger" data-act="restart">Redémarrer maintenant</button></div><p class="muted small">« Quand plus personne ne joue » attend la fin de toutes les parties (aucune nouvelle partie ne peut commencer d'ici là). Les joueurs sont déconnectés quelques secondes, puis le service systemd ou Docker relance le jeu.</p>` : ''}</div>
       </div>`;
@@ -1201,6 +1222,14 @@ const ACT = {
     if (r?.token) { S.mcpToken = r.token; render(); }
   },
   async mcpOff() { if (await confirmBox('Désactiver le connecteur Claude ?', { ok: 'Désactiver', danger: true })) { S.mcpToken = null; await act('mcp/disable', {}, 'Connecteur désactivé'); } },
+  async dbotSave() {
+    const body = { guildId: $('dbot-guild').value.trim(), linkRole: $('dbot-role').value.trim(), dailyEclats: Number($('dbot-daily').value) || 0, enabled: $('dbot-on').checked };
+    const t = $('dbot-token').value.trim(); if (t) body.token = t;
+    const r = await act('discordbot/save', body, 'Bot Discord enregistré');
+    if (r) { S.dbot = r; $('dbot-token').value = ''; render(); setTimeout(async () => { S.dbot = await api('discordbot/status').catch(() => S.dbot); render(); }, 4000); }
+  },
+  async dbotReconnect() { const r = await act('discordbot/reconnect', {}, 'Reconnexion…'); if (r) { S.dbot = r; render(); setTimeout(async () => { S.dbot = await api('discordbot/status').catch(() => S.dbot); render(); }, 4000); } },
+  async dbotClear() { if (await confirmBox('Retirer le jeton ? Le bot se déconnecte.', { ok: 'Retirer', danger: true })) { const r = await act('discordbot/save', { clearToken: true }, 'Jeton retiré'); if (r) { S.dbot = r; render(); } } },
   mcpCopy() { const t = $('mcp-url')?.textContent || ''; (navigator.clipboard?.writeText(t) || Promise.reject()).then(() => toast('Adresse copiée'), () => toast('Copie impossible : sélectionne l\'adresse à la main', true)); },
   async updNow() {
     const force = !!$('upd-force')?.checked;
@@ -1282,7 +1311,9 @@ setInterval(() => {
   if (!S.me || !S.auto || !$('modal').classList.contains('hidden') || document.hidden) return;
   const v = VIEWS[S.view];
   const editing = document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName) && !document.activeElement.dataset.input;
-  if (v.live && !editing) refresh(true);
+  // réglages du bot Discord en cours de saisie (jeton collé mais pas encore enregistré) : pas de rafraîchissement qui les effacerait
+  const dbotDirty = [...document.querySelectorAll('[data-section="dbot"] input')].some(i => i.type === 'checkbox' ? i.checked !== i.defaultChecked : i.value !== i.defaultValue);
+  if (v.live && !editing && !dbotDirty) refresh(true);
   else if (!v.live && !editing) api('overview').then(o => { S.ov = o; updateBadges(); }).catch(() => {});
 }, 3000);
 

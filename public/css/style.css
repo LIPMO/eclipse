@@ -503,6 +503,8 @@ h2 { font-size: 20px; } h3 { font-size: 15px; }
 .notif.gold { border-color: var(--gold); }
 .notif .nk { font-family: var(--head); font-size: 11px; letter-spacing: .18em; color: var(--accent2); }
 .notif.gold .nk { color: var(--gold); }
+.notif.discord { border-color: #5865f2; }
+.notif.discord .nk { color: #8b95ff; }
 .notif .nt { font-weight: 600; margin-top: 3px; word-break: break-word; }
 .notif .na { display: flex; gap: 6px; margin-top: 8px; }
 .notif .nx { position: absolute; right: 6px; top: 6px; background: none; border: 0; color: var(--muted); cursor: pointer; }

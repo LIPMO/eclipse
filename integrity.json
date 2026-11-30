@@ -1,5 +1,5 @@
 {
- "generated": "2026-11-30T09:32:20.554Z",
+ "generated": "2026-11-30T09:50:26.429Z",
  "files": {
   "node_modules/three/build/three.module.js": "ce1fa418de16a19495a9f72495580e3015d7745c296d3ce0485897f902ddedfb",
   "node_modules/three/examples/jsm/math/SimplexNoise.js": "9b8d541b77b0ddc79afaa6a1de8941452c191b8b9006f04e7b8fc422e2b263f7",
@@ -27,7 +27,7 @@
   "public/css/creator.css": "14d642479b1aacae87f5e7db28dae01cc090e49b03edb217fce6e032fb0c9208",
   "public/css/fonts.css": "acdef6069913a87b7871d3a906f95cb3527b7ed247bfd1875cdc1a96f8cc36fc",
   "public/css/legal.css": "b75152de09c3db453393481d2458ab6799e56d55e8b8ec7767330bd823c33219",
-  "public/css/style.css": "72f0faaedabb9d0df37fb27c3ae80613558818864117fae4613245bfaf2a1105",
+  "public/css/style.css": "fac4d6574c65ec9aaf4f5ae7239c9054eeb5a0456b1ada4cda51267904fa368a",
   "public/favicon.svg": "0aa105fb1a26438db6f11363385c79dd15ed5c77a50322f3cde8c8fb6883c0c0",
   "public/fonts/LICENCE-OFL.txt": "8f32c96ea465c5916489845361238b31b365414228bc2e4e45e3ae98ba1d311a",
   "public/fonts/chakra-petch-latin-400-normal.woff2": "7d75be85dd1627e27ec151e9a3701e661bc4f8c2a93611bdd92f3a05d6bbd942",
@@ -44,7 +44,7 @@
   "public/img/logo-512.png": "d4c707080b9c2a9235308356f34ceceae9041717c15d33a130d771fa78496e77",
   "public/img/og-image.png": "b6a1d70cb9decebc4029b6cceba08f459ab4b443f1823420b0d95288d3708599",
   "public/index.html": "d187ff236683ed8ab0f75ba379b57d3201f26f19bb29633b7d568402542f665f",
-  "public/js/admin.js": "bcf9976e184131173c5457c624eb97952ae9830ccc1fb9b490cb68d38cfbc2cd",
+  "public/js/admin.js": "3e2dcca26d586756b5aa4f3fe788d2cfff18633bc0ac1469433695eb922a962a",
   "public/js/audio.js": "1ad182c944f7de74f3b2be6dbac9da62191b01597863ce9771d0b8537024e34e",
   "public/js/buildings.js": "9baec372c0ba4ec52bbe51bd620d0b2517d3a0d5ae7136c3af7fa48038d23d46",
   "public/js/clans.js": "dfae1f1c35736a3e05adce0488c507b85fe84fb58125ed3a81734dfb6e598d84",
@@ -53,7 +53,7 @@
   "public/js/fx.js": "4cf86bd738f82fc23e6109cf8f5f98ad4c21b3ddd6fedb2b1216086e1f7ca364",
   "public/js/game.js": "e2bff20b471c951a9258999ccb1671e4491949707eb632414fb5444c5db2078d",
   "public/js/gamepad.js": "ab4d0225a3e66baf1aee4a3936919ad6e459d081c6e6c826c708f6a0147de1c6",
-  "public/js/hub.js": "dc757fe94f56030b12122ce0a3653667a997b9b2f1139bee6057a63c37b19c57",
+  "public/js/hub.js": "9b90e7ae4bc854bb6b128d4a93585a6531bb06edf4e5dd0741706340500e3c40",
   "public/js/i18n.js": "0c0cb63bd280bfc9318a8185a77b688635ae070acbad588ca818603096fb4511",
   "public/js/main.js": "3723ac3e97ebdc161f5895df5db4f46f10ac913901e1e0e8d6ed6c8cadb3d994",
   "public/js/models.js": "833f048ac9f57a617c2c146c94edded4fcddd1cf36b5b679ff7542ab2797a398",
