@@ -160,10 +160,11 @@ function discordBotCard(d) {
   if (d.available === false) return '';
   const st = !d.tokenSet ? '<span class="badge">jeton manquant</span>' : !d.enabled ? '<span class="badge">désactivé</span>' : d.connected ? '<span class="badge ok">connecté</span>' : '<span class="badge warn">connexion…</span>';
   return `<div class="card" data-section="dbot"><h3>Bot Discord</h3>
-    <p class="muted small">Le bot tourne directement sur le serveur du jeu (plus besoin de laisser une fenêtre ouverte sur un PC). 32 commandes, dont <b>/register</b> pour lier un compte du jeu (le joueur confirme dans le jeu) et <b>/admin</b>, <b>/annonce</b> pour gérer le serveur à distance (comptes liés de l'équipe uniquement).</p>
+    <p class="muted small">Le bot tourne directement sur le serveur du jeu (plus besoin de laisser une fenêtre ouverte sur un PC). ${d.commands} commandes, dont <b>/register</b> pour lier un compte du jeu (le joueur confirme dans le jeu) et <b>/admin</b>, <b>/annonce</b> pour gérer le serveur à distance (comptes liés de l'équipe uniquement).</p>
     <dl class="kv"><dt>État</dt><dd>${st}${d.bot ? ' · ' + h(d.bot) : ''}</dd>
       <dt>Jeton</dt><dd>${d.tokenSet ? `enregistré (${h(d.tokenHint)})${d.fromEnv ? ' · variable DISCORD_BOT_TOKEN' : ''}` : 'aucun'}</dd>
       <dt>Commandes</dt><dd>${d.commands}${d.guildId ? ' · sur ton serveur Discord (immédiat)' : ' · partout (jusqu\'à 1 h la première fois)'}</dd>
+      ${d.cleaned ? `<dt>Doublons supprimés</dt><dd>${d.cleaned} anciennes commandes (ancien bot)</dd>` : ''}
       <dt>Comptes liés</dt><dd>${d.linked}</dd><dt>Commandes traitées</dt><dd>${d.handled} depuis le démarrage</dd>
       ${d.lastError ? `<dt>Dernière erreur</dt><dd style="color:#ff8a8a">${h(d.lastError)}</dd>` : ''}</dl>
     <div class="field"><label>Jeton du bot</label><input id="dbot-token" type="password" maxlength="120" autocomplete="off" placeholder="${d.tokenSet ? 'laisser vide pour garder le jeton actuel' : 'Developer Portal → ton application → Bot → Reset Token'}"><div class="help">Collé ici seulement, jamais affiché ensuite. Ne le donne à personne (ni dans un chat).</div></div>

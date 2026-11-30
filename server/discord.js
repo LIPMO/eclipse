@@ -10,7 +10,8 @@ import path from 'node:path';
 import WebSocket from 'ws';
 import { AGENTS, AGENT_ORDER, ROLES, WEAPONS, WEAPON_ORDER } from '../shared/data.js';
 import { MAP_INFO, MAP_ORDER, BR_MAPS, LARGE_MAPS, SMALL_MAPS } from '../shared/maps.js';
-import { RANKS, REPORT_REASONS } from '../shared/progress.js';
+import { RANKS, REPORT_REASONS, ACHIEVEMENTS, MAX_LEVEL, LEVEL_SKINS, levelInfo, masteryOf } from '../shared/progress.js';
+import { SKINS, RARITY, rarityOf } from '../shared/data.js';
 import { privateProgress, dayKey } from './progression.js';
 
 const API = (process.env.DISCORD_API_BASE || 'https://discord.com/api/v10').replace(/\/+$/, '');
@@ -60,10 +61,10 @@ export class DiscordBot {
     // ctx : { accounts, admin, clients, rooms, social, clans, tournaments, creators, publicCard, roomSummary, dailyShop, createRoom, roomCode, closeRoom, send, dataDir, version }
     this.ctx = ctx;
     this.file = path.join(ctx.dataDir, 'discord-bot.json');
-    this.cfg = { token: '', guildId: '', linkRole: '', dailyEclats: 50, enabled: true, cmdHash: '', by: '', at: 0 };
+    this.cfg = { token: '', guildId: '', linkRole: '', dailyEclats: 50, enabled: true, cmdHash: '', cmdGuild: '', by: '', at: 0 };
     try { Object.assign(this.cfg, JSON.parse(fs.readFileSync(this.file, 'utf8'))); } catch { /* pas encore configuré */ }
     this.ws = null; this.connected = false; this.user = null; this.appId = null; this.seq = null; this.session = null; this.resumeUrl = null;
-    this.hb = null; this.acked = true; this.backoff = 1000; this.stopped = false; this.lastError = ''; this.lastReady = 0; this.handled = 0;
+    this.hb = null; this.acked = true; this.backoff = 1000; this.stopped = false; this.lastError = ''; this.lastReady = 0; this.handled = 0; this.cleaned = 0;
     this.pending = new Map(); // id → demande de liaison
     this.rate = new Map(); // id Discord → horodatages des dernières commandes
     this.byDiscord = new Map(); // id Discord → clé du compte
@@ -82,7 +83,7 @@ export class DiscordBot {
     return { tokenSet: !!t, tokenHint: t ? '…' + t.slice(-4) : '', fromEnv: !!process.env.DISCORD_BOT_TOKEN, enabled: this.cfg.enabled, connected: this.connected,
       bot: this.user ? `${this.user.username}${this.user.discriminator && this.user.discriminator !== '0' ? '#' + this.user.discriminator : ''}` : null, appId: this.appId,
       guildId: this.cfg.guildId, linkRole: this.cfg.linkRole, dailyEclats: this.cfg.dailyEclats, commands: this.commands.length, linked: this.byDiscord.size,
-      handled: this.handled, lastError: this.lastError, lastReady: this.lastReady,
+      handled: this.handled, cleaned: this.cleaned, lastError: this.lastError, lastReady: this.lastReady,
       invite: this.appId ? `https://discord.com/oauth2/authorize?client_id=${this.appId}&scope=bot%20applications.commands&permissions=${268435456 + 2048 + 16384}` : null };
   }
   configure(patch, by) {
@@ -106,7 +107,7 @@ export class DiscordBot {
   // ======================= passerelle Discord =======================
   start() { this.stopped = false; if (this.token() && this.cfg.enabled) this.connect(); }
   stop() {
-    this.stopped = true; clearInterval(this.hb); clearTimeout(this.retryT); clearInterval(this.presenceT);
+    this.stopped = true; clearInterval(this.hb); clearTimeout(this.retryT); clearInterval(this.presenceT); clearInterval(this.cleanT);
     if (this.ws) { try { this.ws.removeAllListeners(); this.ws.on('error', () => {}); this.ws.close(1000); } catch { /* */ } }
     this.ws = null; this.connected = false; this.session = null; this.seq = null;
   }
@@ -166,8 +167,10 @@ export class DiscordBot {
         this.connected = true; this.backoff = 1000; this.lastError = ''; this.lastReady = Date.now();
         this.session = d.session_id; this.resumeUrl = d.resume_gateway_url || null; this.user = d.user; this.appId = d.application?.id || this.appId;
         console.log(`Bot Discord connecté : ${d.user?.username}`);
-        this.registerCommands().catch(e => { this.lastError = 'Enregistrement des commandes : ' + e.message; console.error('Bot Discord', e.message); });
+        this.registerCommands().then(() => this.cleanupOld()).catch(e => { this.lastError = 'Enregistrement des commandes : ' + e.message; console.error('Bot Discord', e.message); });
         clearInterval(this.presenceT); this.presenceT = setInterval(() => this.updatePresence(), 60000);
+        // l'ancien bot (start.bat) remet ses commandes à chaque démarrage : on revérifie toutes les 30 minutes
+        clearInterval(this.cleanT); this.cleanT = setInterval(() => this.cleanupOld().catch(() => {}), 30 * 60000);
       } else if (t === 'RESUMED') { this.connected = true; this.backoff = 1000; }
       else if (t === 'INTERACTION_CREATE') await this.onInteraction(d);
     }
@@ -199,6 +202,24 @@ export class DiscordBot {
     await this.rest('PUT', this.cfg.guildId ? `/applications/${this.appId}/guilds/${this.cfg.guildId}/commands` : `/applications/${this.appId}/commands`, body);
     this.cfg.cmdHash = h; this.saveCfg();
     this.ctx.admin.log('systeme', `Bot Discord : ${body.length} commandes enregistrées${this.cfg.guildId ? ' sur le serveur Discord' : ''}`);
+  }
+  // commandes en double : Discord affiche à la fois les commandes « globales » (l'ancien bot start.bat les enregistrait
+  // ainsi) et celles du serveur Discord. En mode serveur, on vide les globales ; si on a changé de serveur, on vide l'ancien.
+  async cleanupOld() {
+    if (!this.appId || !this.connected) return 0;
+    const g = this.cfg.guildId, base = `/applications/${this.appId}`;
+    let removed = 0;
+    if (g) {
+      const glob = await this.rest('GET', `${base}/commands`);
+      if (Array.isArray(glob) && glob.length) { await this.rest('PUT', `${base}/commands`, []); removed += glob.length; }
+    }
+    const old = this.cfg.cmdGuild;
+    if (old && old !== g) {
+      try { const l = await this.rest('GET', `${base}/guilds/${old}/commands`); if (Array.isArray(l) && l.length) { await this.rest('PUT', `${base}/guilds/${old}/commands`, []); removed += l.length; } } catch { /* bot retiré de l'ancien serveur */ }
+    }
+    if (this.cfg.cmdGuild !== g) { this.cfg.cmdGuild = g; this.saveCfg(); }
+    if (removed) { this.cleaned += removed; this.ctx.admin.log('systeme', `Bot Discord : ${removed} anciennes commandes en double supprimées`); }
+    return removed;
   }
   respond(ix, data) { return this.rest('POST', `/interactions/${ix.id}/${ix.token}/callback`, { type: 4, data }); }
   editOriginal(token, data) { return this.appId ? this.rest('PATCH', `/webhooks/${this.appId}/${token}/messages/@original`, data).catch(() => {}) : Promise.resolve(); }
@@ -349,7 +370,7 @@ export class DiscordBot {
     const C = (name, description, run, options = [], extra = {}) => ({ def: { name, description, type: 1, options, dm_permission: false, ...extra }, run });
     const list = [
       // ---------- commandes d'origine (12) ----------
-      C('stats', 'Statistiques d\'un joueur (toi si tu as lié ton compte)', function ({ user, opts }) { return reply(this.statsEmbed(this.player(opts.joueur, user)), { components: [playRow()] }); }, [str('joueur', 'Pseudo dans le jeu')]),
+      C('stats', 'Statistiques d\'un joueur (pour les tiennes : /moi)', function ({ user, opts }) { return reply(this.statsEmbed(this.player(opts.joueur, user)), { components: [playRow()] }); }, [str('joueur', 'Pseudo dans le jeu', true)]),
       C('classement', 'Top 15 des joueurs', function ({ opts }) {
         const kind = ['level', 'elo', 'week', 'kills', 'wins'].includes(opts.type) ? opts.type : 'level';
         const rows = this.ctx.social.leaderboardRows(kind).slice(0, 15), medal = n => ['🥇', '🥈', '🥉'][n - 1] || `\`${String(n).padStart(2)}\``;
@@ -481,10 +502,9 @@ export class DiscordBot {
           field('Membres', v.members.slice(0, 25).map(m => `${m.online ? '🟢' : '⚫'} ${safe(m.name)}${m.role === 'owner' ? ' 👑' : m.role === 'officer' ? ' ⭐' : ''}`).join(' · '), false)];
         return reply(e);
       }, [str('tag', 'Tag du clan (ton clan si vide)', false, { max_length: 6 })]),
-      C('rangs', 'Les rangs classés et l\'elo nécessaire', function ({ user }) {
-        const me = this.me(user, false);
+      C('rangs', 'Les rangs classés et l\'elo nécessaire', function () {
         return reply(embed('🏅 Rangs classés', RANKS.map(r => `**${r.name}** — à partir de ${fmt(r.min)} elo${r.reward ? ` · récompense de saison ${fmt(r.reward)} Éclats` : ''}`).join('\n')
-          + `\n\nLe classement se joue en **Duel 1v1**.${me ? `\nToi : **${this.card(me).rank}** (${fmt(me.elo)} elo).` : ''}`));
+          + '\n\nLe classement se joue en **Duel 1v1**. Ta place : **/saison**.'));
       }),
       C('quetes', 'Tes quêtes du jour et de la semaine (compte lié)', function ({ user }) {
         const u = this.me(user), q = privateProgress(u, this.A.questOverrides).quests;
@@ -529,6 +549,61 @@ export class DiscordBot {
         const created = Number((BigInt(ix.id) >> 22n) + 1420070400000n), ms = Math.max(0, Date.now() - created);
         return reply(embed('🏓 Pong !', `Réponse en **${ms} ms** · serveur du jeu ${this.ctx.version} · ${this.online().length} joueur(s) en ligne`), { flags: EPHEMERAL });
       }),
+      C('succes', 'Succès débloqués par un joueur', function ({ user, opts }) {
+        const u = this.player(opts.joueur, user), got = new Set(u.achievements || []), have = ACHIEVEMENTS.filter(a => got.has(a.id)), left = ACHIEVEMENTS.filter(a => !got.has(a.id));
+        const e = embed(`🏆 Succès de ${u.name} · ${have.length}/${ACHIEVEMENTS.length}`, `${'▰'.repeat(Math.round(have.length / ACHIEVEMENTS.length * 15))}${'▱'.repeat(15 - Math.round(have.length / ACHIEVEMENTS.length * 15))}`);
+        e.fields = [field('Débloqués', have.slice(-12).reverse().map(a => `✅ **${a.label}** — ${a.desc}`).join('\n') || 'Aucun pour le moment.', false), field('À débloquer', left.slice(0, 6).map(a => `🔒 **${a.label}** — ${a.desc} (+${fmt(a.reward)} Éclats)`).join('\n') || 'Tout est débloqué, bravo !', false)];
+        return reply(e);
+      }, [str('joueur', 'Pseudo (toi si vide)')]),
+      C('maitrise', 'Maîtrise des agents d\'un joueur (niveau 1 à 10)', function ({ user, opts }) {
+        const u = this.player(opts.joueur, user), rows = Object.entries(u.agentStats || {}).filter(([id]) => AGENTS[id]).map(([id, a]) => ({ id, a, m: masteryOf(a) })).sort((x, y) => y.m.pts - x.m.pts).slice(0, 8);
+        return reply(embed(`🎖️ Maîtrise des agents · ${u.name}`, rows.length ? rows.map(({ id, a, m }) => `**${AGENTS[id].name}** — niveau **${m.level}**/10 · ${fmt(a.matches)} parties, ${fmt(a.wins)} victoires, ${fmt(a.kills)} élim.${m.next ? ` · ${fmt(m.next - m.pts)} pts avant le niveau ${m.level + 1}` : ' · maîtrise maximale'}`).join('\n') : 'Aucune partie jouée avec un agent pour le moment.'));
+      }, [str('joueur', 'Pseudo (toi si vide)')]),
+      C('arsenal', 'Éliminations par arme d\'un joueur', function ({ user, opts }) {
+        const u = this.player(opts.joueur, user), wk = Object.entries(u.weaponKills || {}).filter(([id]) => WEAPONS[id]).sort((a, b) => b[1] - a[1]), tot = wk.reduce((s, [, n]) => s + n, 0);
+        return reply(embed(`🔫 Arsenal de ${u.name}`, wk.length ? wk.map(([id, n], i) => `${i === 0 ? '❤️' : '•'} **${WEAPONS[id].name}** — ${fmt(n)} élim. (${Math.round(n / Math.max(1, tot) * 100)} %)`).join('\n') : 'Aucune élimination pour le moment.'));
+      }, [str('joueur', 'Pseudo (toi si vide)')]),
+      C('progression', 'Niveau, XP et prochaine récompense d\'un joueur', function ({ user, opts }) {
+        const u = this.player(opts.joueur, user), li = levelInfo(u.xp), pct = li.need ? Math.round(li.cur / li.need * 100) : 100;
+        const nextSkin = Object.entries(LEVEL_SKINS).map(([lv, id]) => [+lv, id]).find(([lv]) => lv > li.level);
+        const e = embed(`📈 Progression de ${u.name}`, `Niveau **${li.level}**${u.prestige ? ` · prestige ${u.prestige}` : ''}\n${'▰'.repeat(Math.round(pct / 100 * 15))}${'▱'.repeat(15 - Math.round(pct / 100 * 15))} ${li.need ? `${fmt(li.cur)}/${fmt(li.need)} XP (${pct} %)` : 'niveau maximum'}`);
+        e.fields = [field('XP totale', fmt(u.xp)), field('XP cette semaine', fmt(u.week?.xp || 0)), field('Niveau max', `${MAX_LEVEL}${li.level >= MAX_LEVEL ? ' · prestige possible' : ''}`),
+          ...(nextSkin ? [field('Prochaine récompense', `Skin « ${SKINS.find(x => x.id === nextSkin[1])?.name || nextSkin[1]} » au niveau ${nextSkin[0]}`, false)] : [])];
+        return reply(e);
+      }, [str('joueur', 'Pseudo (toi si vide)')]),
+      C('collection', 'Tes skins par rareté et tes Éclats (compte lié)', function ({ user }) {
+        const u = this.me(user), owned = new Set(u.owned || []), by = {};
+        for (const sk of SKINS) if (sk.id !== 'default') { const r = rarityOf(sk); (by[r] ||= [0, 0])[1]++; if (owned.has(sk.id)) by[r][0]++; }
+        const total = Object.values(by).reduce((s, x) => s + x[1], 0), mine = Object.values(by).reduce((s, x) => s + x[0], 0);
+        const e = embed(`🎨 Collection de ${u.name} · ${fmt(mine)}/${fmt(total)} skins`, `💎 **${fmt(u.eclats)} Éclats**`);
+        e.fields = Object.keys(RARITY).filter(r => by[r]).map(r => field(RARITY[r].name, `${fmt(by[r][0])} / ${fmt(by[r][1])}`));
+        return reply(e, { flags: EPHEMERAL, components: [playRow('Voir la boutique', SITE + '/#boutique')] });
+      }),
+      C('saison', 'Saison classée en cours et ta place', function ({ user }) {
+        const season = this.ctx.admin.state.season || { name: 'Saison 1', started: Date.now() }, me = this.me(user, false);
+        const top = this.ctx.social.leaderboardRows('elo').slice(0, 5);
+        const e = embed(`🗓️ ${season.name}`, `Commencée <t:${Math.floor((season.started || Date.now()) / 1000)}:R>. Le classement se joue en **Duel 1v1**.`);
+        e.fields = [field('Top 5', top.length ? top.map(r => `${['🥇', '🥈', '🥉'][r.pos - 1] || `**${r.pos}.**`} ${safe(r.name)} — ${fmt(r.v)}`).join('\n') : 'Personne n\'est encore classé.', false)];
+        if (me) {
+          const c = this.card(me), next = RANKS.find(r => r.min > (me.elo || 0));
+          e.fields.push(field('Toi', me.seasonDuels > 0 ? `**${c.rank}** · ${fmt(me.elo)} elo (record ${fmt(me.eloPeak || me.elo)}) · ${fmt(me.seasonDuels)} duels${next ? `\n${fmt(next.min - me.elo)} elo avant **${next.name}**` : ''}` : 'Pas encore classé : joue un duel classé !', false));
+        }
+        return reply(e);
+      }),
+      C('records', 'Les records et chiffres du serveur', function () {
+        const st = this.ctx.admin.state.stats || {}, users = Object.values(this.A.data.users).filter(Boolean);
+        const e = embed('📊 Records d\'ECLIPSE');
+        e.fields = [field('Comptes créés', fmt(users.length)), field('Parties jouées', fmt(st.matches)), field('Éliminations', fmt(st.kills)), field('Tirs à la tête', fmt(st.headshots)),
+          field('Record de joueurs connectés', `${fmt(st.peak)}${st.peakAt ? ` (<t:${Math.floor(st.peakAt / 1000)}:d>)` : ''}`), field('Clans', fmt(Object.keys(this.A.data.clans || {}).length)),
+          field('Plus haut niveau', (() => { const b = users.reduce((m, u) => ((u.prestige || 0) * 1000 + levelInfo(u.xp).level > (m ? (m.prestige || 0) * 1000 + levelInfo(m.xp).level : -1) ? u : m), null); return b ? `${safe(b.name)} · niveau ${levelInfo(b.xp).level}${b.prestige ? ` (prestige ${b.prestige})` : ''}` : '—'; })(), false)];
+        return reply(e);
+      }),
+      C('astuce', 'Une astuce pour mieux jouer', function ({ opts }) {
+        const TIPS = ['Une glissade (sprint puis accroupi) te rend plus difficile à toucher.', 'Couteau en main : maintiens le clic droit pour charger la force, relâche pour le lancer, puis va le ramasser.', 'En Assaut, clique sur un coéquipier dans le menu d\'achat pour lui offrir une arme.', 'Clic molette : marque une position pour ton équipe.', 'Les tirs à la tête font beaucoup plus de dégâts : garde ton viseur à hauteur de tête.', 'Recharge à l\'abri, jamais en plein duel.', 'Change de position après une élimination : l\'ennemi sait où tu es.', 'Les pas s\'entendent : marche pour approcher sans bruit.', 'Tire par petites rafales à longue distance : le recul fait partir tes balles vers le haut.', 'En Battle Royale, ouvre les coffres avec F et surveille la zone violette sur la carte.'];
+        const MT = { assault: 'Assaut : une manche gagnée rapporte plus de crédits. Économise si ton équipe est à court.', duel: 'Duel : chaque erreur compte, ne gaspille pas tes capacités.', ffa: 'Mêlée : bouge sans arrêt et évite les grands espaces découverts.', gungame: 'Gun Game : une élimination au couteau fait reculer ta victime d\'une arme.', br: 'Battle Royale : reste près du bord de la zone pour voir arriver les autres.' };
+        const t = opts.mode && MT[opts.mode] ? MT[opts.mode] : TIPS[Math.floor(Math.random() * TIPS.length)];
+        return reply(embed('💡 Astuce', t));
+      }, [str('mode', 'Une astuce pour ce mode', false, { choices: choices({ assault: 'Assaut', duel: 'Duel', ffa: 'Mêlée', gungame: 'Gun Game', br: 'Battle Royale' }) })]),
       // ---------- accès à distance : réservé aux administrateurs du jeu (compte lié) ----------
       C('annonce', '[Admin] Annonce affichée à tous les joueurs connectés', function ({ user, opts }) {
         const me = this.admin(user); if (this.levelOf(me) < 2) fail('Réservé aux administrateurs.');
@@ -568,6 +643,7 @@ export class DiscordBot {
         fail('Action inconnue.');
       }, [str('action', 'Que faire ?', true, { choices: choices({ statut: 'État du serveur', 'maintenance-on': 'Activer la maintenance', 'maintenance-off': 'Terminer la maintenance', maj: 'Installer la mise à jour (après les parties)', 'maj-forcee': 'Installer la mise à jour tout de suite' }) })], { default_member_permissions: '8' }),
     ];
+    const seen = new Set(); for (const c of list) { if (seen.has(c.def.name)) throw new Error('Commande Discord en double : ' + c.def.name); seen.add(c.def.name); }
     return list;
   }
   // l'accès à distance exige un compte lié avec un rôle de l'équipe (modérateur pour l'état, administrateur pour le reste)

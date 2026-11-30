@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.71.1",
+    "date": "2026-11-30",
+    "title": "Bot Discord : plus de commandes en double, 40 commandes",
+    "items": [
+      "Les commandes de l’ancien bot qui apparaissaient en double sur Discord sont supprimées automatiquement.",
+      "8 nouvelles commandes : /succes, /maitrise (agents), /arsenal (éliminations par arme), /progression, /collection, /saison, /records et /astuce.",
+      "/stats sert maintenant à voir un autre joueur ; pour tes propres stats, utilise /moi."
+    ]
+  },
+  {
     "version": "1.71.0",
     "date": "2026-11-30",
     "title": "Bot Discord intégré : /register et 20 nouvelles commandes",
