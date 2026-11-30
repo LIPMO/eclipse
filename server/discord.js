@@ -64,7 +64,7 @@ export class DiscordBot {
     // ctx : { accounts, admin, clients, rooms, social, clans, tournaments, creators, publicCard, roomSummary, dailyShop, createRoom, roomCode, closeRoom, send, dataDir, version }
     this.ctx = ctx;
     this.file = path.join(ctx.dataDir, 'discord-bot.json');
-    this.cfg = { token: '', guildId: '', linkRole: '', dailyEclats: 50, enabled: true, cmdHash: '', cmdGuild: '', disabled: [], usage: {}, panelChannel: '', panelMessage: '', by: '', at: 0 };
+    this.cfg = { token: '', guildId: '', linkRole: '', dailyEclats: 50, enabled: true, cmdHash: '', cmdGuild: '', disabled: [], usage: {}, panelChannel: '', panelMessage: '', autoMode: 'off', autoDeclined: {}, membersIntent: false, lastSync: 0, autoStats: { linked: 0, asked: 0, declined: 0, at: 0 }, by: '', at: 0 };
     try { Object.assign(this.cfg, JSON.parse(fs.readFileSync(this.file, 'utf8'))); } catch { /* pas encore configuré */ }
     this.ws = null; this.connected = false; this.user = null; this.appId = null; this.seq = null; this.session = null; this.resumeUrl = null;
     this.hb = null; this.acked = true; this.backoff = 1000; this.stopped = false; this.lastError = ''; this.lastReady = 0; this.handled = 0; this.cleaned = 0;
@@ -108,7 +108,7 @@ export class DiscordBot {
     return { tokenSet: !!t, tokenHint: t ? '…' + t.slice(-4) : '', fromEnv: !!process.env.DISCORD_BOT_TOKEN, enabled: this.cfg.enabled, connected: this.connected,
       bot: this.user ? `${this.user.username}${this.user.discriminator && this.user.discriminator !== '0' ? '#' + this.user.discriminator : ''}` : null, appId: this.appId,
       guildId: this.cfg.guildId, linkRole: this.cfg.linkRole, dailyEclats: this.cfg.dailyEclats, commands: this.active().length, commandsTotal: this.commands.length, linked: this.byDiscord.size,
-      handled: this.handled, cleaned: this.cleaned, lastError: this.lastError, lastReady: this.lastReady,
+      handled: this.handled, cleaned: this.cleaned, lastError: this.lastError || this.intentNote || '', lastReady: this.lastReady,
       invite: this.appId ? `https://discord.com/oauth2/authorize?client_id=${this.appId}&scope=bot%20applications.commands&permissions=${268435456 + 2048 + 16384}` : null };
   }
   configure(patch, by) {
@@ -155,6 +155,7 @@ export class DiscordBot {
       this.ws = null;
       // 4004 : jeton refusé ; 4010-4014 : configuration impossible → on n'insiste pas
       if (code === 4004) { this.lastError = 'Jeton refusé par Discord : génère-en un nouveau (Developer Portal → Bot → Reset Token).'; this.stopped = true; this.ctx.admin.log('systeme', 'Bot Discord : jeton refusé'); return; }
+      if (code === 4014 && this.cfg.membersIntent) { this.cfg.membersIntent = false; this.saveCfg(); this.intentNote = '« Server Members Intent » n\'est pas activé dans le Developer Portal : les arrivées de nouveaux membres ne sont pas suivies (le reste fonctionne).'; this.session = null; this.seq = null; return this.retry(false); }
       if (code >= 4010 && code <= 4014) { this.lastError = `Discord a refusé la connexion (code ${code}).`; this.stopped = true; return; }
       const canResume = ![4007, 4009, 1000].includes(code) && !!this.session;
       if (!canResume) { this.session = null; this.seq = null; }
@@ -179,7 +180,7 @@ export class DiscordBot {
       setTimeout(beat, Math.random() * d.heartbeat_interval);
       this.hb = setInterval(beat, d.heartbeat_interval);
       if (this.resuming) this.sendOp(6, { token: this.token(), session_id: this.session, seq: this.seq });
-      else this.sendOp(2, { token: this.token(), intents: 0, properties: { os: 'linux', browser: 'eclipse', device: 'eclipse' }, presence: this.presence() });
+      else this.sendOp(2, { token: this.token(), intents: this.cfg.membersIntent ? 2 : 0, properties: { os: 'linux', browser: 'eclipse', device: 'eclipse' }, presence: this.presence() });
     } else if (op === 11) this.acked = true;
     else if (op === 1) this.sendOp(1, this.seq);
     else if (op === 7) { try { this.ws?.close(4000); } catch { /* */ } } // Discord demande de se reconnecter
@@ -195,9 +196,11 @@ export class DiscordBot {
         this.registerCommands().then(() => this.cleanupOld()).catch(e => { this.lastError = 'Enregistrement des commandes : ' + e.message; console.error('Bot Discord', e.message); });
         clearInterval(this.presenceT); this.presenceT = setInterval(() => this.updatePresence(), 60000);
         // l'ancien bot (start.bat) remet ses commandes à chaque démarrage : on revérifie toutes les 30 minutes
-        clearInterval(this.cleanT); this.cleanT = setInterval(() => this.cleanupOld().catch(() => {}), 30 * 60000);
+        clearInterval(this.cleanT); this.cleanT = setInterval(() => { this.cleanupOld().catch(() => {}); this.autoTick().catch(() => {}); }, 30 * 60000);
+        setTimeout(() => this.autoTick().catch(() => {}), 5000);
       } else if (t === 'RESUMED') { this.connected = true; this.backoff = 1000; }
       else if (t === 'INTERACTION_CREATE') await this.onInteraction(d);
+      else if (t === 'GUILD_MEMBER_ADD' && d?.user && (!this.cfg.guildId || d.guild_id === this.cfg.guildId)) { this.see(d.user, false, d.nick || ''); this.saveSoon(); this.autoFor(d.user.id).catch(() => {}); }
     }
   }
   online() { return [...this.ctx.clients.values()].filter(c => c.name); }
@@ -247,7 +250,7 @@ export class DiscordBot {
     return removed;
   }
   respond(ix, data, type = 4) { return this.rest('POST', `/interactions/${ix.id}/${ix.token}/callback`, { type, data }); }
-  editOriginal(token, data) { return this.appId ? this.rest('PATCH', `/webhooks/${this.appId}/${token}/messages/@original`, data).catch(() => {}) : Promise.resolve(); }
+  editOriginal(token, data) { return this.appId && token ? this.rest('PATCH', `/webhooks/${this.appId}/${token}/messages/@original`, data).catch(() => {}) : Promise.resolve(); }
   setRole(discordId, add) {
     const { guildId, linkRole } = this.cfg;
     if (!guildId || !linkRole || !this.connected) return Promise.resolve();
@@ -278,6 +281,7 @@ export class DiscordBot {
     if (this.activity.length > 100) this.activity.length = 100;
     this.saveSoon();
     try { await this.respond(ix, out); } catch (e) { this.lastError = 'Réponse à une commande : ' + e.message; }
+    if (name !== 'delier' && name !== 'register') this.autoFor(user.id).catch(() => {});
   }
   async run(ix, user) {
     const cmd = this.commands.find(c => c.def.name === ix.data.name); if (!cmd) fail('Commande inconnue.');
@@ -296,9 +300,13 @@ export class DiscordBot {
   linkedKey(discordId) {
     const k = this.byDiscord.get(discordId);
     if (k && this.A.data.users[k]?.discord?.id === discordId) return k;
-    // compte renommé depuis la liaison : on retrouve le compte et on met l'index à jour
-    for (const [key, u] of Object.entries(this.A.data.users)) if (u?.discord?.id === discordId) { this.byDiscord.set(discordId, key); return key; }
-    this.byDiscord.delete(discordId); return null;
+    // index périmé (compte renommé ou supprimé) : on le reconstruit, au plus une fois par minute
+    if (k || Date.now() - (this.idxAt || 0) > 60000) {
+      this.idxAt = Date.now(); this.byDiscord.clear();
+      for (const [key, u] of Object.entries(this.A.data.users)) if (u?.discord?.id) this.byDiscord.set(u.discord.id, key);
+      const k2 = this.byDiscord.get(discordId); if (k2) return k2;
+    }
+    return null;
   }
   me(user, need = true) {
     const k = this.linkedKey(user.id), u = k && this.A.data.users[k];
@@ -366,6 +374,7 @@ export class DiscordBot {
     const now = Date.now();
     for (const p of this.pending.values()) if (p.key === c.account && p.exp > now) this.pushLink(c, p);
     this.sendInfo(c);
+    this.autoForAccount(c.account).catch(() => {});
   }
   sendInfo(c) { const u = c.account && this.A.get(c.account); if (u) this.ctx.send(c.id, { type: 'discordInfo', linked: u.discord ? { name: u.discord.name, at: u.discord.at } : null, enabled: !!(this.token() && this.cfg.enabled) }); }
   // messages du jeu : réponse à une demande de liaison, déliaison
@@ -381,10 +390,14 @@ export class DiscordBot {
     this.pending.delete(p.id);
     if (p.exp < Date.now()) { this.ctx.send(c.id, { type: 'error', text: 'Cette demande de liaison Discord a expiré. Refais /register sur Discord.' }); return; }
     const u = this.A.get(c.account); if (!u) return;
-    if (!msg.ok) { this.editOriginal(p.token, reply(embed('Liaison refusée', `❌ La demande a été refusée dans le jeu par **${safe(u.name)}**.`, RED))); return; }
+    if (!msg.ok) {
+      if (p.auto) { this.cfg.autoDeclined[`${p.key}:${p.discordId}`] = Date.now(); this.cfg.autoStats.declined++; this.saveCfg(); this.logAuto(`${u.name} a refusé la liaison automatique avec ${p.discordName}`); }
+      this.editOriginal(p.token, reply(embed('Liaison refusée', `❌ La demande a été refusée dans le jeu par **${safe(u.name)}**.`, RED))); return;
+    }
     if (u.discord?.id && u.discord.id !== p.discordId) this.unlink(u, 'remplacement');
     const old = this.linkedKey(p.discordId); if (old && old !== c.account) this.unlink(this.A.data.users[old], 'remplacement');
-    u.discord = { id: p.discordId, name: p.discordName, at: Date.now(), by: 'joueur' };
+    u.discord = { id: p.discordId, name: p.discordName, at: Date.now(), by: p.auto ? 'auto-ok' : 'joueur' };
+    if (p.auto) { this.cfg.autoStats.linked++; this.saveSoon(); this.logAuto(`${u.name} a accepté la liaison automatique avec ${p.discordName}`); }
     this.byDiscord.set(p.discordId, c.account); this.A.save();
     this.ctx.admin.log('compte', `${u.name} a lié son compte Discord (${p.discordName})`);
     this.ctx.send(c.id, { type: 'chat', from: 'SYSTÈME', text: `Compte Discord « ${p.discordName} » lié ! Tu peux utiliser /moi, /quetes, /amis et /bonus sur Discord.`, system: true });
@@ -404,7 +417,7 @@ export class DiscordBot {
     }
     return { id, name: 'Discord ' + id.slice(-4), username: '' };
   }
-  async adminLink(accountName, discordId, by, force = false) {
+  async adminLink(accountName, discordId, by, force = false, kind = 'admin') {
     const u = this.A.get(String(accountName || '').trim().slice(0, 16)); if (!u) fail(`Compte « ${String(accountName || '').slice(0, 16)} » introuvable.`);
     const d = await this.resolveDiscord(discordId), key = this.A.key(u.name);
     if (u.discord?.id === d.id) fail(`${u.name} est déjà lié à ce Discord.`);
@@ -416,12 +429,12 @@ export class DiscordBot {
     if (otherU) this.unlink(otherU, `remplacé par ${by}`);
     if (u.discord?.id) this.unlink(u, `remplacé par ${by}`);
     for (const [pid, p] of this.pending) if (p.key === key || p.discordId === d.id) this.pending.delete(pid);
-    u.discord = { id: d.id, name: clip(d.name, 32), at: Date.now(), by: 'admin:' + by };
+    u.discord = { id: d.id, name: clip(d.name, 32), at: Date.now(), by: kind === 'auto' ? 'auto' : 'admin:' + by };
     this.byDiscord.set(d.id, key); this.A.save();
     this.ctx.admin.log('compte', `${u.name} lié au Discord ${d.name} par ${by}`);
     this.setRole(d.id, true);
     const c = this.ctx.social.clientOfKey(key);
-    if (c) { this.ctx.send(c.id, { type: 'chat', from: 'SYSTÈME', text: `L'administration a lié ton compte au Discord « ${d.name} ». Tu peux le délier dans ton Profil.`, system: true }); this.sendInfo(c); }
+    if (c) { this.ctx.send(c.id, { type: 'chat', from: 'SYSTÈME', text: kind === 'auto' ? `Ton compte a été lié automatiquement au Discord « ${d.name} » (même nom). Ce n'est pas toi ? Délie-le dans ton Profil.` : `L'administration a lié ton compte au Discord « ${d.name} ». Tu peux le délier dans ton Profil.`, system: true }); this.sendInfo(c); }
     return { account: u.name, discord: u.discord };
   }
   adminUnlink(accountName, by) {
@@ -434,7 +447,7 @@ export class DiscordBot {
   }
   pendingList() {
     const now = Date.now();
-    return [...this.pending.values()].filter(p => p.exp > now).map(p => ({ id: p.id, account: this.A.data.users[p.key]?.name || p.key, discordId: p.discordId, discord: p.discordName, username: p.username, exp: p.exp }));
+    return [...this.pending.values()].filter(p => p.exp > now).map(p => ({ auto: !!p.auto, id: p.id, account: this.A.data.users[p.key]?.name || p.key, discordId: p.discordId, discord: p.discordName, username: p.username, exp: p.exp }));
   }
   async approvePending(id, by) {
     const p = this.pending.get(String(id || '')); if (!p) fail('Demande introuvable ou expirée.');
@@ -519,6 +532,8 @@ export class DiscordBot {
       after = l[l.length - 1].user.id;
       if (l.length < 1000) break;
     }
+    this.cfg.lastSync = Date.now();
+    if (!this.cfg.membersIntent) { this.cfg.membersIntent = true; this.intentNote = ''; this.saveCfg(); setTimeout(() => this.restart(), 500); } // reconnexion pour suivre les arrivées
     this.saveSoon();
     this.ctx.admin.log('systeme', `Bot Discord : ${total} membres du serveur récupérés`);
     return { count: total };
@@ -581,6 +596,85 @@ export class DiscordBot {
     if (ok) this.ctx.admin.log('compte', `Bot Discord : ${ok} compte(s) liés d'un coup par ${by}`);
     return { ok, failed: res.length - ok, results: res };
   }
+  // ======================= liaison automatique =======================
+  // off : rien · ask : le serveur envoie lui-même la demande au joueur (il accepte dans le jeu) · direct : lié tout de suite
+  logAuto(text) {
+    this.activity.unshift({ t: Date.now(), cmd: 'liaison auto', user: 'serveur', account: null, ok: true, err: clip(text, 120) }); if (this.activity.length > 100) this.activity.length = 100;
+    this.ctx.admin.log('compte', 'Bot Discord : ' + text);
+  }
+  unlinkedIndex() { // nom normalisé → comptes du jeu non liés
+    const m = new Map();
+    for (const u of Object.values(this.A.data.users)) if (u?.name && !u.discord?.id) { const n = norm(u.name); if (n) (m.get(n) || m.set(n, []).get(n)).push(u.name); }
+    return m;
+  }
+  memberIndex() { // nom normalisé → membres Discord non liés qui portent ce nom
+    const m = new Map();
+    for (const y of this.seen.values()) { if (this.linkedKey(y.id)) continue; for (const n of new Set([y.username, y.global_name, y.nick].map(norm).filter(Boolean))) (m.get(n) || m.set(n, new Set()).get(n)).add(y.id); }
+    return m;
+  }
+  matchMember(x, idx, midx = this.memberIndex()) { // un seul compte au nom identique, et ce nom n'appartient qu'à ce membre
+    for (const n of new Set([x.username, x.global_name, x.nick].map(norm).filter(Boolean))) {
+      const l = idx.get(n); if (l?.length !== 1) continue;
+      if ((midx.get(n)?.size || 0) <= 1) return l[0];
+    }
+    return null;
+  }
+  async autoApply(discordId, account) {
+    const mode = this.cfg.autoMode; if (mode !== 'ask' && mode !== 'direct') return null;
+    const key = this.A.key(account), u = this.A.data.users[key]; if (!u || u.discord?.id || this.linkedKey(discordId)) return null;
+    if (this.cfg.autoDeclined[`${key}:${discordId}`]) return null;
+    if (mode === 'direct') {
+      try { await this.adminLink(account, discordId, 'liaison automatique', false, 'auto'); this.cfg.autoStats.linked++; this.saveSoon(); this.logAuto(`${account} lié automatiquement à ${this.displayName(discordId) || discordId}`); return 'linked'; } catch { return null; }
+    }
+    // ask : une demande à la fois par compte, montrée tout de suite s'il joue, sinon à sa prochaine connexion
+    const now = Date.now();
+    if ([...this.pending.values()].some(p => p.key === key && p.exp > now)) return null;
+    const c = this.ctx.social.clientOfKey(key); if (!c) return 'later';
+    const x = this.seen.get(discordId), id = crypto.randomBytes(9).toString('base64url');
+    const p = { id, key, discordId, discordName: clip(x?.global_name || x?.nick || x?.username || 'Discord', 32), username: x?.username || '', token: null, exp: now + LINK_TTL, auto: true };
+    this.pending.set(id, p); this.pushLink(c, p);
+    this.cfg.autoStats.asked++; this.saveSoon(); this.logAuto(`demande envoyée à ${account} (Discord ${p.discordName})`);
+    return 'asked';
+  }
+  async autoFor(discordId) {
+    if (this.cfg.autoMode === 'off' || this.linkedKey(discordId)) return null;
+    const x = this.seen.get(discordId); if (!x) return null;
+    const acc = this.matchMember(x, this.unlinkedIndex());
+    return acc ? this.autoApply(discordId, acc) : null;
+  }
+  async autoForAccount(key) {
+    if (this.cfg.autoMode === 'off') return null;
+    const u = this.A.data.users[key]; if (!u || u.discord?.id) return null;
+    const n = norm(u.name), idx = this.unlinkedIndex(); if ((idx.get(n) || []).length !== 1) return null;
+    const ids = this.memberIndex().get(n);
+    return ids?.size === 1 ? this.autoApply([...ids][0], u.name) : null;
+  }
+  async autoRun() {
+    const idx = this.unlinkedIndex(), midx = this.memberIndex(), out = { linked: 0, asked: 0, later: 0 };
+    for (const x of [...this.seen.values()]) {
+      if (this.linkedKey(x.id)) continue;
+      const acc = this.matchMember(x, idx, midx); if (!acc) continue;
+      const r = await this.autoApply(x.id, acc); if (r) out[r]++;
+      if (r === 'linked') idx.delete(norm(acc));
+    }
+    this.cfg.autoStats.at = Date.now(); this.saveSoon();
+    return out;
+  }
+  async autoTick() { // toutes les 30 minutes : membres du serveur (toutes les 6 h) puis correspondances
+    if (this.cfg.autoMode === 'off' || !this.connected) return;
+    if (this.cfg.membersIntent && this.cfg.guildId && Date.now() - (this.cfg.lastSync || 0) > 6 * 3600000) await this.syncMembers().catch(() => {});
+    await this.autoRun();
+  }
+  setAuto(mode) {
+    if (!['off', 'ask', 'direct'].includes(mode)) fail('Mode inconnu.');
+    this.cfg.autoMode = mode; this.saveCfg();
+    return { mode };
+  }
+  undoAuto(by) {
+    let n = 0;
+    for (const u of Object.values(this.A.data.users)) if (u?.discord?.by === 'auto') { this.unlink(u, `annulation des liaisons automatiques par ${by}`); n++; }
+    return { unlinked: n };
+  }
   async approveAll(by) {
     let n = 0; const errors = [];
     for (const p of this.pendingList()) { try { await this.approvePending(p.id, by); n++; } catch (e) { errors.push(`${p.account} : ${e.message}`); } }
@@ -594,7 +688,7 @@ export class DiscordBot {
     const seen = [...this.seen.values()].sort((a, b) => (b.at || 0) - (a.at || 0) || (a.global_name || a.username).localeCompare(b.global_name || b.username)).slice(0, 300).map(x => ({ ...x, linkedTo: (k => k ? this.A.data.users[k]?.name : null)(this.linkedKey(x.id)) }));
     const off = new Set(this.cfg.disabled || []);
     const commands = this.commands.map(c => ({ name: c.def.name, description: c.def.description, disabled: off.has(c.def.name), locked: ['aide', 'admin'].includes(c.def.name), admin: !!c.def.default_member_permissions, uses: this.cfg.usage?.[c.def.name] || 0 }));
-    return { info: this.info(), linked, pending: this.pendingList(), seen, commands, activity: this.activity.slice(0, 50), panel: { channel: this.cfg.panelChannel, message: this.cfg.panelMessage }, members: [...this.seen.values()].filter(x => x.member).length };
+    return { info: this.info(), linked, pending: this.pendingList(), seen, commands, activity: this.activity.slice(0, 50), panel: { channel: this.cfg.panelChannel, message: this.cfg.panelMessage }, auto: { mode: this.cfg.autoMode, stats: this.cfg.autoStats, declined: Object.keys(this.cfg.autoDeclined || {}).length, autoLinked: Object.values(this.A.data.users).filter(u => u?.discord?.by === 'auto').length, membersIntent: !!this.cfg.membersIntent, lastSync: this.cfg.lastSync }, members: [...this.seen.values()].filter(x => x.member).length };
   }
   unlink(u, why) {
     const id = u.discord?.id; if (!id) return;

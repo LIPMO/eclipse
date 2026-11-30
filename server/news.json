@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.74.0",
+    "date": "2026-11-30",
+    "title": "Discord : liaison automatique des comptes",
+    "items": [
+      "Si ton nom Discord est le même que ton pseudo dans le jeu, une demande de liaison peut t’arriver toute seule dans le jeu : clique sur Accepter et c’est fait.",
+      "Si tu refuses, on ne te le redemande plus. Tu peux toujours délier ton Discord depuis ton Profil."
+    ]
+  },
+  {
     "version": "1.73.0",
     "date": "2026-11-30",
     "title": "Bot Discord : 55 commandes et bouton « Lier mon compte »",
