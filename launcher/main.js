@@ -12,7 +12,8 @@ const fs = require('node:fs');
 const DEFAULT_SERVER = process.env.ECLIPSE_SERVER || 'https://eclipseee.online';
 const OLD_SERVERS = ['https://eclipse.charlesvibe.xyz']; // anciennes adresses par défaut : remplacées automatiquement
 const SITE = 'https://eclipseee.online';
-const DEFAULTS = { server: DEFAULT_SERVER, fullscreen: true, size: '1600x900', afterLaunch: 'hide', fpsUnlock: false, highPerfGpu: true, perfMode: true, discord: true, medal: true, medalKey: '', medalDuration: 30, autoStart: false, autoUpdate: true, gameBounds: null };
+const DEFAULTS = { server: DEFAULT_SERVER, fullscreen: true, size: '1600x900', afterLaunch: 'hide', fpsUnlock: false, highPerfGpu: true, perfMode: true, discord: true, medal: true, medalKey: '', medalDuration: 30, autoStart: false, autoUpdate: true, gameBounds: null, gfxBackend: 'd3d11' };
+const BACKENDS = { d3d11: 'd3d11', d3d12: 'd3d11on12', vulkan: 'vulkan', gl: 'gl' }; // 2.5 : moteur de rendu 3D (ANGLE)
 const SIZES = ['1280x720', '1600x900', '1920x1080', '2560x1440'];
 const ICON = path.join(__dirname, 'build', 'icon.png');
 
@@ -51,8 +52,20 @@ if (process.platform === 'win32' && app.isPackaged) {
     require('child_process').execFileSync('reg', args, { windowsHide: true, timeout: 3000, stdio: 'ignore' });
   } catch { /* valeur déjà absente ou registre indisponible */ }
 }
-// même moteur de rendu 3D que Chrome sous Windows (Direct3D 11)
-if (process.platform === 'win32') app.commandLine.appendSwitch('use-angle', 'd3d11');
+// moteur de rendu 3D : Direct3D 11 (comme Chrome, recommandé), Direct3D 12 (D3D11 sur 12), Vulkan ou OpenGL
+if (!BACKENDS[settings.gfxBackend]) settings.gfxBackend = 'd3d11';
+if (process.platform === 'win32') app.commandLine.appendSwitch('use-angle', BACKENDS[settings.gfxBackend]);
+else if (settings.gfxBackend === 'vulkan' || settings.gfxBackend === 'gl') app.commandLine.appendSwitch('use-angle', BACKENDS[settings.gfxBackend]);
+const BOOT = { fpsUnlock: !!settings.fpsUnlock, highPerfGpu: !!settings.highPerfGpu, perfMode: settings.perfMode !== false, gfxBackend: settings.gfxBackend };
+// si le moteur choisi fait planter la carte graphique (pilote incompatible), retour automatique à Direct3D 11
+let gpuCrashes = 0;
+app.on('child-process-gone', (e, d) => {
+  if (d.type !== 'GPU' || settings.gfxBackend === 'd3d11' || !['crashed', 'abnormal-exit', 'launch-failed', 'integrity-failure'].includes(d.reason)) return;
+  if (++gpuCrashes < 2) return;
+  const was = settings.gfxBackend; settings.gfxBackend = 'd3d11'; saveSettings();
+  try { dialog.showMessageBoxSync({ type: 'warning', title: 'ECLIPSE', message: `Le moteur graphique « ${was} » n'est pas compatible avec ta carte graphique.`, detail: 'Le launcher repasse en Direct3D 11 et redémarre.' }); } catch { /* */ }
+  app.relaunch(); app.exit(0);
+});
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required'); // sons du jeu dès l'ouverture
 // Mode performance (2.1) : contre les saccades et la latence
 //  - carte graphique utilisée même si Chrome la croit incompatible (sinon rendu logiciel, très lent)
@@ -210,6 +223,18 @@ function applyDiscord() {
 }
 // état envoyé par le jeu : accepté seulement depuis la fenêtre de jeu, sur le site du serveur choisi
 ipcMain.handle('gpu:info', () => gpuInfo());
+// 2.5 : réglages du launcher modifiables depuis les paramètres du jeu (seulement depuis la fenêtre de jeu, sur le site du serveur choisi)
+const fromGame = e => { try { return !!gameWin && e.sender === gameWin.webContents && new URL(e.senderFrame?.url || e.sender.getURL()).origin === new URL(normalizeServer(settings.server)).origin; } catch { return false; } };
+const gameView = () => { const cur = { fpsUnlock: !!settings.fpsUnlock, highPerfGpu: !!settings.highPerfGpu, perfMode: settings.perfMode !== false, gfxBackend: settings.gfxBackend }; return { ...cur, version: app.getVersion(), platform: process.platform, restart: Object.keys(BOOT).some(k => BOOT[k] !== cur[k]) }; };
+ipcMain.handle('game:lset:get', e => fromGame(e) ? gameView() : null);
+ipcMain.handle('game:lset:set', (e, patch = {}) => {
+  if (!fromGame(e) || !patch || typeof patch !== 'object') return null;
+  for (const k of ['fpsUnlock', 'highPerfGpu', 'perfMode']) if (k in patch) settings[k] = !!patch[k];
+  if ('gfxBackend' in patch && BACKENDS[patch.gfxBackend]) settings.gfxBackend = patch.gfxBackend;
+  saveSettings(); return gameView();
+});
+ipcMain.handle('game:gpu', e => fromGame(e) ? gpuInfo() : null);
+ipcMain.handle('game:restart', e => { if (!fromGame(e)) return false; app.relaunch(); app.exit(0); return true; });
 ipcMain.on('presence:set', (e, st) => {
   if (!gameWin || e.sender !== gameWin.webContents) return;
   try { if (new URL(e.senderFrame?.url || e.sender.getURL()).origin !== new URL(normalizeServer(settings.server)).origin) return; } catch { return; }
@@ -282,6 +307,7 @@ ipcMain.handle('settings:set', (e, patch = {}) => {
   if ('medalDuration' in patch && [15, 30, 45, 60].includes(+patch.medalDuration)) settings.medalDuration = +patch.medalDuration;
   if ('size' in patch && SIZES.includes(patch.size)) { settings.size = patch.size; settings.gameBounds = null; }
   if ('afterLaunch' in patch && ['hide', 'minimize', 'keep'].includes(patch.afterLaunch)) settings.afterLaunch = patch.afterLaunch;
+  if ('gfxBackend' in patch && BACKENDS[patch.gfxBackend]) settings.gfxBackend = patch.gfxBackend;
   if ('autoStart' in patch) applyAutoStart();
   saveSettings();
   return { ok: true, settings };

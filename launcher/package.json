@@ -1,7 +1,7 @@
 {
   "name": "eclipse-launcher",
   "productName": "ECLIPSE Launcher",
-  "version": "2.4.0",
+  "version": "2.5.0",
   "description": "Launcher du jeu ECLIPSE",
   "main": "main.js",
   "private": true,

@@ -225,21 +225,37 @@ export class Game {
   }
 
   // ---------- halo lumineux (bloom) + vignettage : modules chargés seulement quand l'option est active ----------
-  wantBloom() { return ST().bloom !== false && ST().gfxPreset !== 'low' && (!isTouchDevice() || ['high', 'ultra'].includes(ST().gfxPreset)); }
+  wantBloom() { return ST().bloom !== false && ST().gfxPreset !== 'low' && (!isTouchDevice() || ['high', 'ultra', 'extreme'].includes(ST().gfxPreset)); }
+  // 1.67 : le rendu par passes sert aussi à l'occlusion ambiante et à la super résolution
+  superResFactor() { return { quality: 0.77, balanced: 0.67, perf: 0.5 }[ST().superRes] || 1; }
+  wantComposer() { return ST().gfxPreset !== 'low' && (this.wantBloom() || (!!ST().ao && !isTouchDevice()) || this.superResFactor() < 1); }
   async setupBloom() {
-    if (!this.wantBloom()) { this.composer?.dispose?.(); this.composer = null; return; }
+    if (!this.wantComposer()) { this.composer?.dispose?.(); this.composer = null; this.onResize(); return; }
     if (this.composer || this.bloomLoading) return;
     this.bloomLoading = true;
     try {
       const [{ EffectComposer }, { RenderPass }, { UnrealBloomPass }, { ShaderPass }, { OutputPass }] = await Promise.all([
         import('three/addons/postprocessing/EffectComposer.js'), import('three/addons/postprocessing/RenderPass.js'), import('three/addons/postprocessing/UnrealBloomPass.js'),
         import('three/addons/postprocessing/ShaderPass.js'), import('three/addons/postprocessing/OutputPass.js')]);
-      if (this.destroyed || !this.wantBloom()) return;
+      if (this.destroyed || !this.wantComposer()) return;
       const night = !!this.map?.theme?.night;
       const c = new EffectComposer(this.renderer);
       c.addPass(new RenderPass(this.scene, this.camera));
-      this.bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), night ? 0.85 : 0.35, night ? 0.6 : 0.45, night ? 0.35 : 0.9);
-      c.addPass(this.bloomPass);
+      // occlusion ambiante (GTAO) : ombres de contact dans les coins et sous les objets
+      this.aoPass = null;
+      if (ST().ao && !isTouchDevice()) {
+        try {
+          const { GTAOPass } = await import('three/addons/postprocessing/GTAOPass.js');
+          if (this.destroyed) return;
+          const ao = new GTAOPass(this.scene, this.camera, innerWidth, innerHeight);
+          ao.output = GTAOPass.OUTPUT.Default; ao.blendIntensity = 0.85;
+          ao.updateGtaoMaterial({ radius: 0.9, distanceExponent: 1.2, thickness: 1.2, scale: 1, samples: 12, distanceFallOff: 1, screenSpaceRadius: false });
+          ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 5, rings: 2, samples: 12 });
+          c.addPass(ao); this.aoPass = ao;
+        } catch (e) { console.warn('Occlusion ambiante indisponible', e); }
+      }
+      this.bloomPass = null;
+      if (this.wantBloom()) { this.bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), night ? 0.85 : 0.35, night ? 0.6 : 0.45, night ? 0.35 : 0.9); c.addPass(this.bloomPass); }
       c.addPass(new OutputPass());
       // 1.37 : étalonnage façon cinéma (après conversion sRGB) : contraste en S, saturation, teinte propre à chaque carte,
       // ombres légèrement teintées, vignettage. Réglage « Étalonnage cinéma ».
@@ -268,6 +284,23 @@ export class Game {
           this.fxaaPass = new ShaderPass(FXAAShader); c.addPass(this.fxaaPass);
         } catch (e) { console.warn('FXAA indisponible', e); this.fxaaPass = null; }
       } else this.fxaaPass = null;
+      // super résolution : dernière passe, image calculée en petit puis agrandie avec une netteté adaptative (principe du FSR 1 / CAS)
+      this.casPass = null;
+      if (this.superResFactor() < 1) {
+        this.casPass = new ShaderPass({
+          uniforms: { tDiffuse: { value: null }, texel: { value: new THREE.Vector2(1 / 1280, 1 / 720) }, sharp: { value: ST().sharpness ?? 0.5 } },
+          vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+          fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 texel; uniform float sharp; varying vec2 vUv;
+            void main(){
+              vec3 b = texture2D(tDiffuse, vUv + vec2(0.0, -texel.y)).rgb, d = texture2D(tDiffuse, vUv + vec2(-texel.x, 0.0)).rgb, e = texture2D(tDiffuse, vUv).rgb;
+              vec3 f = texture2D(tDiffuse, vUv + vec2(texel.x, 0.0)).rgb, h = texture2D(tDiffuse, vUv + vec2(0.0, texel.y)).rgb;
+              vec3 mn = min(min(min(d, e), min(f, b)), h), mx = max(max(max(d, e), max(f, b)), h);
+              vec3 amp = sqrt(clamp(min(mn, 2.0 - mx) / max(mx, vec3(1e-4)), 0.0, 1.0));
+              vec3 w = amp * (-1.0 / mix(8.0, 4.5, sharp));
+              gl_FragColor = vec4(clamp((b * w + d * w + f * w + h * w + e) / (1.0 + 4.0 * w), 0.0, 1.0), 1.0); }`,
+        });
+        c.addPass(this.casPass);
+      }
       this.composer = c;
       this.onResize();
     } catch (e) { console.warn('Halo lumineux indisponible', e); this.composer = null; }
@@ -289,10 +322,13 @@ export class Game {
 
   onResize() {
     const w = window.innerWidth, h = window.innerHeight;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, ST().gfxPreset === 'ultra' ? 2 : ST().quality === 'high' ? 1.5 : 1) * ST().renderScale * (ST().dynRes ? (this.dynScale || 1) : 1) * (this.trollOn?.('pixel') ? 0.12 : 1));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, ['ultra', 'extreme'].includes(ST().gfxPreset) ? 2 : ST().quality === 'high' ? 1.5 : 1) * ST().renderScale * (ST().dynRes ? (this.dynScale || 1) : 1) * (this.trollOn?.('pixel') ? 0.12 : 1));
     this.renderer.setSize(w, h, false);
-    if (this.composer) { this.composer.setPixelRatio(this.renderer.getPixelRatio()); this.composer.setSize(w, h); }
-    if (this.fxaaPass) { const pr = this.renderer.getPixelRatio(); this.fxaaPass.material.uniforms.resolution.value.set(1 / (w * pr), 1 / (h * pr)); }
+    const cpr = this.renderer.getPixelRatio() * (this.composer && this.casPass ? this.superResFactor() : 1); // super résolution : passes calculées en plus petit
+    if (this.composer) { this.composer.setPixelRatio(cpr); this.composer.setSize(w, h); }
+    if (this.fxaaPass) this.fxaaPass.material.uniforms.resolution.value.set(1 / (w * cpr), 1 / (h * cpr));
+    if (this.casPass) { this.casPass.material.uniforms.texel.value.set(1 / Math.max(1, Math.round(w * cpr)), 1 / Math.max(1, Math.round(h * cpr))); this.casPass.material.uniforms.sharp.value = ST().sharpness ?? 0.5; }
+    if (this.aoPass) this.aoPass.setSize(Math.round(w * cpr), Math.round(h * cpr));
     this.aspect = w / h;
     this.camera.aspect = this.aspect;
     this.vmCam.aspect = this.aspect;
@@ -332,7 +368,7 @@ export class Game {
     sun.castShadow = true;
     const sc = sun.shadow.camera, R = Math.max(W, H) * 0.65;
     sc.left = -R; sc.right = R; sc.top = R; sc.bottom = -R; sc.near = 10; sc.far = 250;
-    sun.shadow.mapSize.set(ST().gfxPreset === 'ultra' ? 4096 : 2048, ST().gfxPreset === 'ultra' ? 4096 : 2048);
+    { const big = ['ultra', 'extreme'].includes(ST().gfxPreset); sun.shadow.mapSize.set(big ? 4096 : 2048, big ? 4096 : 2048); }
     sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.04;
     S.add(sun, sun.target);
 
@@ -1309,8 +1345,9 @@ export class Game {
     if (all || key === 'renderScale' || key === 'quality') this.onResize();
     if (all || key === 'brightness') this.renderer.toneMappingExposure = ST().brightness;
     if (key === 'grading' && this.gradePass) this.gradePass.uniforms.on.value = ST().grading !== false ? 1 : 0;
-    if (key === 'fxaa' && this.composer) { this.composer.dispose?.(); this.composer = null; }
-    if (all || key === 'bloom' || key === 'gfxPreset' || key === 'fxaa') this.setupBloom();
+    if ((all || ['fxaa', 'ao', 'superRes', 'bloom', 'gfxPreset'].includes(key)) && this.composer && !this.bloomLoading) { this.composer.dispose?.(); this.composer = null; this.aoPass = this.casPass = null; }
+    if (all || ['bloom', 'gfxPreset', 'fxaa', 'ao', 'superRes'].includes(key)) this.setupBloom();
+    if (key === 'sharpness' && this.casPass) this.casPass.material.uniforms.sharp.value = ST().sharpness ?? 0.5;
     if ((all || key === 'particles') && this.dust) this.dust.visible = ST().particles !== false && ST().gfxPreset !== 'low';
     if (all || key.startsWith('ch')) { this.chExtra = -1; applyCrosshair($('crosshair')); }
     if (all || key === 'fps') $('fps').style.display = ST().fps ? 'block' : 'none';

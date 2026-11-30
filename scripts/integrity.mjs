@@ -10,8 +10,9 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // fichiers de Three.js réellement utilisés par le jeu (le reste du paquet n'est jamais servi)
 const VENDOR = ['node_modules/three/build/three.module.js', 'node_modules/three/examples/jsm/utils/BufferGeometryUtils.js',
   // post-traitement (halo lumineux) : chargé seulement si l'option est active
-  ...['EffectComposer', 'RenderPass', 'ShaderPass', 'MaskPass', 'Pass', 'UnrealBloomPass', 'OutputPass'].map(f => `node_modules/three/examples/jsm/postprocessing/${f}.js`),
-  ...['CopyShader', 'LuminosityHighPassShader', 'OutputShader', 'FXAAShader'].map(f => `node_modules/three/examples/jsm/shaders/${f}.js`)];
+  ...['EffectComposer', 'RenderPass', 'ShaderPass', 'MaskPass', 'Pass', 'UnrealBloomPass', 'OutputPass', 'GTAOPass'].map(f => `node_modules/three/examples/jsm/postprocessing/${f}.js`),
+  ...['CopyShader', 'LuminosityHighPassShader', 'OutputShader', 'FXAAShader', 'GTAOShader', 'PoissonDenoiseShader'].map(f => `node_modules/three/examples/jsm/shaders/${f}.js`),
+  'node_modules/three/examples/jsm/math/SimplexNoise.js']; // 1.67 : occlusion ambiante (GTAO)
 const walk = dir => fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]);
 export const servable = () => [...walk('public'), ...walk('shared'), ...VENDOR.filter(f => fs.existsSync(path.join(ROOT, f)))].map(f => f.split(path.sep).join('/'));
 export const hashFile = f => crypto.createHash('sha256').update(fs.readFileSync(path.join(ROOT, f))).digest('hex');

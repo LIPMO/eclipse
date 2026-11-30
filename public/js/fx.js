@@ -7,7 +7,7 @@ import { raycastBoxes } from '/shared/physics.js';
 import { profile } from './store.js';
 
 const ST = () => profile.settings;
-const tier = () => (ST().gfxPreset === 'low' || ST().quality === 'low' ? 0 : ST().quality === 'high' || ST().gfxPreset === 'ultra' ? 2 : 1);
+const tier = () => (ST().gfxPreset === 'low' || ST().quality === 'low' ? 0 : ST().quality === 'high' || ['ultra', 'extreme'].includes(ST().gfxPreset) ? 2 : 1);
 
 function gradTex(draw, w = 64, h = 64) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;

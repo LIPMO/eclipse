@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.67.0",
+    "date": "2026-11-30",
+    "title": "Graphismes Extrême, super résolution, DirectX 12 et Vulkan",
+    "items": [
+      "Nouveau préréglage graphique « Extrême » : la meilleure qualité possible (occlusion ambiante, ombres 4096, définition maximale, halo, anticrénelage).",
+      "Occlusion ambiante (GTAO) : ombres de contact réalistes dans les coins, sous les objets et contre les murs.",
+      "Super résolution (Qualité, Équilibrée, Performance) : l'image est calculée en plus petit puis agrandie avec un filtre de netteté (principe du FSR 1) pour beaucoup plus de FPS. L'arme reste en pleine résolution. Netteté réglable.",
+      "Launcher 2.5 : choix du moteur graphique (Direct3D 11, Direct3D 12, Vulkan, OpenGL), avec retour automatique à Direct3D 11 si la carte graphique ne le supporte pas.",
+      "Dans le launcher, une nouvelle section « Launcher » dans les paramètres du jeu permet de tout régler sans quitter le jeu : carte graphique utilisée, moteur graphique, carte la plus puissante, FPS illimités, mode performance, et un bouton pour redémarrer."
+    ]
+  },
+  {
     "version": "1.66.0",
     "date": "2026-11-29",
     "title": "Site : nouvelle page Battle Royale",

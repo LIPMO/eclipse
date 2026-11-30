@@ -131,7 +131,7 @@ const SECTIONS = [
     { k: 'chOutlineOp', t: 'range', label: 'Opacité du contour', min: 0.1, max: 1, step: 0.05, pct: true },
   ] },
   { id: 'video', title: 'Vidéo', items: [
-    { k: 'gfxPreset', t: 'select', label: 'Préréglage graphique', opts: [['custom', 'Personnalisé'], ['low', 'PC faible (le plus fluide)'], ['medium', 'Moyen'], ['high', 'Haut'], ['ultra', 'Ultra']], hint: 'Règle d\'un coup la qualité, la résolution et les effets' },
+    { k: 'gfxPreset', t: 'select', label: 'Préréglage graphique', opts: [['custom', 'Personnalisé'], ['low', 'PC faible (le plus fluide)'], ['medium', 'Moyen'], ['high', 'Haut'], ['ultra', 'Ultra'], ['extreme', 'Extrême (meilleure qualité possible)']], hint: 'Règle d\'un coup la qualité, la résolution et les effets' },
     { k: 'fpsCap', t: 'select', label: 'Verrouiller les images par seconde', opts: [['auto', 'Écran (recommandé)'], ['30', '30 FPS'], ['60', '60 FPS'], ['75', '75 FPS'], ['90', '90 FPS'], ['120', '120 FPS'], ['144', '144 FPS'], ['165', '165 FPS'], ['240', '240 FPS'], ['0', 'Illimitée (déconseillé)']], hint: 'Trop d\'images par seconde saturent la carte graphique et font saccader le jeu. « Écran » suit la fréquence de ton écran (144 au maximum si la synchro est coupée). Bloque à 60 si ton ordinateur chauffe ou rame.' },
     { k: 'lowFpsTip', t: 'toggle', label: 'Proposer le préréglage « PC faible » si le jeu rame' },
     { k: 'fov', t: 'range', label: 'Champ de vision horizontal', min: 80, max: 120, step: 1, unit: '°', num: true },
@@ -141,6 +141,9 @@ const SECTIONS = [
     { k: 'dynResTarget', t: 'select', label: 'FPS visés (résolution dynamique)', opts: [['60', '60'], ['90', '90'], ['120', '120'], ['144', '144'], ['165', '165'], ['240', '240']] },
     { k: 'brightness', t: 'range', label: 'Luminosité', min: 0.6, max: 1.6, step: 0.05, pct: true },
     { k: 'quality', t: 'select', label: 'Qualité graphique', opts: [['high', 'Haute (ombres)'], ['low', 'Basse (sans ombres)']], hint: 'Appliquée à la prochaine partie' },
+    { k: 'ao', t: 'toggle', label: 'Occlusion ambiante (GTAO)', hint: 'Ombres de contact réalistes dans les coins, sous les objets et contre les murs (une partie de ce qu\'apporte le ray tracing). Gourmand : carte graphique récente conseillée.' },
+    { k: 'superRes', t: 'select', label: 'Super résolution', opts: [['off', 'Désactivée'], ['quality', 'Qualité (77 %)'], ['balanced', 'Équilibrée (67 %)'], ['perf', 'Performance (50 %)']], hint: 'L\'image est calculée en plus petit puis agrandie avec un filtre de netteté (même principe que le FSR 1 d\'AMD) : beaucoup plus de FPS, presque la même netteté. L\'arme reste en pleine résolution.' },
+    { k: 'sharpness', t: 'range', label: 'Netteté de la super résolution', min: 0, max: 1, step: 0.05, pct: true },
     { k: 'bloom', t: 'toggle', label: 'Halo lumineux (bloom) et vignettage', hint: 'Les lumières, néons et tirs rayonnent. Sur téléphone, actif seulement avec le préréglage Haut ou Ultra' },
     { k: 'grading', t: 'toggle', label: 'Étalonnage cinéma', hint: 'Couleurs plus riches et contrastées, teinte propre à chaque carte (avec le halo lumineux)' },
     { k: 'fxaa', t: 'toggle', label: 'Anticrénelage FXAA', hint: 'Lisse les bords en escalier (avec le halo lumineux), quasiment sans perte de fluidité' },
@@ -220,15 +223,17 @@ const SECTIONS = [
     { k: 'touchOpacity', t: 'range', label: 'Opacité des boutons', min: 0.2, max: 1, step: 0.05, pct: true },
     { k: 'touchLeft', t: 'toggle', label: 'Mode gaucher (joystick à droite, boutons à gauche)' },
   ] },
+  ...(typeof window !== 'undefined' && window.eclipseLauncher?.launcherSettings ? [{ id: 'launcher', title: 'Launcher', custom: 'launcher', items: [] }] : []),
   { id: 'profiles', title: 'Profils', custom: 'profiles', items: [
     { k: 'syncAccount', t: 'toggle', label: 'Sauvegarder mes paramètres sur mon compte', hint: 'Tu les retrouves sur n\'importe quel appareil en te connectant' },
   ] },
 ];
 const GFX = {
-  low: { quality: 'low', renderScale: 0.7, fpsCap: 60, bob: false, bloom: false, relief: false, particles: false },
-  medium: { quality: 'low', renderScale: 0.9, bloom: false, relief: true, particles: true },
-  high: { quality: 'high', renderScale: 1, bloom: true, relief: true, particles: true },
-  ultra: { quality: 'high', renderScale: 1, fpsCap: 'auto', bloom: true, relief: true, particles: true },
+  low: { quality: 'low', renderScale: 0.7, fpsCap: 60, bob: false, bloom: false, relief: false, particles: false, ao: false, superRes: 'off' },
+  medium: { quality: 'low', renderScale: 0.9, bloom: false, relief: true, particles: true, ao: false },
+  high: { quality: 'high', renderScale: 1, bloom: true, relief: true, particles: true, ao: false },
+  ultra: { quality: 'high', renderScale: 1, fpsCap: 'auto', bloom: true, relief: true, particles: true, ao: false, superRes: 'off' },
+  extreme: { quality: 'high', renderScale: 1, fpsCap: 'auto', bloom: true, relief: true, particles: true, ao: true, superRes: 'off', fxaa: true },
 };
 export function applyPreset(name) { if (GFX[name]) { Object.assign(S(), GFX[name]); S().gfxPreset = name; save(); document.dispatchEvent(new CustomEvent('settings-changed', { detail: { key: '*' } })); } }
 // export / import de tous les réglages (code texte)
@@ -290,6 +295,8 @@ export function mountSettings(container) {
     root.className = 'settings';
     root.addEventListener('input', onInput);
     root.addEventListener('change', onInput);
+  root.addEventListener('change', e => { const el = e.target.closest?.('[data-lset]'); const api = window.eclipseLauncher?.launcherSettings; if (!el || !api) return; const k = el.dataset.lset; api.set({ [k]: el.type === 'checkbox' ? el.checked : el.value }).then(v => { if (v) { LSET = v; render(); } }); });
+  root.addEventListener('click', e => { if (!e.target.closest?.('[data-lrestart]')) return; if (confirm('Redémarrer le launcher maintenant ? La partie en cours sera quittée.')) window.eclipseLauncher?.launcherSettings?.restart(); });
     root.addEventListener('click', onClick);
   }
   container.appendChild(root);
@@ -314,6 +321,7 @@ function render() {
   else if (sec.custom === 'profiles') body = profilesHTML(sec);
   else if (sec.custom === 'crosshair') body = crosshairHTML(sec);
   else if (sec.custom === 'pad') body = padHTML(sec);
+  else if (sec.custom === 'launcher') body = launcherHTML();
   else body = sec.items.map(itemHTML).join('');
   root.innerHTML = `<nav class="set-nav"><input class="set-search" id="set-search" placeholder="🔍 Rechercher… (touche /)" title="Raccourci : / ou Ctrl+F pour chercher, Échap pour effacer" value="${esc(search)}" maxlength="30">${SECTIONS.map(s => `<button data-sec="${s.id}" class="${s.id === current && !search ? 'active' : ''}">${s.title.toUpperCase()}</button>`).join('')}</nav>
     <div class="set-body"><div class="set-head"><h2>${search ? 'RÉSULTATS' : sec.title.toUpperCase()}</h2>${search ? '' : `<button class="btn ghost small" data-reset="${sec.id}">RÉINITIALISER</button>`}</div>${body}</div>`;
@@ -322,6 +330,23 @@ function render() {
   if (prev) applyCrosshair(prev);
 }
 
+// 1.67 : réglages du launcher ECLIPSE, modifiables depuis le jeu
+let LSET = null, LGPU = null;
+const LB = [['d3d11', 'Direct3D 11 (recommandé)'], ['d3d12', 'Direct3D 12 (expérimental)'], ['vulkan', 'Vulkan (expérimental)'], ['gl', 'OpenGL']];
+function launcherHTML() {
+  const api = window.eclipseLauncher?.launcherSettings;
+  if (!api) return '<p class="muted">Disponible seulement dans le launcher ECLIPSE.</p>';
+  if (!LSET) { api.get().then(v => { LSET = v || {}; if (current === 'launcher') render(); }).catch(() => {}); api.gpu().then(g => { LGPU = g; if (current === 'launcher') render(); }).catch(() => {}); return '<p class="muted">Chargement…</p>'; }
+  const tog = (k, label, hint) => `<div class="set-row"><div class="set-label">${esc(label)}${hint ? `<div class="set-hint">${esc(hint)}</div>` : ''}</div><label class="tgl"><input type="checkbox" data-lset="${k}" ${LSET[k] ? 'checked' : ''}><span></span></label></div>`;
+  const gpu = LGPU?.ok ? `${esc(LGPU.renderer || 'inconnue')}${LGPU.soft ? ' <span style="color:#ffb347">⚠ rendu logiciel</span>' : LGPU.integrated && LGPU.count > 1 ? ' <span style="color:#ffb347">⚠ puce intégrée</span>' : ''}` : '…';
+  return `<div class="set-row"><div class="set-label">Launcher<div class="set-hint">Version ${esc(LSET.version || '?')}</div></div></div>
+    <div class="set-row"><div class="set-label">Carte graphique utilisée<div class="set-hint">${gpu}</div></div></div>
+    <div class="set-row"><div class="set-label">Moteur graphique<div class="set-hint">Direct3D 11 est le plus fiable. Si un moteur fait planter ta carte graphique, le launcher repasse tout seul en Direct3D 11.</div></div><select data-lset="gfxBackend">${LB.map(([v, l]) => `<option value="${v}" ${LSET.gfxBackend === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+    ${tog('highPerfGpu', 'Carte graphique la plus puissante', 'Sur les portables : force la carte dédiée au lieu de la puce intégrée')}
+    ${tog('fpsUnlock', 'Images par seconde illimitées', 'Coupe la synchronisation verticale (écrans 120-240 Hz)')}
+    ${tog('perfMode', 'Mode performance', 'Priorité haute, pas de ralentissement en arrière-plan')}
+    ${LSET.restart ? `<div class="set-row"><div class="set-label" style="color:#ffb347">Redémarre le launcher pour appliquer ces changements.</div><button class="btn primary small" data-lrestart="1">REDÉMARRER LE LAUNCHER</button></div>` : ''}`;
+}
 function searchHTML() {
   const q = search.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const norm = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -390,7 +415,7 @@ function onInput(e) {
   else v = el.value;
   if (k === 'fpsCap') v = v === 'auto' ? 'auto' : Number(v) || 0;
   if (k === 'gfxPreset') { if (v !== 'custom') { applyPreset(v); render(); } else { S().gfxPreset = 'custom'; changed(k); } return; }
-  if (['quality', 'renderScale', 'bloom', 'relief', 'particles'].includes(k)) S().gfxPreset = 'custom';
+  if (['quality', 'renderScale', 'bloom', 'relief', 'particles', 'ao', 'superRes'].includes(k)) S().gfxPreset = 'custom';
   S()[k] = v;
   if (el.dataset.num) { const r = root.querySelector(`input[type=range][data-k="${k}"]`); if (r) r.value = v; }
   else if (it?.num) { const n = root.querySelector(`[data-num="${k}"]`); if (n && document.activeElement !== n) n.value = v; }

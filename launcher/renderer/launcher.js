@@ -132,7 +132,8 @@ function renderSettings() {
   $('s-fps').checked = settings.fpsUnlock; $('s-gpu').checked = settings.highPerfGpu; $('s-perf').checked = settings.perfMode !== false; $('s-discord').checked = settings.discord !== false; $('s-medal').checked = settings.medal !== false; $('s-medal-key').value = settings.medalKey || ''; $('s-medal-dur').value = String(settings.medalDuration || 30);
   $('s-autostart').checked = settings.autoStart; $('s-autoupd').checked = settings.autoUpdate;
   $('autostart-wrap').hidden = !['win32', 'darwin'].includes(settings.platform);
-  $('restart-row').hidden = !initial || (initial.fpsUnlock === settings.fpsUnlock && initial.highPerfGpu === settings.highPerfGpu && initial.perfMode === (settings.perfMode !== false));
+  $('s-backend').value = settings.gfxBackend || 'd3d11';
+  $('restart-row').hidden = !initial || (initial.fpsUnlock === settings.fpsUnlock && initial.highPerfGpu === settings.highPerfGpu && initial.perfMode === (settings.perfMode !== false) && initial.gfxBackend === (settings.gfxBackend || 'd3d11'));
   $('ver').textContent = `Launcher v${settings.version}`;
   $('ab-ver').textContent = `ECLIPSE Launcher v${settings.version}`;
 }
@@ -147,6 +148,7 @@ $('s-size').onchange = e => save({ size: e.target.value });
 $('s-fps').onchange = e => save({ fpsUnlock: e.target.checked });
 $('s-gpu').onchange = e => save({ highPerfGpu: e.target.checked });
 $('s-perf').onchange = e => save({ perfMode: e.target.checked });
+$('s-backend').onchange = e => save({ gfxBackend: e.target.value });
 $('s-discord').onchange = e => save({ discord: e.target.checked });
 $('s-medal').onchange = e => save({ medal: e.target.checked });
 $('s-medal-key').onchange = e => save({ medalKey: e.target.value });
@@ -189,7 +191,7 @@ $('s-reset').onclick = async () => { settings = { ...settings, ...(await L.reset
 // ---------- démarrage ----------
 (async () => {
   settings = await L.getSettings();
-  initial = { fpsUnlock: settings.fpsUnlock, highPerfGpu: settings.highPerfGpu, perfMode: settings.perfMode !== false };
+  initial = { fpsUnlock: settings.fpsUnlock, highPerfGpu: settings.highPerfGpu, perfMode: settings.perfMode !== false, gfxBackend: settings.gfxBackend || 'd3d11' };
   renderSettings();
   refreshStatus(); loadNews(); loadShop();
   renderUpd(await L.update());
