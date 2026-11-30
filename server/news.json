@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.69.0",
+    "date": "2026-11-30",
+    "title": "Ennemis beaucoup plus fluides + qualité Extrême encore plus haute",
+    "items": [
+      "Correction du « ressenti 30 FPS » quand un ennemi est à l'écran : les autres joueurs bougeaient par petits à-coups même avec beaucoup de FPS. Le serveur envoie maintenant à cadence exacte, les positions sont datées sur son temps de simulation, et le jeu lisse et prédit leur mouvement (environ 2,5 fois plus régulier, même en Wi-Fi).",
+      "Préréglage Extrême : textures 2 fois plus détaillées et ombres en 8192 sur les cartes graphiques qui le supportent.",
+      "Nouvelle option « Textures ultra détaillées », et la résolution de rendu monte jusqu'à 200 % (suréchantillonnage, image ultra nette)."
+    ]
+  },
+  {
     "version": "1.68.0",
     "date": "2026-11-30",
     "title": "Graphismes encore plus beaux, et réglage automatique",

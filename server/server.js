@@ -1150,13 +1150,20 @@ setInterval(() => {
 }, 15000);
 
 const DT = 1 / TICK_RATE;
-setInterval(() => {
+// 1.69 : boucle à cadence exacte (setInterval dérive et envoie à intervalles irréguliers : 28, 40 ms…),
+// ce qui rendait le mouvement des autres joueurs saccadé chez les clients
+let nextTick = performance.now();
+(function gameLoop() {
   const t0 = performance.now();
   for (const r of rooms.values()) if (r.match && !r.match.paused) {
     try { r.match.tick(DT); } catch (e) { console.error('Erreur tick', e); admin.error('Erreur pendant une partie : ' + e.message); }
   }
   admin.tickTime(performance.now() - t0);
-}, 1000 / TICK_RATE);
+  nextTick += 1000 / TICK_RATE;
+  const now = performance.now();
+  if (now - nextTick > 250) nextTick = now; // serveur en retard (veille, gros calcul) : on repart sans rattraper en rafale
+  setTimeout(gameLoop, Math.max(0, nextTick - now)).unref?.();
+})();
 
 // filet de sécurité : une erreur imprévue est journalisée au lieu d'arrêter le serveur pour tout le monde
 process.on('uncaughtException', err => { console.error('Erreur non gérée', err); try { admin.error('Erreur non gérée : ' + err.message); } catch { /* */ } });

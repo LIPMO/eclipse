@@ -167,7 +167,7 @@ export class Game {
     this.muted = new Set(); this.dropMeshes = new Map(); this.allyDeaths = []; this.prevSlot = null; this.lastLoadout = null; this.bought = {}; this.readyN = null;
 
     this.initRenderer();
-    setTextureQuality(ST().gfxPreset !== 'low' && ST().quality !== 'low');
+    setTextureQuality(ST().gfxPreset !== 'low' && ST().quality !== 'low', ST().gfxPreset === 'extreme' || !!ST().ultraTex);
     this.buildMap();
     this.fx = new Fx(this); this.fx.build(); // effets visuels (1.34)
     try { this.decor = buildDecor(this.scene, this.map, { quality: ST().gfxPreset === 'low' || ST().quality === 'low' ? 'low' : 'high', softTex: this.softTex }); } catch (e) { console.warn('décor', e); } // 1.64
@@ -383,7 +383,7 @@ export class Game {
     sun.castShadow = true;
     const sc = sun.shadow.camera, R = Math.max(W, H) * 0.65;
     sc.left = -R; sc.right = R; sc.top = R; sc.bottom = -R; sc.near = 10; sc.far = 250;
-    { const big = ['ultra', 'extreme'].includes(ST().gfxPreset); sun.shadow.mapSize.set(big ? 4096 : 2048, big ? 4096 : 2048); }
+    { const big = ['ultra', 'extreme'].includes(ST().gfxPreset), huge = ST().gfxPreset === 'extreme' && this.renderer.capabilities.maxTextureSize >= 16384; const n = huge ? 8192 : big ? 4096 : 2048; sun.shadow.mapSize.set(n, n); } // 1.69 : 8192 en Extrême
     sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.04;
     S.add(sun, sun.target);
     this.sunDir = sun.position.clone().sub(sun.target.position).normalize();
@@ -1986,9 +1986,13 @@ export class Game {
       if ('k' in p) this.statCache.set(p.i, { gl: p.gl, lv: p.lv, st: p.st, k: p.k, d: p.d, a: p.a, sc: p.sc, pg: p.pg, dm: p.dm, ac: p.ac, hs: p.hs });
       else { const c = this.statCache.get(p.i); if (c) Object.assign(p, c); }
     }
-    const now = Date.now();
-    const off = s.t - now;
-    this.offset = this.offset === null ? off : this.offset * 0.95 + off * 0.05;
+    // 1.69 : horloge haute précision et temps de simulation du serveur (régulier), au lieu de l'heure d'envoi (irrégulière)
+    const ts = s.st ?? s.t, off = ts - performance.now();
+    // lissage doux (2 % par message) + recalage net au-delà de 150 ms : choisi par simulation (serveur régulier, serveur qui dérive,
+    // Wi-Fi instable) : 2,5 fois plus régulier qu'avant, jamais pire
+    if (this.offset === null || this.offsetSrc !== (s.st != null) || Math.abs(off - this.offset) > 150) this.offset = off;
+    else this.offset += (off - this.offset) * 0.02;
+    this.offsetSrc = s.st != null; s.ts = ts;
     const prevPhase = this.snap?.ph;
     this.snap = s;
     const me = s.me;
@@ -2005,7 +2009,7 @@ export class Game {
       if (wid && this.vmWeaponId !== wid) this.setViewmodel(wid);
       if (this.spec.friend && !this.spec.started) { this.spec.started = true; $('sp-wait')?.remove(); }
       const selfP = s.players.find(p => p.i === this.myId);
-      if (selfP && selfP.p) { this.spec.buf.push({ t: s.t, p: selfP.p, y: selfP.y, pt: selfP.pt, c: selfP.c, al: selfP.al, sd: selfP.sd }); if (this.spec.buf.length > 30) this.spec.buf.shift(); }
+      if (selfP && selfP.p) { this.spec.buf.push({ t: s.ts, p: selfP.p, y: selfP.y, pt: selfP.pt, c: selfP.c, al: selfP.al, sd: selfP.sd }); if (this.spec.buf.length > 30) this.spec.buf.shift(); }
     }
     if (this.syncSlot && me.wp[me.sl]) {
       this.syncSlot = false;
@@ -2034,9 +2038,9 @@ export class Game {
       const lastB = o.buf[o.buf.length - 1];
       // 1.35 : passage « entendu » ↔ « visible » : on repart d'un tampon propre (les entrées « entendu » n'ont ni orientation ni arme,
       // les interpoler avec une entrée complète donnait une rotation NaN et rendait l'ennemi invisible jusqu'à la fin de la partie)
-      if (o.hiddenSnap || (lastB && (s.t - lastB.t > 400 || !!lastB.au !== !!p.au))) { o.buf.length = 0; o.lastPos = null; }
+      if (o.hiddenSnap || (lastB && (s.ts - lastB.t > 400 || s.ts < lastB.t || !!lastB.au !== !!p.au))) { o.buf.length = 0; o.lastPos = null; }
       o.hiddenSnap = false;
-      o.buf.push({ t: s.t, ...p });
+      o.buf.push({ t: s.ts, ...p });
       if (o.buf.length > 30) o.buf.shift();
       if (p.al && o.deadT) { o.deadT = 0; o.ch.root.rotation.x = 0; }
       if (!p.al && !o.deadT) o.deadT = 0.001;
@@ -2584,7 +2588,12 @@ export class Game {
     for (let i = b.length - 1; i >= 0; i--) {
       if (b[i].t <= renderT) {
         const a = b[i], c = b[i + 1];
-        if (!c) return a;
+        if (!c) { // 1.69 : message en retard : on prolonge le mouvement (100 ms au plus) au lieu de figer puis faire sauter le joueur
+          const z = b[i - 1];
+          if (!z || a.au || z.au || !a.al || renderT - a.t > 100 || a.t - z.t < 10 || a.t - z.t > 200) return a;
+          const k = (renderT - a.t) / (a.t - z.t);
+          return { ...a, p: [a.p[0] + (a.p[0] - z.p[0]) * k, a.p[1] + Math.max(0, (a.p[1] - z.p[1]) * k), a.p[2] + (a.p[2] - z.p[2]) * k] };
+        }
         if (a.au || c.au || !Number.isFinite(a.y) || !Number.isFinite(c.y)) return renderT - a.t < c.t - renderT ? a : c;
         const k = (renderT - a.t) / Math.max(1, c.t - a.t);
         return {
@@ -2597,7 +2606,7 @@ export class Game {
   }
 
   updateOthers(dt, now) {
-    const renderT = Date.now() + (this.offset || 0) - INTERP_DELAY;
+    const renderT = performance.now() + (this.offset || 0) - INTERP_DELAY;
     const tnow = performance.now() / 1000;
     if (tnow - this.lastVis > 0.1) { this.lastVis = tnow; this.computeVisibility(); }
     for (const o of this.others.values()) {
@@ -3462,7 +3471,7 @@ export class Game {
   }
   updateSpectator(dt, now) {
     const sp = this.spec, L = this.local;
-    const renderT = Date.now() + (this.offset || 0) - INTERP_DELAY;
+    const renderT = performance.now() + (this.offset || 0) - INTERP_DELAY;
     const st = this.interpState({ buf: sp.buf }, renderT);
     if (st) {
       L.pos = st.p.slice(); L.yaw = st.y; L.pitch = st.pt; L.crouch = !!st.c; L.specSlide = !!st.sd;

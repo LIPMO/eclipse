@@ -2,7 +2,7 @@
 export const TICK_RATE = 30;
 export const SNAP_EVERY = 1; // snapshot à chaque frame serveur (30 Hz, 1.28 : avant 15 Hz)
 export const STATS_EVERY = 15; // statistiques du tableau des scores : 2 fois par seconde (ou tout de suite après une élimination)
-export const INTERP_DELAY = 75; // retard d'affichage des autres joueurs (ms), ≈ 2 snapshots
+export const INTERP_DELAY = 100; // retard d'affichage des autres joueurs (ms), ≈ 3 snapshots : absorbe les variations du réseau (1.69 : avant 75)
 
 export const ROUND = {
   buyTime: 20, roundTime: 100, fuseTime: 40, plantTime: 4, defuseTime: 7, endTime: 6,

@@ -18,11 +18,11 @@ function canvasTex(size, draw, repeat = 1) {
 }
 // textures des cartes en haute définition (1.34) : dessinées au double de la taille, puis une couche de détail fin
 // (grain, usure, rayures) ; désactivé en « PC faible »
-let texHD = true;
-export function setTextureQuality(hd) { if (texHD !== !!hd) { texHD = !!hd; for (const k of Object.keys(texCache)) delete texCache[k]; } }
+let texHD = true, texUltra = false;
+export function setTextureQuality(hd, ultra = false) { if (texHD !== !!hd || texUltra !== !!ultra) { texHD = !!hd; texUltra = !!ultra && !!hd; for (const k of Object.keys(texCache)) delete texCache[k]; } } // 1.69 : ×4 en Extrême
 function canvasTexHD(size, draw, repeat = 1) {
   if (!texHD) return canvasTex(size, draw, repeat);
-  const k = 2, S = size * k;
+  const k = texUltra ? 4 : 2, S = size * k;
   const c = document.createElement('canvas'); c.width = c.height = S;
   const g = c.getContext('2d');
   g.save(); g.scale(k, k); draw(g, size); g.restore();
@@ -33,7 +33,7 @@ function canvasTexHD(size, draw, repeat = 1) {
   for (let i = 0; i < 40; i++) { g.strokeStyle = `rgba(0,0,0,${0.04 + Math.random() * 0.06})`; const x = Math.random() * S, y = Math.random() * S, a = Math.random() * 6.28, l = 6 + Math.random() * 26; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
   for (let i = 0; i < 14; i++) { const x = Math.random() * S, y = Math.random() * S, r = 8 + Math.random() * 30; const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(0,0,0,${0.05 + Math.random() * 0.06})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }
   const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeat, repeat); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeat, repeat); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = texUltra ? 16 : 8;
   return t;
 }
 const rnd = (a, b) => a + Math.random() * (b - a);
