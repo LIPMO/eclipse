@@ -155,6 +155,23 @@ function mcpCard(m) {
     ${m.enabled ? '<p class="muted small">Générer une nouvelle adresse rend l\'ancienne inutilisable (à faire si elle a fuité).</p>' : ''}
   </div>`;
 }
+// liaison rapide (1.73) : lier beaucoup de joueurs d'un coup
+function fastLinkCard(o) {
+  const sug = S.dcSug, imp = S.dcImp;
+  const kindB = x => x.ambiguous ? '<span class="badge warn">à vérifier</span>' : x.kind === 'exact' ? '<span class="badge ok">même nom</span>' : '<span class="badge">nom proche</span>';
+  const sugT = sug ? (sug.suggestions.length ? `<div class="row" style="margin:12px 0 6px"><b>${sug.suggestions.length} correspondance(s)</b><span class="muted small">sur ${sug.known} membre(s) Discord connu(s)</span><span class="grow"></span><button class="btn small ghost" data-act="dcSugAll">Tout cocher</button><button class="btn small ghost" data-act="dcSugNone">Tout décocher</button><button class="btn small primary" data-act="dcSugLink">Lier la sélection</button></div>
+      <div style="max-height:380px;overflow:auto"><table><thead><tr><th></th><th>Discord</th><th>Compte du jeu</th><th></th></tr></thead><tbody>${sug.suggestions.map((x, i) => `<tr><td><input type="checkbox" data-dcsug="${i}" ${x.kind === 'exact' && !x.ambiguous ? 'checked' : ''}></td><td><b>${h(x.discord)}</b> <span class="muted small">@${h(x.username)}</span></td><td><b>${h(x.account)}</b></td><td>${kindB(x)}</td></tr>`).join('')}</tbody></table></div>`
+    : `<p class="muted small" style="margin-top:10px">Aucune correspondance trouvée parmi ${sug.known} membre(s) Discord connu(s).${o.members ? '' : ' Récupère les membres du serveur (outil 4) pour en trouver plus.'}</p>`) : '';
+  const impT = imp ? `<div class="row" style="margin:12px 0 6px"><b>${imp.rows.filter(r => !r.error && !r.already).length} ligne(s) prête(s)</b><span class="muted small">${imp.rows.filter(r => r.error).length} en erreur</span><span class="grow"></span><button class="btn small primary" data-act="dcImpLink">Lier la sélection</button></div>
+      <div style="max-height:320px;overflow:auto"><table><tbody>${imp.rows.map((r, i) => `<tr><td>${r.error || r.already ? '' : `<input type="checkbox" data-dcimp="${i}" ${r.conflict ? '' : 'checked'}>`}</td><td class="mono small">${h(r.line)}</td><td>${r.error ? `<span class="badge danger">${h(r.error)}</span>` : r.already ? '<span class="badge">déjà lié</span>' : `<b>${h(r.account)}</b> ↔ ${h(r.discord)}${r.conflict ? ` <span class="badge warn">${h(r.conflict)} : coche pour remplacer</span>` : ''}`}</td></tr>`).join('')}</tbody></table></div>` : '';
+  return `<div class="card" data-keep="fast"><h3>⚡ Liaison rapide</h3>
+    <div class="grid cols-2" style="gap:18px">
+      <div><b>1. Correspondances automatiques</b><p class="muted small">Le serveur compare les noms Discord avec les pseudos du jeu (sans tenir compte des majuscules, accents et symboles) et te propose les paires. Tu coches et tu lies tout d'un coup.</p><button class="btn primary" data-act="dcSuggest">Trouver les correspondances</button></div>
+      <div><b>2. Coller une liste</b><p class="muted small">Une ligne par joueur : le pseudo du jeu, puis son identifiant Discord ou son @nom.</p><textarea id="dc-list" rows="4" style="width:100%" placeholder="Bravo 312345678901234567&#10;Charlie @charlie_dc"></textarea><button class="btn" data-act="dcImport">Vérifier la liste</button></div>
+      <div><b>3. Bouton « Lier mon compte » sur Discord</b><p class="muted small">Le bot publie un message avec un bouton dans le salon de ton choix : chaque joueur clique, écrit son pseudo et accepte dans le jeu. Rien à faire de ton côté.</p><div class="row"><input id="dc-chan" maxlength="22" placeholder="ID du salon (clic droit → Copier l'identifiant)" value="${h(o.panel?.channel || '')}" style="width:280px"><button class="btn" data-act="dcPanel">${o.panel?.message ? 'Republier' : 'Publier'}</button></div>${o.panel?.message ? '<p class="muted small">✓ Message publié.</p>' : ''}</div>
+      <div><b>4. Tous les membres du serveur Discord</b><p class="muted small">Pour que les correspondances couvrent tout le monde, pas seulement ceux qui ont déjà utilisé le bot. ${o.members ? `<b>${o.members}</b> membre(s) récupéré(s).` : 'Il faut activer « Server Members Intent » dans le Developer Portal (onglet Bot).'}</p><button class="btn" data-act="dcSync">Récupérer les membres</button></div>
+    </div>${sugT}${impT}</div>`;
+}
 // bot Discord intégré (1.71) : réglages réservés au propriétaire
 function discordBotCard(d) {
   if (d.available === false) return '';
@@ -723,6 +740,7 @@ const VIEWS = {
         ${k(i.connected ? '🟢' : i.tokenSet ? '🟠' : '⚪', i.connected ? 'Bot connecté' : i.tokenSet ? 'Connexion…' : 'Bot non configuré', i.bot ? h(i.bot) : '')}
         ${k(o.linked.length, 'Comptes liés', `${o.linked.filter(x => x.by !== 'joueur').length} liés par l'administration`)}
         ${k(`${i.commands}/${i.commandsTotal}`, 'Commandes actives')}${k(i.handled, 'Commandes traitées', 'depuis le démarrage')}</div>
+      ${fastLinkCard(o)}
       <div class="grid cols-2">
         <div class="card" data-keep="link"><h3>Lier un compte à la main</h3>
           <p class="muted small">Pour lier le Discord d'un pote à son compte du jeu sans qu'il ait à faire /register. Il reçoit un message dans le jeu et peut délier depuis son profil.</p>
@@ -738,7 +756,7 @@ const VIEWS = {
       <div class="card"><h3>Comptes liés (${o.linked.length})</h3>
         <div class="toolbar"><input id="dc-q" class="grow" placeholder="Filtrer par pseudo, nom Discord ou identifiant…" value="${h(S.dcQ || '')}" autocomplete="off"></div>
         ${o.linked.length ? `<table><thead><tr><th>Joueur</th><th>Discord</th><th>Lié le</th><th>Par</th><th>Dernière commande</th><th></th></tr></thead><tbody>${o.linked.map(x => { const key = `${x.account} ${x.discord} ${x.username} ${x.discordId}`.toLowerCase(); return `<tr data-dcrow="${h(key)}" ${q && !key.includes(q) ? 'class="hidden"' : ''}><td><b>${h(x.account)}</b> ${x.online ? '<span class="badge ok">en ligne</span>' : ''}<div class="muted small">niveau ${x.level}${x.role !== 'player' ? ' · ' + h(x.role) : ''}</div></td><td>${dname(x.discord, x.username, x.discordId)}</td><td class="small">${ago(x.at)}</td><td class="small">${x.by === 'joueur' ? '/register' : h(x.by.replace(/^admin:/, ''))}</td><td class="small">${x.lastUse ? `${ago(x.lastUse)} · ${x.uses} commande(s)` : '—'}</td><td><button class="btn small danger" data-act="dcUnlink" data-account="${h(x.account)}" data-discord="${h(x.discord)}">Délier</button></td></tr>`; }).join('')}</tbody></table>` : '<p class="muted">Aucun compte lié pour le moment.</p>'}</div>
-      ${o.pending.length ? `<div class="card"><h3>Demandes /register en attente (${o.pending.length})</h3><table><tbody>${o.pending.map(p => `<tr><td>${dname(p.discord, p.username, p.discordId)}</td><td>veut lier <b>${h(p.account)}</b></td><td class="small">expire ${fmtDate(p.exp)}</td><td><button class="btn small primary" data-act="dcApprove" data-id="${h(p.id)}">Valider</button> <button class="btn small ghost" data-act="dcCancel" data-id="${h(p.id)}">Annuler</button></td></tr>`).join('')}</tbody></table></div>` : ''}
+      ${o.pending.length ? `<div class="card"><h3>Demandes /register en attente (${o.pending.length}) <button class="btn small primary" data-act="dcApproveAll" style="float:right">Tout valider</button></h3><table><tbody>${o.pending.map(p => `<tr><td>${dname(p.discord, p.username, p.discordId)}</td><td>veut lier <b>${h(p.account)}</b></td><td class="small">expire ${fmtDate(p.exp)}</td><td><button class="btn small primary" data-act="dcApprove" data-id="${h(p.id)}">Valider</button> <button class="btn small ghost" data-act="dcCancel" data-id="${h(p.id)}">Annuler</button></td></tr>`).join('')}</tbody></table></div>` : ''}
       <div class="grid cols-2">
         <div class="card"><h3>Membres Discord vus par le bot (${o.seen.length})</h3>
           ${o.seen.length ? `<div style="max-height:420px;overflow:auto"><table><tbody>${o.seen.map(x => `<tr><td>${dname(x.global_name || x.username, x.username, x.id)}</td><td class="small">${x.n} commande(s)<div class="muted">${ago(x.at)}</div></td><td>${x.linkedTo ? `<span class="badge ok">${h(x.linkedTo)}</span>` : `<button class="btn small" data-act="dcPick" data-id="${h(x.id)}" data-name="${h(x.global_name || x.username)}">Lier…</button>`}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted small">Les membres apparaissent ici dès qu\'ils utilisent une commande du bot.</p>'}</div>
@@ -1295,6 +1313,25 @@ const ACT = {
     go(false);
   },
   async dcUnlink(d) { if (await confirmBox(`Délier ${d.account} de son Discord (${d.discord}) ?`, { ok: 'Délier', danger: true })) act('discordbot/unlink', { account: d.account }, 'Compte délié'); },
+  async dcSuggest() { try { S.dcSug = await api('discordbot/suggest'); S.dcImp = null; render(); } catch (e) { toast(e.message, true); } },
+  dcSugAll() { document.querySelectorAll('[data-dcsug]').forEach(x => { x.checked = true; }); },
+  dcSugNone() { document.querySelectorAll('[data-dcsug]').forEach(x => { x.checked = false; }); },
+  async dcBulk(pairs) {
+    if (!pairs.length) { toast('Rien de coché.', true); return; }
+    if (!await confirmBox(`Lier ${pairs.length} compte(s) d'un coup ? Chaque joueur connecté sera prévenu dans le jeu.`, { ok: 'Lier', danger: false })) return;
+    try {
+      const r = await api('discordbot/bulk', { pairs });
+      toast(`${r.ok} compte(s) lié(s)${r.failed ? `, ${r.failed} échec(s)` : ''}`, !!r.failed && !r.ok);
+      if (r.failed) await modal({ title: 'Liaisons non faites', body: `<ul>${r.results.filter(x => !x.ok).map(x => `<li><b>${h(x.account)}</b> : ${h(x.error)}</li>`).join('')}</ul>`, ok: 'OK', noCancel: true });
+      S.dcImp = null; if (S.dcSug) S.dcSug = await api('discordbot/suggest').catch(() => null); await refresh(true);
+    } catch (e) { toast(e.message, true); }
+  },
+  dcSugLink() { const l = S.dcSug?.suggestions || []; ACT.dcBulk([...document.querySelectorAll('[data-dcsug]:checked')].map(x => l[+x.dataset.dcsug]).filter(Boolean).map(x => ({ account: x.account, discordId: x.discordId }))); },
+  async dcImport() { const text = $('dc-list')?.value || ''; if (!text.trim()) { toast('Colle d\'abord une liste.', true); return; } try { S.dcImp = await api('discordbot/import', { text }); S.dcSug = null; render(); if ($('dc-list')) $('dc-list').value = text; } catch (e) { toast(e.message, true); } },
+  dcImpLink() { const l = S.dcImp?.rows || []; ACT.dcBulk([...document.querySelectorAll('[data-dcimp]:checked')].map(x => l[+x.dataset.dcimp]).filter(Boolean).map(x => ({ account: x.account, discordId: x.discordId, force: !!x.conflict }))); },
+  async dcPanel() { const channelId = ($('dc-chan')?.value || '').trim(); const r = await act('discordbot/panel', { channelId }, 'Message publié sur Discord'); if (r && $('dc-chan')) $('dc-chan').defaultValue = channelId; },
+  async dcSync() { const r = await act('discordbot/members/sync', {}, null); if (r) toast(`${r.count} membre(s) du serveur récupéré(s)`); },
+  async dcApproveAll() { if (await confirmBox('Valider toutes les demandes /register en attente ?', { ok: 'Tout valider', danger: false })) { const r = await act('discordbot/pending/approveAll', {}, null); if (r) toast(`${r.approved} demande(s) validée(s)`); } },
   dcApprove(d) { act('discordbot/pending/approve', { id: d.id }, 'Demande validée : compte lié'); },
   dcCancel(d) { act('discordbot/pending/cancel', { id: d.id }, 'Demande annulée'); },
   async dcCmdSave() {
@@ -1384,7 +1421,7 @@ setInterval(() => {
   const v = VIEWS[S.view];
   const editing = document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName) && !document.activeElement.dataset.input;
   // réglages du bot Discord en cours de saisie (jeton collé mais pas encore enregistré) : pas de rafraîchissement qui les effacerait
-  const dbotDirty = [...document.querySelectorAll('[data-section="dbot"] input, [data-keep] input')].some(i => i.type === 'checkbox' ? i.checked !== i.defaultChecked : i.value !== i.defaultValue);
+  const dbotDirty = [...document.querySelectorAll('[data-section="dbot"] input, [data-keep] input, [data-keep] textarea')].some(i => i.type === 'checkbox' ? i.checked !== i.defaultChecked : i.value !== i.defaultValue);
   if (v.live && !editing && !dbotDirty) refresh(true);
   else if (!v.live && !editing) api('overview').then(o => { S.ov = o; updateBadges(); }).catch(() => {});
 }, 3000);

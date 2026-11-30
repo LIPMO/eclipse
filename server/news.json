@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.73.0",
+    "date": "2026-11-30",
+    "title": "Bot Discord : 55 commandes et bouton « Lier mon compte »",
+    "items": [
+      "Nouveau sur Discord : un bouton « Lier mon compte » : clique, écris ton pseudo, accepte dans le jeu, c’est fait.",
+      "15 nouvelles commandes : /skin, /raccourcis, /evenement, /sondage (vote depuis Discord), /meta, /titres, /connexion, /equipes, /pile-ou-face, /des, /cherche-groupe, /ajouter-ami, /quiz, /regles et /retour (bug ou idée).",
+      "/cartes peut maintenant montrer le détail d’une carte."
+    ]
+  },
+  {
     "version": "1.72.0",
     "date": "2026-11-30",
     "title": "Discord : l’équipe peut lier les comptes",

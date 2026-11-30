@@ -13,10 +13,14 @@ Pour l'activer (propriétaire du jeu uniquement) :
 3. Enregistrer : l'état passe à « connecté ». Le bouton « Inviter le bot » ajoute le bot à ton serveur.
 4. Si l'ancien bot (start.bat) tourne encore quelque part, ferme-le : un seul bot doit répondre.
 
-32 commandes, dont :
+55 commandes, dont :
   /register <pseudo>  lie ton Discord à ton compte du jeu (tu confirmes dans le jeu)
   /moi /quetes /amis /bonus /delier  (compte lié)
   /stats /comparer /historique /statut /classement /clan /rangs
   /agent /arme /cartes /modes /defi /boutique /tournois /nouveautes /salons /creer-partie
+  /skin /meta /sondage /evenement /equipes /des /pile-ou-face /quiz /cherche-groupe /ajouter-ami /retour …
   /admin et /annonce : gestion du serveur à distance (comptes liés de l'équipe uniquement)
+
+Beaucoup de joueurs à lier ? Administration → Discord → « Liaison rapide » :
+  correspondances automatiques, liste à coller, bouton « Lier mon compte » publié dans un salon.
 Tape /aide sur Discord pour la liste complète.
