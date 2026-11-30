@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.70.1",
+    "date": "2026-11-30",
+    "title": "Correctif : taches noires aux impacts de balles",
+    "items": [
+      "Avec l’occlusion ambiante activée (préréglages Ultra et Extrême), des carrés noirs apparaissaient à chaque tir autour des impacts, de la poussière et des traçantes. C’est corrigé."
+    ]
+  },
+  {
     "version": "1.70.0",
     "date": "2026-11-30",
     "title": "Herbe qui bouge au vent, sol détaillé et correctif Assaut/Duel",

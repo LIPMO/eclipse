@@ -252,6 +252,17 @@ export class Game {
           ao.output = GTAOPass.OUTPUT.Default; ao.blendIntensity = 0.85;
           ao.updateGtaoMaterial({ radius: 0.9, distanceExponent: 1.2, thickness: 1.2, scale: 1, samples: 8, distanceFallOff: 1, screenSpaceRadius: false }); // 1.68 : 8 échantillons (avant 12) : ~30 % plus rapide
           ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 5, rings: 2, samples: 8 });
+          // 1.70.1 : sans ça, GTAO dessine les objets transparents (étincelles, poussière, trous de balle, traçantes,
+          // nuages) comme s'ils étaient opaques → carrés noirs à chaque tir. Ils sont exclus, ainsi que l'herbe
+          // (elle ondule au vent dans un shader que la passe ne connaît pas).
+          ao.overrideVisibility = function () {
+            const cache = this._visibilityCache;
+            this.scene.traverse(o => {
+              cache.set(o, o.visible);
+              const m = o.material;
+              if (o.isPoints || o.isLine || o.isSprite || o.userData.noAO || (m && (Array.isArray(m) ? m.some(x => x.transparent) : m.transparent))) o.visible = false;
+            });
+          };
           c.addPass(ao); this.aoPass = ao;
         } catch (e) { console.warn('Occlusion ambiante indisponible', e); }
       }

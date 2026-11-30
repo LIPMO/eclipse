@@ -200,7 +200,7 @@ export function buildGround(S, m, { density = 1 } = {}) {
   for (const [i, j] of m.floor) { const n = Math.floor(per * 16 * (0.6 + R() * 0.8)); for (let k = 0; k < n; k++) { const x = (i + R()) * 4, z = (j + R()) * 4; if (!blocked(x, z)) pts.push([x, z]); } }
   const N = Math.min(pts.length, 60000), mesh = new THREE.InstancedMesh(g, mat, N), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), SC = new THREE.Vector3();
   for (let k = 0; k < N; k++) { const [x, z] = pts[k]; Q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), R() * 6.28); const s = 0.7 + R() * 0.8; SC.set(s, s * (0.7 + R() * 0.6), s); M4.compose(V.set(x, 0, z), Q, SC); mesh.setMatrixAt(k, M4); }
-  mesh.receiveShadow = true; mesh.frustumCulled = false; S.add(mesh);
+  mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.userData.noAO = true; S.add(mesh);
   // cailloux sur le sable
   let pebbles = null;
   if (kind === 'sand') { const pg = new THREE.IcosahedronGeometry(0.08, 0), pm = new THREE.MeshStandardMaterial({ color: '#9a8a70', roughness: 0.9 }), P = Math.min(8000, Math.floor(pts.length * 0.4));
