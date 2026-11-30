@@ -9,7 +9,7 @@ import { parseMap, MAP_INFO, mapsForMode } from '/shared/maps.js';
 import { masteryOf, BANNERS, TITLES, setKey } from '/shared/progress.js';
 import { buildWeapon, buildCharacter, KNIVES, agentIconHTML, drawMapPreview, animateSkins, skinSwatch } from './models.js';
 import * as SFX from './audio.js';
-import { mountSettings, keyName, sanitizeSettings, applyPreset, loadCustomSounds } from './settings.js';
+import { mountSettings, keyName, sanitizeSettings, applyPreset, loadCustomSounds, detectGpu } from './settings.js';
 import { initClans, openClanTab } from './clans.js';
 import { initTournaments, openTournamentsTab } from './tournaments.js';
 import { initHub, renderLevel, renderQuests, renderProfile, renderFriends, renderLeaderboard, loadLeaderboard, renderEvent, notify, viewProfile, openReport, openInvitePicker, openGuide, maybeShowGuide, hub, emojify, renderPartyBar, startTour, openFeedback, openModal, closeModal, presTag } from './hub.js';
@@ -1596,3 +1596,13 @@ net.connect().then(() => {
 }).catch(() => toast('Impossible de joindre le serveur.'));
 
 document.getElementById('lb-emote-btn')?.addEventListener('click', () => openLobbyEmotes());
+
+// 1.68 : une seule fois, on conseille le meilleur préréglage que la carte graphique peut tenir
+setTimeout(() => {
+  try {
+    const st = profile.settings; if (st.gfxSuggested) return;
+    const d = detectGpu(), rank = { low: 0, medium: 1, high: 2, ultra: 3, extreme: 4 }, cur = rank[st.gfxPreset] ?? 2;
+    st.gfxSuggested = true; save();
+    if ((rank[d.preset] ?? 2) > cur) toast(`Ta carte graphique (${d.name.slice(0, 40)}) peut afficher le préréglage « ${({ extreme: 'Extrême', ultra: 'Ultra', high: 'Haut' })[d.preset] || d.preset} » : Paramètres > Vidéo > Préréglage graphique > Automatique.`, 9000);
+  } catch { /* */ }
+}, 6000);

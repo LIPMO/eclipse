@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.68.0",
+    "date": "2026-11-30",
+    "title": "Graphismes encore plus beaux, et réglage automatique",
+    "items": [
+      "Reflets et éclairage de l'environnement sur toute la carte (métal, vitres, voitures, conteneurs), précalculés une seule fois : presque aucun FPS en moins. Actif en qualité haute.",
+      "Rayons de soleil : la lumière diffuse entre les murs et les bâtiments sur les cartes de jour (préréglage Extrême ou option).",
+      "Sol net jusqu'au loin (filtrage maximal des textures).",
+      "Nouveau préréglage « Automatique » : le jeu reconnaît ta carte graphique et choisit le meilleur préréglage qu'elle peut tenir. Une suggestion s'affiche une fois si ta carte peut faire mieux.",
+      "Occlusion ambiante environ 30 % plus rapide, pour un rendu presque identique."
+    ]
+  },
+  {
     "version": "1.67.0",
     "date": "2026-11-30",
     "title": "Graphismes Extrême, super résolution, DirectX 12 et Vulkan",

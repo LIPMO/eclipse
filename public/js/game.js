@@ -228,7 +228,7 @@ export class Game {
   wantBloom() { return ST().bloom !== false && ST().gfxPreset !== 'low' && (!isTouchDevice() || ['high', 'ultra', 'extreme'].includes(ST().gfxPreset)); }
   // 1.67 : le rendu par passes sert aussi à l'occlusion ambiante et à la super résolution
   superResFactor() { return { quality: 0.77, balanced: 0.67, perf: 0.5 }[ST().superRes] || 1; }
-  wantComposer() { return ST().gfxPreset !== 'low' && (this.wantBloom() || (!!ST().ao && !isTouchDevice()) || this.superResFactor() < 1); }
+  wantComposer() { return ST().gfxPreset !== 'low' && (this.wantBloom() || (!!ST().ao && !isTouchDevice()) || !!ST().sunRays || this.superResFactor() < 1); }
   async setupBloom() {
     if (!this.wantComposer()) { this.composer?.dispose?.(); this.composer = null; this.onResize(); return; }
     if (this.composer || this.bloomLoading) return;
@@ -249,10 +249,25 @@ export class Game {
           if (this.destroyed) return;
           const ao = new GTAOPass(this.scene, this.camera, innerWidth, innerHeight);
           ao.output = GTAOPass.OUTPUT.Default; ao.blendIntensity = 0.85;
-          ao.updateGtaoMaterial({ radius: 0.9, distanceExponent: 1.2, thickness: 1.2, scale: 1, samples: 12, distanceFallOff: 1, screenSpaceRadius: false });
-          ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 5, rings: 2, samples: 12 });
+          ao.updateGtaoMaterial({ radius: 0.9, distanceExponent: 1.2, thickness: 1.2, scale: 1, samples: 8, distanceFallOff: 1, screenSpaceRadius: false }); // 1.68 : 8 échantillons (avant 12) : ~30 % plus rapide
+          ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 5, rings: 2, samples: 8 });
           c.addPass(ao); this.aoPass = ao;
         } catch (e) { console.warn('Occlusion ambiante indisponible', e); }
+      }
+      // 1.68 : rayons de soleil (diffusion lumineuse radiale depuis le soleil, en HDR avant la conversion de couleurs)
+      this.raysPass = null;
+      if (ST().sunRays && !this.map?.theme?.night && !isTouchDevice()) {
+        this.raysPass = new ShaderPass({
+          uniforms: { tDiffuse: { value: null }, sun: { value: new THREE.Vector2(0.5, 0.8) }, vis: { value: 0 }, col: { value: new THREE.Color(this.map?.theme?.sun || '#fff1d0') }, power: { value: 0.32 } },
+          vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+          fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 sun; uniform float vis, power; uniform vec3 col; varying vec2 vUv;
+            void main(){ vec4 base = texture2D(tDiffuse, vUv); if (vis <= 0.001) { gl_FragColor = base; return; }
+              vec2 d = (sun - vUv) / 28.0; vec2 p = vUv; float acc = 0.0, w = 1.0;
+              for (int i = 0; i < 28; i++) { p += d; vec3 c = texture2D(tDiffuse, clamp(p, 0.0, 1.0)).rgb; float l = max(0.0, dot(c, vec3(0.2126, 0.7152, 0.0722)) - 0.85); acc += l * w; w *= 0.95; }
+              float fall = 1.0 - smoothstep(0.0, 0.75, distance(vUv, sun));
+              gl_FragColor = vec4(base.rgb + col * acc * (power / 28.0) * vis * (0.35 + fall), base.a); }`,
+        });
+        c.addPass(this.raysPass);
       }
       this.bloomPass = null;
       if (this.wantBloom()) { this.bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), night ? 0.85 : 0.35, night ? 0.6 : 0.45, night ? 0.35 : 0.9); c.addPass(this.bloomPass); }
@@ -371,6 +386,18 @@ export class Game {
     { const big = ['ultra', 'extreme'].includes(ST().gfxPreset); sun.shadow.mapSize.set(big ? 4096 : 2048, big ? 4096 : 2048); }
     sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.04;
     S.add(sun, sun.target);
+    this.sunDir = sun.position.clone().sub(sun.target.position).normalize();
+    // 1.68 : éclairage et reflets de l'environnement (ciel de la carte + soleil), précalculés une seule fois
+    if (ST().quality === 'high' && ST().gfxPreset !== 'low') try {
+      const env = new THREE.Scene(), pm = new THREE.PMREMGenerator(this.renderer);
+      const sg = new THREE.SphereGeometry(50, 32, 16), cols = [], top = new THREE.Color(th.sky).multiplyScalar(th.night ? 0.6 : 1), hor = new THREE.Color(th.fog), gnd = new THREE.Color(th.hemiGround).multiplyScalar(0.6);
+      const ps = sg.attributes.position; for (let i = 0; i < ps.count; i++) { const y = ps.getY(i) / 50; const c = y > 0 ? hor.clone().lerp(top, Math.pow(y, 0.6)) : hor.clone().lerp(gnd, Math.min(1, -y * 3)); cols.push(c.r, c.g, c.b); }
+      sg.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+      env.add(new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
+      const sunM = new THREE.Mesh(new THREE.SphereGeometry(th.night ? 2 : 4, 16, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(th.sun || '#fff4d6').multiplyScalar(th.night ? 2 : 12) }));
+      sunM.position.copy(this.sunDir).multiplyScalar(40); env.add(sunM);
+      this.scene.environment = pm.fromScene(env, 0.02).texture; this.scene.environmentIntensity = th.night ? 0.35 : 0.3; pm.dispose();
+    } catch (e) { console.warn('Reflets de l\'environnement indisponibles', e); }
 
     // murs fusionnés avec UV mises à l'échelle
     const fixUV = (geo, sx, sy, sz, scale) => {
@@ -429,6 +456,7 @@ export class Game {
     const floorTex = envTexture(th.floor, th.accent).clone();
     floorTex.needsUpdate = true;
     floorTex.repeat.set(W / 6, H / 6);
+    if (ST().quality === 'high') floorTex.anisotropy = Math.min(16, this.renderer.capabilities.getMaxAnisotropy()); // 1.68 : sol net jusqu'au loin
     const floorMat = new THREE.MeshStandardMaterial({ map: floorTex, roughness: th.floor === 'snow' ? 0.5 : th.floor === 'neonfloor' ? 0.42 : 0.92, metalness: th.floor === 'neonfloor' ? 0.35 : th.floor === 'snow' ? 0.08 : 0 }); // 1.34 : reflets des lumières au sol
     if (relief) { const n = normalMapFor(envTexture(th.floor, th.accent), th.floor === 'snow' ? 1.2 : 2.2); if (n) { floorMat.normalMap = n.clone(); floorMat.normalMap.needsUpdate = true; floorMat.normalMap.repeat.copy(floorTex.repeat); } }
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, H), floorMat);
@@ -1345,8 +1373,8 @@ export class Game {
     if (all || key === 'renderScale' || key === 'quality') this.onResize();
     if (all || key === 'brightness') this.renderer.toneMappingExposure = ST().brightness;
     if (key === 'grading' && this.gradePass) this.gradePass.uniforms.on.value = ST().grading !== false ? 1 : 0;
-    if ((all || ['fxaa', 'ao', 'superRes', 'bloom', 'gfxPreset'].includes(key)) && this.composer && !this.bloomLoading) { this.composer.dispose?.(); this.composer = null; this.aoPass = this.casPass = null; }
-    if (all || ['bloom', 'gfxPreset', 'fxaa', 'ao', 'superRes'].includes(key)) this.setupBloom();
+    if ((all || ['fxaa', 'ao', 'superRes', 'bloom', 'gfxPreset', 'sunRays'].includes(key)) && this.composer && !this.bloomLoading) { this.composer.dispose?.(); this.composer = null; this.aoPass = this.casPass = null; }
+    if (all || ['bloom', 'gfxPreset', 'fxaa', 'ao', 'superRes', 'sunRays'].includes(key)) this.setupBloom();
     if (key === 'sharpness' && this.casPass) this.casPass.material.uniforms.sharp.value = ST().sharpness ?? 0.5;
     if ((all || key === 'particles') && this.dust) this.dust.visible = ST().particles !== false && ST().gfxPreset !== 'low';
     if (all || key.startsWith('ch')) { this.chExtra = -1; applyCrosshair($('crosshair')); }
@@ -2264,6 +2292,11 @@ export class Game {
     animateSkins(now);
 
     if (this.dust?.visible) this.updateDust(dt);
+    if (this.raysPass && this.sunDir) { // position du soleil à l'écran
+      const sp = this.camera.position.clone().addScaledVector(this.sunDir, 200).project(this.camera), u = this.raysPass.material.uniforms;
+      const front = sp.z < 1 && sp.z > -1; u.sun.value.set(sp.x * 0.5 + 0.5, sp.y * 0.5 + 0.5);
+      const edge = Math.max(Math.abs(sp.x), Math.abs(sp.y)); u.vis.value = front ? Math.max(0, Math.min(1, (1.6 - edge) / 0.6)) : 0;
+    }
     if (this.composer) this.composer.render(dt);
     else { this.renderer.clear(); this.renderer.render(this.scene, this.camera); }
     if (((this.me?.al && !this.selfEmote && !this.me?.ib) || (!this.me?.al && this.specTarget && !this.kc)) && !this.scoped && !this.kc && !this.spec?.third) {
