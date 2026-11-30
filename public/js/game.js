@@ -10,7 +10,7 @@ import { setTextureQuality, envTexture, normalMapFor, buildWeapon, buildCharacte
 import * as SFX from './audio.js';
 import { Fx, themeOf } from './fx.js';
 import { buildStructures } from './buildings.js';
-import { buildDecor } from './decor.js';
+import { buildDecor, buildGround } from './decor.js';
 import { TouchControls, isTouchDevice } from './touch.js';
 import { pad } from './gamepad.js';
 import { emojify, isFriendName, openFeedback } from './hub.js';
@@ -171,6 +171,7 @@ export class Game {
     this.buildMap();
     this.fx = new Fx(this); this.fx.build(); // effets visuels (1.34)
     try { this.decor = buildDecor(this.scene, this.map, { quality: ST().gfxPreset === 'low' || ST().quality === 'low' ? 'low' : 'high', softTex: this.softTex }); } catch (e) { console.warn('décor', e); } // 1.64
+    try { if (ST().gfxPreset !== 'low' && ST().quality !== 'low' && ST().grass !== false) this.ground = buildGround(this.scene, this.map, { density: ST().gfxPreset === 'extreme' ? 1.6 : ['ultra'].includes(ST().gfxPreset) ? 1.2 : ST().gfxPreset === 'medium' ? 0.5 : 1 }); } catch (e) { console.warn('herbe', e); } // 1.70
     this.setupBloom();
     this.initViewmodel();
     this.initHUD();
@@ -2774,6 +2775,7 @@ export class Game {
     for (const g of this.dropMeshes.values()) { g.userData.wm.rotation.y += dt * 1.2; g.userData.ring.material.opacity = 0.35 + Math.sin(now * 4) * 0.2; }
     this.fx?.update(dt, now);
     this.decor?.update(now, this);
+    this.ground?.update(now);
     for (const m of this.projMeshes.values()) {
       const tg = m.userData.target;
       if (!m.userData.knife && this.fx && (m.userData.trailT = (m.userData.trailT || 0) - dt) <= 0) { m.userData.trailT = 0.04; const lp = m.userData.lastTrail; if (!lp || m.position.distanceTo(lp) > 0.08) { this.fx.trail(m.position.toArray(), '#ffd9a0'); m.userData.lastTrail = m.position.clone(); } }

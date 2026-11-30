@@ -2,6 +2,9 @@
 // Tout est fusionné en quelques maillages (couleurs par sommet) pour garder un bon nombre d'images par seconde.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { normalMapFor } from './models.js';
+// 1.70 : relief (normal map) sur les murs, toits et sols des bâtiments
+const withRelief = (mat, strength) => { try { const n = mat.map && normalMapFor(mat.map, strength); if (n) { mat.normalMap = n; mat.normalScale.set(1, 1); } } catch { /* */ } return mat; };
 
 const canvasTex = (w, h, draw, rep = [1, 1]) => {
   const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
@@ -127,7 +130,7 @@ export function buildStructures(scene, map, { shadows = true } = {}) {
     if (r.kind === 'gable') roofs.push({ ...r, color: b.roofColor, wallColor: b.color }); else flat.push({ ...r, color: b.roofColor });
   }
   const add = (geos, mat, cast = true) => { if (!geos.length) return; const mixed = geos.some(g => !g.index); const geo = mergeGeometries(mixed ? geos.map(g => g.index ? g.toNonIndexed() : g) : geos); if (!geo) { console.warn('bâtiments : fusion impossible'); return; } const m = new THREE.Mesh(geo, mat); m.castShadow = cast && shadows; m.receiveShadow = true; scene.add(m); return m; };
-  add(B.wall, new THREE.MeshStandardMaterial({ map: tex('plaster'), vertexColors: true, roughness: 0.92 }));
+  add(B.wall, withRelief(new THREE.MeshStandardMaterial({ map: tex('plaster'), vertexColors: true, roughness: 0.92 }), 2));
   add(B.solid, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0.05 }));
   add(B.frame, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }), false);
   add(B.glow, new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), false);
@@ -135,7 +138,7 @@ export function buildStructures(scene, map, { shadows = true } = {}) {
   // sols et plafonds
   for (const [kind, list] of Object.entries(floors)) {
     const geos = list.map(F => { const g = new THREE.PlaneGeometry(F.x1 - F.x0, F.z1 - F.z0); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (F.x1 - F.x0) / 4, uv.getY(i) * (F.z1 - F.z0) / 4); g.rotateX(-Math.PI / 2); g.translate((F.x0 + F.x1) / 2, 0.02, (F.z0 + F.z1) / 2); return g; });
-    add(geos, new THREE.MeshStandardMaterial({ map: tex(kind === 'wood' ? 'wood' : kind === 'tiles' ? 'tiles' : 'concrete'), roughness: kind === 'tiles' ? 0.4 : 0.8 }), false);
+    add(geos, withRelief(new THREE.MeshStandardMaterial({ map: tex(kind === 'wood' ? 'wood' : kind === 'tiles' ? 'tiles' : 'concrete'), roughness: kind === 'tiles' ? 0.35 : 0.75 }), kind === 'tiles' ? 1.5 : 2.5), false);
   }
   add(ceil.map(F => { const g = new THREE.PlaneGeometry(F.x1 - F.x0, F.z1 - F.z0); g.rotateX(Math.PI / 2); g.translate((F.x0 + F.x1) / 2, F.y, (F.z0 + F.z1) / 2); return g; }), new THREE.MeshBasicMaterial({ color: '#bdb8ad' }), false); // plafond non éclairé : sinon la lumière du sol le teinte en vert
   // toits plats
@@ -152,7 +155,7 @@ export function buildStructures(scene, map, { shadows = true } = {}) {
     rg.push(quad(V(a1, yE, c1 + o), V(a0, yE, c1 + o), V(a0, ridge, mid), V(a1, ridge, mid)));
     for (const a of [a0 + o, a1 - o]) { const g = new THREE.BufferGeometry(); const p = [...V(a, y0 - 0.25, c0), ...V(a, y0 - 0.25, c1), ...V(a, ridge, mid)]; g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0.5, 1], 2)); g.computeVertexNormals(); gab.push(colored(g, r.wallColor)); }
   }
-  add(rg, new THREE.MeshStandardMaterial({ map: tex('rooftile'), vertexColors: true, roughness: 0.8, side: THREE.DoubleSide }));
+  add(rg, withRelief(new THREE.MeshStandardMaterial({ map: tex('rooftile'), vertexColors: true, roughness: 0.8, side: THREE.DoubleSide }), 4));
   add(gab, new THREE.MeshStandardMaterial({ map: tex('plaster'), vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }));
   // auvents (station-service)
   add(S.canopies.map(c => { const g = colored(new THREE.BoxGeometry(c.x1 - c.x0, 0.6, c.z1 - c.z0), '#f4f4f0'); g.translate((c.x0 + c.x1) / 2, c.y + 0.25, (c.z0 + c.z1) / 2); return g; })

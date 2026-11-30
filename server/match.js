@@ -1827,7 +1827,8 @@ export class Match {
       priv.set(p.id, JSON.stringify({ ...base, hp: Math.ceil(p.hp), ar: Math.ceil(p.armor), pw: p.weapons[1]?.id || p.weapons[2]?.id || null, cr: this.core.carrier === p.id ? 1 : 0, $: p.money, rd: p.ready ? 1 : 0 }));
     }
     const common = {
-      t: Date.now(), st: Math.round(this.time * 1000), ph: this.phase, // st : temps de simulation (ms), régulier à 33,3 ms près tm: Math.max(0, r2(this.phaseEnd - T)), rd: this.round, hf: this.half, sc: this.score,
+      // st : temps de simulation (ms), régulier à 33,3 ms près (1.69)
+      t: Date.now(), st: Math.round(this.time * 1000), ph: this.phase, tm: Math.max(0, r2(this.phaseEnd - T)), rd: this.round, hf: this.half, sc: this.score,
       proj: this.projectiles.map(p => ({ i: p.id, k: p.kind, p: p.pos.map(r2), ...(p.kind === 'knife' ? { s: p.stopped ? 1 : 0, o: p.owner, d: p.dir.map(r2) } : {}) })),
       smokes: this.smokes.map(s => ({ i: s.id, p: s.pos.map(r2), r: s.r, u: r2(s.end - T) })),
       fires: this.fires.map(f => ({ i: f.id, p: f.pos.map(r2), r: f.r, k: f.kind, u: r2(f.end - T) })),

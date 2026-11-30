@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.70.0",
+    "date": "2026-11-30",
+    "title": "Herbe qui bouge au vent, sol détaillé et correctif Assaut/Duel",
+    "items": [
+      "Correctif : en Assaut et en Duel, le score, le chrono et la manche ne s’affichaient plus depuis la 1.69. C’est réparé.",
+      "Toutes les cartes : herbe en 3D qui ondule au vent, cailloux sur le sable, bâtiments avec du relief (briques, tuiles, carrelage).",
+      "Nouvelle option « Herbe et détails du sol » dans Graphismes (désactivée en préréglage Bas)."
+    ]
+  },
+  {
     "version": "1.69.0",
     "date": "2026-11-30",
     "title": "Ennemis beaucoup plus fluides + qualité Extrême encore plus haute",

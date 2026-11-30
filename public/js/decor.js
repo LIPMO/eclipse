@@ -177,3 +177,34 @@ export function buildDecor(S, m, { quality = 'medium', softTex = null } = {}) {
   for (const f of anim) try { f(0, null); } catch { /* */ } // premier dessin (même en qualité basse)
   return { update(T, game) { if (!hi) return; for (const f of anim) f(T, game); } };
 }
+
+// 1.70 : herbe qui bouge au vent (cartes vertes), cailloux et touffes sèches (cartes de sable). Un seul objet 3D par carte
+// (instanciation), 25 cm de haut au plus : ne cache jamais un joueur, aucune collision.
+export function buildGround(S, m, { density = 1 } = {}) {
+  const kind = m.theme.floor === 'moss' ? 'grass' : m.theme.floor === 'sandfloor' ? 'sand' : null;
+  if (!kind || density <= 0) return null;
+  let sd = 5 + m.id.length; const R = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  const blocked = (x, z) => (m.structures?.buildings || []).some(b => x > b.floor.x0 - 0.3 && x < b.floor.x1 + 0.3 && z > b.floor.z0 - 0.3 && z < b.floor.z1 + 0.3);
+  // touffe : 3 brins croisés, plus clairs en haut
+  const g = new THREE.BufferGeometry(), pos = [], col = [], hgt = [];
+  const base = kind === 'grass' ? new THREE.Color(m.theme.hemiGround).multiplyScalar(0.8) : new THREE.Color('#8a6a40'), tip = kind === 'grass' ? new THREE.Color('#9fd06a') : new THREE.Color('#d9b878');
+  for (let k = 0; k < 3; k++) { const a = k / 3 * Math.PI, c = Math.cos(a) * 0.09, sn = Math.sin(a) * 0.09, h = kind === 'grass' ? 0.24 : 0.16;
+    pos.push(-c, 0, -sn, c, 0, sn, 0, h, 0); for (const [cc, hh] of [[base, 0], [base, 0], [tip, 1]]) { col.push(cc.r, cc.g, cc.b); hgt.push(hh); } }
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('hgt', new THREE.Float32BufferAttribute(hgt, 1)); g.computeVertexNormals();
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 1 });
+  const uT = { value: 0 };
+  mat.onBeforeCompile = sh => { sh.uniforms.uT = uT; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float hgt; uniform float uT;').replace('#include <begin_vertex>', `#include <begin_vertex>
+      vec4 wp0 = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0); float sw = sin(uT * 1.7 + wp0.x * 0.35 + wp0.z * 0.27) * 0.06 + sin(uT * 3.1 + wp0.x * 0.9) * 0.02; transformed.x += sw * hgt; transformed.z += sw * 0.6 * hgt;`); };
+  const pts = [];
+  const per = (kind === 'grass' ? 1.6 : 0.5) * density;
+  for (const [i, j] of m.floor) { const n = Math.floor(per * 16 * (0.6 + R() * 0.8)); for (let k = 0; k < n; k++) { const x = (i + R()) * 4, z = (j + R()) * 4; if (!blocked(x, z)) pts.push([x, z]); } }
+  const N = Math.min(pts.length, 60000), mesh = new THREE.InstancedMesh(g, mat, N), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), SC = new THREE.Vector3();
+  for (let k = 0; k < N; k++) { const [x, z] = pts[k]; Q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), R() * 6.28); const s = 0.7 + R() * 0.8; SC.set(s, s * (0.7 + R() * 0.6), s); M4.compose(V.set(x, 0, z), Q, SC); mesh.setMatrixAt(k, M4); }
+  mesh.receiveShadow = true; mesh.frustumCulled = false; S.add(mesh);
+  // cailloux sur le sable
+  let pebbles = null;
+  if (kind === 'sand') { const pg = new THREE.IcosahedronGeometry(0.08, 0), pm = new THREE.MeshStandardMaterial({ color: '#9a8a70', roughness: 0.9 }), P = Math.min(8000, Math.floor(pts.length * 0.4));
+    pebbles = new THREE.InstancedMesh(pg, pm, P); for (let k = 0; k < P; k++) { const [x, z] = pts[(k * 7) % pts.length]; const s = 0.6 + R() * 1.6; SC.set(s, s * 0.5, s * (0.7 + R() * 0.6)); Q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), R() * 6.28); M4.compose(V.set(x + (R() - 0.5) * 2, 0.02, z + (R() - 0.5) * 2), Q, SC); pebbles.setMatrixAt(k, M4); }
+    pebbles.receiveShadow = true; pebbles.frustumCulled = false; S.add(pebbles); }
+  return { update(T) { uT.value = T; }, count: N };
+}
