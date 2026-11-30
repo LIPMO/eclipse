@@ -5,7 +5,7 @@ Plus besoin de start.bat ni de laisser une fenêtre ouverte sur un PC.
 
 Pour l'activer (propriétaire du jeu uniquement) :
 1. https://discord.com/developers/applications → ton application → onglet « Bot » → Reset Token → copie le jeton.
-2. Sur le site : Administration → Système → carte « Bot Discord » :
+2. Sur le site : Administration → page « Discord » (menu de gauche) → carte « Bot Discord » :
    - colle le jeton (il ne sera plus jamais affiché, seulement ses 4 derniers caractères) ;
    - colle l'ID de ton serveur Discord (Discord : Paramètres → Avancés → Mode développeur,
      puis clic droit sur le serveur → Copier l'identifiant) ;
