@@ -110,7 +110,7 @@ export class DiscordBot {
     return { tokenSet: !!t, tokenHint: t ? '…' + t.slice(-4) : '', fromEnv: !!process.env.DISCORD_BOT_TOKEN, enabled: this.cfg.enabled, connected: this.connected,
       bot: this.user ? `${this.user.username}${this.user.discriminator && this.user.discriminator !== '0' ? '#' + this.user.discriminator : ''}` : null, appId: this.appId,
       guildId: this.cfg.guildId, linkRole: this.cfg.linkRole, dailyEclats: this.cfg.dailyEclats, commands: this.active().length, commandsTotal: this.commands.length, linked: this.byDiscord.size,
-      handled: this.handled, cleaned: this.cleaned, lastError: this.lastError || this.intentNote || '', lastReady: this.lastReady,
+      handled: this.handled, cleaned: this.cleaned, roleCheck: this.roleCheck || null, roleSync: this.roleSync || null, lastError: this.lastError || this.intentNote || '', lastReady: this.lastReady,
       invite: this.appId ? `https://discord.com/oauth2/authorize?client_id=${this.appId}&scope=bot%20applications.commands&permissions=${268435456 + 2048 + 16384}` : null };
   }
   configure(patch, by) {
@@ -196,13 +196,14 @@ export class DiscordBot {
         this.session = d.session_id; this.resumeUrl = d.resume_gateway_url || null; this.user = d.user; this.appId = d.application?.id || this.appId;
         console.log(`Bot Discord connecté : ${d.user?.username}`);
         this.registerCommands().then(() => this.cleanupOld()).catch(e => { this.lastError = 'Enregistrement des commandes : ' + e.message; console.error('Bot Discord', e.message); });
+        if (this.cfg.guildId && this.cfg.linkRole) setTimeout(() => this.checkRole().then(c => c.ok && this.syncRoles('démarrage')).catch(() => {}), 3000);
         clearInterval(this.presenceT); this.presenceT = setInterval(() => this.updatePresence(), 60000);
         // l'ancien bot (start.bat) remet ses commandes à chaque démarrage : on revérifie toutes les 30 minutes
         clearInterval(this.cleanT); this.cleanT = setInterval(() => { this.cleanupOld().catch(() => {}); this.autoTick().catch(() => {}); }, 30 * 60000);
         setTimeout(() => this.autoTick().catch(() => {}), 5000);
       } else if (t === 'RESUMED') { this.connected = true; this.backoff = 1000; }
       else if (t === 'INTERACTION_CREATE') await this.onInteraction(d);
-      else if (t === 'GUILD_MEMBER_ADD' && d?.user && (!this.cfg.guildId || d.guild_id === this.cfg.guildId)) { this.see(d.user, false, d.nick || ''); this.saveSoon(); this.autoFor(d.user.id).catch(() => {}); }
+      else if (t === 'GUILD_MEMBER_ADD' && d?.user && (!this.cfg.guildId || d.guild_id === this.cfg.guildId)) { this.see(d.user, false, d.nick || ''); this.saveSoon(); if (this.linkedKey(d.user.id)) this.setRole(d.user.id, true); else this.autoFor(d.user.id).catch(() => {}); }
     }
   }
   online() { return [...this.ctx.clients.values()].filter(c => c.name); }
@@ -253,12 +254,69 @@ export class DiscordBot {
   }
   respond(ix, data, type = 4) { return this.rest('POST', `/interactions/${ix.id}/${ix.token}/callback`, { type, data }); }
   editOriginal(token, data) { return this.appId && token ? this.rest('PATCH', `/webhooks/${this.appId}/${token}/messages/@original`, data).catch(() => {}) : Promise.resolve(); }
+  // explication claire d'un refus de Discord pour le rôle
+  roleWhy(e) {
+    const m = String(e?.message || e);
+    if (/ 404 /.test(m) && /Unknown Member|10007/.test(m)) return 'notMember';
+    if (/ 404 /.test(m) && /Unknown Role|10011/.test(m)) return 'noRole';
+    if (/ 403 /.test(m)) return 'denied';
+    return 'other';
+  }
+  roleText(why) {
+    return { notMember: 'cette personne n\'est pas (ou plus) sur ton serveur Discord', noRole: 'le rôle n\'existe plus : vérifie l\'ID du rôle', denied: 'Discord refuse : le bot doit avoir la permission « Gérer les rôles » ET son rôle doit être AU-DESSUS du rôle « compte lié » (Paramètres du serveur → Rôles, glisse le rôle du bot plus haut)', other: 'erreur Discord' }[why] || why;
+  }
+  logRoleError(why, e) { // dans le journal du serveur, au plus une fois par minute et par cause
+    this.roleErrAt ||= {};
+    if (Date.now() - (this.roleErrAt[why] || 0) < 60000) return;
+    this.roleErrAt[why] = Date.now();
+    this.ctx.admin.log('systeme', `Bot Discord : rôle « compte lié » non donné : ${this.roleText(why)} (${String(e?.message || '').slice(0, 120)})`);
+  }
   setRole(discordId, add) {
     const { guildId, linkRole } = this.cfg;
-    if (!guildId || !linkRole || !this.connected) return Promise.resolve();
+    if (!guildId || !linkRole || !this.connected) return Promise.resolve(null);
     // une à la fois : lier 50 comptes d'un coup ne doit pas déclencher la limite de Discord
-    this.roleQ = (this.roleQ || Promise.resolve()).then(() => this.rest(add ? 'PUT' : 'DELETE', `/guilds/${guildId}/members/${discordId}/roles/${linkRole}`)).catch(e => { this.lastError = 'Rôle « compte lié » : ' + e.message + ' (le bot doit avoir « Gérer les rôles » et être placé au-dessus du rôle).'; });
-    return this.roleQ;
+    const job = (this.roleQ || Promise.resolve()).then(() => this.rest(add ? 'PUT' : 'DELETE', `/guilds/${guildId}/members/${discordId}/roles/${linkRole}`)).then(() => 'ok', e => {
+      const why = this.roleWhy(e);
+      if (why !== 'notMember') { this.lastError = 'Rôle « compte lié » : ' + this.roleText(why) + '.'; this.logRoleError(why, e); }
+      return why;
+    });
+    this.roleQ = job.catch(() => {});
+    return job;
+  }
+  // tous les comptes déjà liés reçoivent le rôle (au démarrage, quand le rôle change, ou avec le bouton)
+  async syncRoles(by = 'serveur') {
+    if (!this.cfg.guildId || !this.cfg.linkRole) fail('Indique d\'abord l\'ID du serveur Discord et l\'ID du rôle « compte lié ».');
+    if (!this.connected) fail('Le bot n\'est pas connecté à Discord.');
+    if (this.roleSync?.running) return this.roleSync;
+    const ids = []; for (const u of Object.values(this.A.data.users)) for (const l of linksOf(u)) ids.push(l.id);
+    const st = this.roleSync = { running: true, total: ids.length, ok: 0, notMember: 0, denied: 0, noRole: 0, other: 0, at: Date.now(), by };
+    for (const id of ids) {
+      const r = await this.setRole(id, true); st[r || 'other']++;
+      if (st.denied >= 3 || st.noRole >= 1) break; // inutile d'insister : c'est un problème de réglage
+    }
+    st.running = false; st.done = Date.now();
+    this.ctx.admin.log('systeme', `Bot Discord : rôle « compte lié » : ${st.ok} donné(s)${st.notMember ? `, ${st.notMember} pas sur le serveur` : ''}${st.denied ? ', refusé par Discord (permissions)' : ''}${st.noRole ? ', rôle introuvable' : ''}`);
+    return st;
+  }
+  // diagnostic : le bot peut-il donner ce rôle ?
+  async checkRole() {
+    const { guildId, linkRole } = this.cfg;
+    if (!guildId || !linkRole) return { ok: false, problems: ['ID du serveur ou du rôle manquant.'] };
+    if (!this.connected || !this.user?.id) return { ok: false, problems: ['Bot non connecté.'] };
+    const problems = [];
+    try {
+      const [roles, me] = await Promise.all([this.rest('GET', `/guilds/${guildId}/roles`), this.rest('GET', `/guilds/${guildId}/members/${this.user.id}`)]);
+      const role = roles.find(r => r.id === linkRole);
+      const mine = roles.filter(r => r.id === guildId || (me.roles || []).includes(r.id));
+      const perms = mine.reduce((a, r) => a | BigInt(r.permissions || '0'), 0n);
+      const top = Math.max(0, ...roles.filter(r => (me.roles || []).includes(r.id)).map(r => r.position));
+      if (!role) problems.push('Le rôle « compte lié » n\'existe pas sur ce serveur : recopie son ID (Paramètres du serveur → Rôles → clic droit → Copier l\'identifiant).');
+      if (!(perms & 8n) && !(perms & 0x10000000n)) problems.push('Le bot n\'a pas la permission « Gérer les rôles » : donne-la à son rôle (Paramètres du serveur → Rôles → rôle du bot).');
+      if (role && role.position >= top) problems.push(`Le rôle du bot est EN DESSOUS du rôle « ${role.name} » : dans Paramètres du serveur → Rôles, glisse le rôle du bot au-dessus.`);
+      if (role?.managed) problems.push(`« ${role.name} » est un rôle géré par une intégration : choisis un rôle normal.`);
+      this.roleCheck = { ok: !problems.length, problems, roleName: role?.name || null, at: Date.now() };
+    } catch (e) { this.roleCheck = { ok: false, problems: ['Vérification impossible : ' + String(e.message).slice(0, 120)], at: Date.now() }; }
+    return this.roleCheck;
   }
 
   // ======================= interactions =======================

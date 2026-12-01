@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.76.1",
+    "date": "2026-12-01",
+    "title": "Discord : rôle « compte lié » corrigé",
+    "items": [
+      "Le rôle Discord « compte lié » est maintenant donné aussi aux comptes liés avant sa configuration, et redonné quand un membre lié revient sur le serveur."
+    ]
+  },
+  {
     "version": "1.76.0",
     "date": "2026-12-01",
     "title": "Le jeu tourne mieux sur les PC modestes",

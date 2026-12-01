@@ -192,6 +192,7 @@ function discordBotCard(d) {
       <dt>Commandes</dt><dd>${d.commands}${d.guildId ? ' · sur ton serveur Discord (immédiat)' : ' · partout (jusqu\'à 1 h la première fois)'}</dd>
       ${d.cleaned ? `<dt>Doublons supprimés</dt><dd>${d.cleaned} anciennes commandes (ancien bot)</dd>` : ''}
       <dt>Comptes liés</dt><dd>${d.linked}</dd><dt>Commandes traitées</dt><dd>${d.handled} depuis le démarrage</dd>
+      ${d.linkRole ? `<dt>Rôle « compte lié »</dt><dd>${d.roleCheck ? (d.roleCheck.ok ? `<span class="badge ok">OK</span>${d.roleCheck.roleName ? ' · ' + h(d.roleCheck.roleName) : ''}` : `<span class="badge danger">à corriger</span><ul class="small" style="margin:4px 0 0 16px">${d.roleCheck.problems.map(x => `<li>${h(x)}</li>`).join('')}</ul>`) : '<span class="muted">pas encore vérifié</span>'}${d.roleSync ? `<div class="small muted">${d.roleSync.running ? 'En cours…' : 'Dernière distribution'} : ${d.roleSync.ok}/${d.roleSync.total} donné(s)${d.roleSync.notMember ? `, ${d.roleSync.notMember} pas sur le serveur` : ''}${d.roleSync.denied ? ', refusé par Discord' : ''}</div>` : ''}<div style="margin-top:6px"><button class="btn small" data-act="dbotRoles">Vérifier et donner le rôle à tous les comptes liés</button></div></dd>` : ''}
       ${d.lastError ? `<dt>Dernière erreur</dt><dd style="color:#ff8a8a">${h(d.lastError)}</dd>` : ''}</dl>
     <div class="field"><label>Jeton du bot</label><input id="dbot-token" type="password" maxlength="120" autocomplete="off" placeholder="${d.tokenSet ? 'laisser vide pour garder le jeton actuel' : 'Developer Portal → ton application → Bot → Reset Token'}"><div class="help">Collé ici seulement, jamais affiché ensuite. Ne le donne à personne (ni dans un chat).</div></div>
     <div class="row"><div class="field"><label>ID du serveur Discord (guilde)</label><input id="dbot-guild" value="${h(d.guildId || '')}" maxlength="22" placeholder="clic droit sur le serveur → Copier l'identifiant"><div class="help">Recommandé : les commandes apparaissent tout de suite sur ce serveur.</div></div>
@@ -1306,6 +1307,15 @@ const ACT = {
   async dbotReconnect() { if (await act('discordbot/reconnect', {}, 'Reconnexion…')) setTimeout(() => refresh(true), 4000); },
   async dbotClear() { if (await confirmBox('Retirer le jeton ? Le bot se déconnecte.', { ok: 'Retirer', danger: true })) await act('discordbot/save', { clearToken: true }, 'Jeton retiré'); },
   goDiscord() { show('discord'); },
+  async dbotRoles() {
+    toast('Vérification du rôle…');
+    try {
+      const r = await api('discordbot/roles/sync', {});
+      if (!r.check.ok) await modal({ title: 'Le rôle ne peut pas être donné', body: `<ul>${r.check.problems.map(x => `<li>${h(x)}</li>`).join('')}</ul><p class="muted small">Corrige ça dans Discord, puis reclique sur le bouton.</p>`, ok: 'OK', noCancel: true });
+      else toast(`Rôle donné à ${r.sync.ok} compte(s)${r.sync.notMember ? ` · ${r.sync.notMember} pas sur ton serveur Discord` : ''}`);
+      await refresh(true);
+    } catch (e) { toast(e.message, true); }
+  },
   async dcSearch() {
     const q = $('dc-s').value.trim();
     try { const r = await api('discordbot/search?q=' + encodeURIComponent(q)); S.dcSearch = r; S.dcSearchQ = q; render(); } catch (e) { toast(e.message, true); }
