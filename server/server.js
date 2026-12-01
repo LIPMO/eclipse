@@ -27,7 +27,7 @@ import { MAP_ORDER, mapsForMode } from '../shared/maps.js';
 import { Creators } from './creators.js';
 import { createBotApi } from './botapi.js';
 import { DiscordBot } from './discord.js';
-import { addPassXp, buyPremium, passView } from './pass.js';
+import { addPassXp, buyPremium, passView, claim as passClaim, claimAll as passClaimAll } from './pass.js';
 const passId = () => `c${admin.state.season.chapter || 1}s${admin.state.season.n}`; // pass de combat de la saison en cours (1.77)
 import { publicCard } from './progression.js';
 
@@ -489,7 +489,7 @@ function startMatch(r) {
         if (!u) { if (c) send(c.id, { type: 'matchSummary', guest: true }); continue; }
         const sum = accounts.applyResult(u, res, { mul, eloDelta: eloDeltas[res.id] ?? null });
         const pr = addPassXp(u, passId(), (sum.xp || 0) + (sum.questXp || 0)); accounts.save();
-        if (c) send(c.id, { type: 'pass', pass: passView(u, passId()), got: pr.got, gained: (sum.xp || 0) + (sum.questXp || 0) });
+        if (c) send(c.id, { type: 'pass', pass: passView(u, passId()), got: pr.got, gained: (sum.xp || 0) + (sum.questXp || 0), xpBefore: pr.xpBefore, newTiers: pr.newTiers, afterMatch: true });
         clans.onMatch(u, (sum.xp || 0) + (sum.questXp || 0), res);
         if (c) c.lastMatch = { t: Date.now(), accounts: new Set(res.others || []), done: new Set() };
         admin.economy('earn', sum.eclatsTotal);
@@ -815,6 +815,16 @@ function handleLobby(c, msg) {
       if (r2.error) { send(c.id, { type: 'error', text: r2.error }); break; }
       accounts.save(); admin.economy('spend', 950); admin.log('compte', `${u.name} achète le pass premium (${passId()})`);
       send(c.id, { type: 'pass', pass: passView(u, passId()), got: r2.got, bought: true });
+      send(c.id, { type: 'profile', profile: accounts.publicProfile(u) });
+      break;
+    }
+    case 'passClaim': case 'passClaimAll': { // 1.79 : réclamer les récompenses du pass
+      const u = c.account && accounts.get(c.account); if (!u) break;
+      const r2 = msg.type === 'passClaimAll' ? passClaimAll(u, passId()) : passClaim(u, passId(), msg.tier, msg.track === 'prem' ? 'prem' : 'free');
+      if (r2.error) { send(c.id, { type: 'error', text: r2.error }); break; }
+      accounts.save();
+      const earned = r2.got.reduce((a, g) => a + (g.type === 'eclats' ? g.amount : g.dupe || 0), 0); if (earned) admin.economy('earn', earned);
+      send(c.id, { type: 'pass', pass: passView(u, passId()), got: r2.got, claimed: true });
       send(c.id, { type: 'profile', profile: accounts.publicProfile(u) });
       break;
     }

@@ -553,7 +553,12 @@ async function playSeasonIntro(force = false) {
   createIntro(info, { features, cue: k => { try { SFX.playCue(k); } catch { /* */ } } });
 }
 initPass(net);
-net.on('pass', m => { if (m.got?.length) notify({ kind: 'PASS DE COMBAT', text: passGotText(m.got), ms: 10000, cls: 'gold' }); if (m.bought) toast('★ Pass premium débloqué !'); });
+net.on('pass', m => {
+  if (m.afterMatch && m.newTiers?.length && !state.game) notify({ kind: 'PASS DE COMBAT', text: `Palier ${m.newTiers.at(-1)} atteint ! Réclame tes récompenses dans l'onglet PASS.`, ms: 10000, cls: 'gold', actions: [['Voir le pass', () => showTab('pass')]] });
+  if (!m.claimed && m.got?.length) notify({ kind: 'PASS DE COMBAT', text: passGotText(m.got), ms: 8000, cls: 'gold' }); // bonus après le palier 50
+  if (m.bought) toast('★ Pass premium débloqué ! Tes récompenses premium sont à réclamer.', 5000);
+});
+addEventListener('eclipse:openpass', () => { if (state.game) { try { state.game.leave(); } catch { /* */ } } setTimeout(() => showTab('pass'), 600); });
 net.on('seasonal', m => { applySeasonal(m); lobby.sig = null; try { renderLobby(); } catch { /* salon pas encore prêt */ } setTimeout(() => playSeasonIntro(false), 900); });
 window.__showLoading = showLoading; // aperçu de l'écran de chargement (captures de test)
 addEventListener('eclipse:intro', e => playSeasonIntro(!!e.detail?.force));

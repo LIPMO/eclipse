@@ -1638,3 +1638,33 @@ body.ev-on .season-badge { border-color: var(--ev1); color: var(--ev1); }
 #lobby > .season-banner .sb-intro { padding: 4px 8px; font-size: 11px; align-self: center; }
 @media (max-width: 900px) { #lobby > .season-banner { top: 52px; right: 8px; left: 8px; max-width: none; } #lobby > .season-banner .sb-intro { display: none; } }
 #lobby > .season-banner .sb-bonus, .sb-bonus { white-space: nowrap; display: inline-block; vertical-align: 1px; }
+
+/* ===== 1.79 : réclamer les récompenses du pass, écran de fin, fenêtre des récompenses ===== */
+.pr.can { border-color: #ffd166 !important; box-shadow: 0 0 0 1px #ffd166, 0 0 18px rgba(255,209,102,.35); animation: prGlow 1.6s ease-in-out infinite; }
+@keyframes prGlow { 50% { box-shadow: 0 0 0 1px #ffd166, 0 0 26px rgba(255,209,102,.6); } }
+.pr-claim { position: absolute; left: 6px; right: 6px; bottom: 6px; padding: 4px 0; border: 0; border-radius: 4px; background: linear-gradient(90deg, #ffd166, #ff9f1c); color: #1a1205; font-family: var(--head); font-weight: 800; font-size: 11px; letter-spacing: .08em; cursor: pointer; }
+.pr-claim:hover { filter: brightness(1.1); } .pr.can .pr-s { display: none; }
+.pass-claimall { margin-top: 10px; width: 100%; background: linear-gradient(90deg, #ffd166, #ff9f1c) !important; color: #1a1205 !important; font-weight: 800; animation: prGlow 1.6s ease-in-out infinite; }
+.pass-reveal { position: fixed; inset: 0; z-index: 9500; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle, rgba(40,20,70,.85), rgba(0,0,0,.92)); opacity: 0; transition: opacity .3s; }
+.pass-reveal.show { opacity: 1; } .pass-reveal.out { opacity: 0; }
+.rv-in { text-align: center; max-width: min(92vw, 900px); }
+.rv-t { font-family: var(--head); font-size: clamp(24px, 4vw, 42px); letter-spacing: .2em; color: #ffd166; text-shadow: 0 0 24px rgba(255,209,102,.6); margin-bottom: 20px; }
+.rv-cards { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; margin-bottom: 20px; }
+.rv-card { width: 140px; padding: 14px 10px; border-radius: 8px; background: linear-gradient(180deg, rgba(255,255,255,.1), rgba(255,255,255,.03)); border: 1px solid rgba(255,255,255,.2); display: flex; flex-direction: column; align-items: center; gap: 4px; animation: rvIn .5s cubic-bezier(.2,1.4,.4,1) both; }
+.rv-card.prem { border-color: #ffd166; background: linear-gradient(180deg, rgba(255,209,102,.18), rgba(255,255,255,.03)); }
+@keyframes rvIn { from { opacity: 0; transform: translateY(30px) scale(.6) rotateY(90deg); } to { opacity: 1; transform: none; } }
+.rv-tier { font-family: var(--head); font-size: 11px; letter-spacing: .14em; color: var(--muted); }
+.pe { margin-top: 10px; padding: 12px 14px; border-radius: 8px; border: 1px solid rgba(255,209,102,.35); background: linear-gradient(110deg, rgba(255,209,102,.1), rgba(10,12,24,.6)); }
+.pe-head { display: flex; justify-content: space-between; font-family: var(--head); letter-spacing: .12em; font-size: 14px; } .pe-xp { color: #ffd166; }
+.pe-row { display: flex; align-items: center; gap: 14px; margin-top: 8px; }
+.pe-tier { text-align: center; min-width: 64px; } .pe-tier b { display: block; font-family: var(--head); font-size: 40px; line-height: 1; color: #ffd166; text-shadow: 0 0 16px rgba(255,209,102,.5); } .pe-tier small { font-size: 10px; letter-spacing: .2em; color: var(--muted); }
+.pe-tier.pop b { animation: pePop .5s ease-out; } @keyframes pePop { 0% { transform: scale(1); } 40% { transform: scale(1.6); color: #fff; } 100% { transform: scale(1); } }
+.pe-bar { position: relative; flex: 1; height: 18px; border-radius: 9px; background: rgba(255,255,255,.08); overflow: hidden; }
+.pe-bar i { position: absolute; inset: 0 auto 0 0; width: 0; background: linear-gradient(90deg, var(--se1, #a259ff), #ffd166); box-shadow: 0 0 12px rgba(255,209,102,.6); }
+.pe-txt { position: relative; z-index: 1; display: block; text-align: center; font-size: 12px; line-height: 18px; font-family: var(--head); letter-spacing: .06em; }
+.pe-rewards { display: flex; gap: 10px; overflow-x: auto; margin-top: 10px; } .pe-rewards:empty { display: none; }
+.pe-card { flex: 0 0 auto; text-align: center; animation: rvIn .5s cubic-bezier(.2,1.4,.4,1) both; } .pe-two { display: flex; gap: 6px; margin-top: 4px; }
+.pe-two .pr { width: 104px; min-height: 96px; padding: 8px 6px; animation: none; }
+.pe-actions { display: flex; gap: 10px; margin-top: 10px; justify-content: flex-end; }
+.pe-claim { background: linear-gradient(90deg, #ffd166, #ff9f1c) !important; color: #1a1205 !important; font-weight: 800; }
+.pe.done .pe-claim:not([disabled]) { animation: prGlow 1.6s ease-in-out infinite; }

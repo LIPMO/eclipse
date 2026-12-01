@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.79.0",
+    "date": "2026-12-01",
+    "title": "Pass de combat : réclame tes récompenses",
+    "items": [
+      "Les récompenses du pass se réclament : clique sur « RÉCLAMER » sous chaque palier atteint, ou sur « TOUT RÉCLAMER ». Une fenêtre te montre ce que tu as gagné.",
+      "À la fin de chaque partie, le pass se remplit sous tes yeux : la barre avance, les paliers montent et les récompenses débloquées apparaissent, avec un bouton pour les réclamer tout de suite.",
+      "La pastille sur l’onglet PASS indique combien de récompenses t’attendent."
+    ]
+  },
+  {
     "version": "1.78.0",
     "date": "2026-12-01",
     "title": "Barre d’onglets défilante et finitions",
