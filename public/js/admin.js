@@ -783,6 +783,36 @@ const VIEWS = {
       const s2 = $('dc-s'); if (s2) s2.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); ACT.dcSearch(); } };
     },
   },
+  events: {
+    title: 'Saisons & événements', live: false,
+    async load() { S.sea = await api('seasonal'); },
+    render() {
+      const o = S.sea, s = o.season, ov = o.overrides || {};
+      const fmt = t => new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
+      const y = new Date().getFullYear(), asDate = md => md ? `${y}-${md}` : '';
+      const act = o.events.map(e => `<span class="badge ok">${h(e.emoji)} ${h(e.name)} · jusqu'au ${fmt(e.end - 1)}${e.forced ? ' (test)' : ''}</span>`).join(' ') || '<span class="muted">aucun</span>';
+      const up = o.upcoming.map(e => `${h(e.emoji)} ${h(e.name)} le ${fmt(e.start + 3600000)}`).join(' · ') || '—';
+      const row = d => { const v = ov[d.id] || {}, on = v.on ?? !d.custom;
+        return `<tr data-ev="${d.id}"><td><label class="check" style="margin:0"><input type="checkbox" data-f="on" ${on ? 'checked' : ''}> <b>${h(d.emoji)} ${h(d.name)}</b></label>${d.custom ? `<div class="row" style="margin-top:4px"><input data-f="name" placeholder="Nom" value="${h(v.name || '')}" maxlength="30" style="width:150px"><input data-f="emoji" placeholder="⭐" value="${h(v.emoji || '')}" maxlength="4" style="width:50px"><input data-f="greet" placeholder="Message aux joueurs" value="${h(v.greet || '')}" maxlength="160" style="width:260px"></div>` : ''}</td>
+          <td><input type="date" data-f="start" value="${asDate(v.start || d.start)}" ${d.easter && !v.start ? `title="Calculé chaque année d'après Pâques (${d.easter[0]} à ${d.easter[1]} jours)"` : ''}></td><td><input type="date" data-f="end" value="${asDate(v.end || d.end)}"></td>
+          <td><input type="number" data-f="xp" min="1" max="3" step="0.05" value="${v.xp ?? d.xp}" style="width:70px"></td><td><input type="number" data-f="eclats" min="1" max="3" step="0.05" value="${v.eclats ?? d.eclats}" style="width:70px"></td></tr>`; };
+      return `<div class="grid cols-2">
+        <div class="card"><h3>Saison en cours</h3>
+          <p class="muted small">Affichée dans le menu, sur l'écran de chargement et dans l'intro animée. Le changement de saison classée (récompenses de rang) se fait dans « Progression & saisons ».</p>
+          <div class="row"><div class="field"><label>Chapitre</label><input type="number" id="se-ch" min="1" max="99" value="${s.chapter}" style="width:90px"></div><div class="field"><label>Saison</label><input value="${s.n}" disabled style="width:70px"></div><div class="field grow"><label>Nom</label><input id="se-name" maxlength="40" value="${h(s.name)}"></div></div>
+          <div class="row"><div class="field"><label>Thème visuel</label><select id="se-theme">${Object.entries(o.themes).map(([k, n]) => `<option value="${k}" ${s.theme === k ? 'selected' : ''}>${h(n)}</option>`).join('')}</select></div><div class="field"><label>Fin prévue (facultatif)</label><input type="date" id="se-end" value="${s.endsAt ? new Date(s.endsAt).toISOString().slice(0, 10) : ''}"></div></div>
+          <div class="field"><label>Accroche</label><input id="se-tag" maxlength="120" value="${h(s.tagline)}" placeholder="ex. La nuit tombe sur Bellevue…"></div>
+          <div class="field"><label>Nouveautés montrées dans l'intro (une par ligne, 4 maximum)</label><textarea id="se-feat" rows="4" placeholder="Vide = les dernières notes de mise à jour">${h((s.features || []).join('\n'))}</textarea></div>
+          <div class="row"><button class="btn primary" data-act="seSave">Enregistrer</button><button class="btn" data-act="seIntro">Rejouer l'intro pour tout le monde</button></div></div>
+        <div class="card"><h3>Événements saisonniers</h3>
+          <p>En cours : ${act}</p><p class="muted small">Prochains : ${up}</p>
+          <div class="field"><label>Tester un événement maintenant (forcé pour tout le monde)</label><select id="ev-force"><option value="">— aucun (calendrier normal) —</option>${o.defs.map(d => `<option value="${d.id}" ${o.force === d.id ? 'selected' : ''}>${h(d.emoji)} ${h(d.name)}</option>`).join('')}</select></div>
+          <p class="muted small">Chaque événement revient chaque année aux mêmes dates (l'année des dates est ignorée). Bonus multipliés aux autres bonus. Les joueurs connectés voient le changement tout de suite.</p></div>
+      </div>
+      <div class="card"><h3>Calendrier</h3><div style="overflow:auto"><table><thead><tr><th>Événement</th><th>Début</th><th>Fin</th><th>XP ×</th><th>Éclats ×</th></tr></thead><tbody>${o.defs.map(row).join('')}</tbody></table></div>
+        <div class="row" style="margin-top:10px"><button class="btn primary" data-act="evSave">Enregistrer le calendrier</button></div></div>`;
+    },
+  },
   polls: {
     title: 'Sondage du jour', live: false,
     async load() { S.polls = await api('polls'); },
@@ -1150,6 +1180,19 @@ const ACT = {
   matchMode: d => { S.matchMode = d.v; show('matches'); },
   exportMatches: () => download('export/matches', 'eclipse-parties.csv'),
   lbKind: d => { S.lbKind = d.v; refresh(); },
+  async seSave(_, __, replayIntro = false) {
+    const end = $('se-end').value;
+    const r = await act('season/edit', { chapter: Number($('se-ch').value), name: $('se-name').value, theme: $('se-theme').value, tagline: $('se-tag').value, features: $('se-feat').value.split('\n').map(x => x.trim()).filter(Boolean), endsAt: end ? new Date(end + 'T23:00:00').getTime() : 0, replayIntro }, replayIntro ? 'Intro rejouée pour tout le monde' : 'Saison enregistrée');
+    if (r) { S.sea = { ...S.sea, ...r }; render(); }
+  },
+  async seIntro() { if (await confirmBox('Rejouer l\'intro de la saison pour tous les joueurs (à leur prochaine visite du menu) ?', { ok: 'Rejouer', danger: false })) ACT.seSave(null, null, true); },
+  async evSave() {
+    const events = {};
+    document.querySelectorAll('[data-ev]').forEach(tr => { const g = f => tr.querySelector(`[data-f="${f}"]`); const md = v => (v ? v.slice(5) : undefined);
+      events[tr.dataset.ev] = { on: g('on').checked, start: md(g('start').value), end: md(g('end').value), xp: Number(g('xp').value), eclats: Number(g('eclats').value), name: g('name')?.value, emoji: g('emoji')?.value, greet: g('greet')?.value }; });
+    const r = await act('seasonal/events', { events, force: $('ev-force').value }, 'Calendrier enregistré');
+    if (r) { S.sea = await api('seasonal'); render(); }
+  },
   async seasonNew() {
     const v = await modal({ title: 'Nouvelle saison', body: `<p>La saison <b>${h(S.seasons.season.name)}</b> se termine : les joueurs classés reçoivent leur récompense de rang, puis leur Elo est rapproché de 1 000 de moitié. Action définitive.</p>`, fields: [{ name: 'name', label: 'Nom de la nouvelle saison', value: `Saison ${S.seasons.season.n + 1}`, maxlength: 40 }, { name: 'rewards', label: 'Distribuer les récompenses de rang', type: 'checkbox', value: true }], ok: 'Lancer la nouvelle saison', danger: true });
     if (v) { const r = await act('season/new', { name: v.name, rewards: v.rewards }); if (r) toast(`${r.season.name} lancée · ${r.rewarded} joueur(s) récompensé(s)`); }
@@ -1412,7 +1455,7 @@ function render(full = true) {
   v.after?.();
 }
 async function show(view) {
-  if (!VIEWS[view] || ['announce', 'news', 'config', 'economy', 'polls'].includes(view) && lvl() < 2 || view === 'discord' && lvl() < 3) view = 'dashboard';
+  if (!VIEWS[view] || ['announce', 'news', 'config', 'economy', 'polls', 'events'].includes(view) && lvl() < 2 || view === 'discord' && lvl() < 3) view = 'dashboard';
   S.view = view;
   document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('active', a.dataset.view === view));
   $('title').textContent = VIEWS[view].title;

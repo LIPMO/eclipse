@@ -291,3 +291,12 @@ function playCustom(slot, rate = 1) {
   s.start(); s.stop(ctx.currentTime + Math.min(3, custom[slot].duration / rate)); // 3 s au plus
   return true;
 }
+// 1.77 : sons de l'intro de saison (synthétisés, aucun fichier)
+export function playCue(kind) {
+  if (!ctx) return; const t = ctx.currentTime, o = master;
+  if (kind === 'boom') { tone(o, t, 1.4, 72, 36, 'sine', 0.8); noise(o, t, 0.7, 160, 0.7, 'lowpass', 0.45); }
+  else if (kind === 'whoosh') noise(o, t, 0.5, 1300, 0.8, 'bandpass', 0.3, 2);
+  else if (kind === 'hit') { tone(o, t, 0.4, 220, 110, 'triangle', 0.35); noise(o, t, 0.18, 2600, 1, 'highpass', 0.2); }
+  else if (kind === 'chime') [880, 1320, 1760].forEach((f, i) => tone(o, t + i * 0.09, 0.7, f, f, 'sine', 0.15));
+  else if (kind === 'rise') tone(o, t, 1.5, 160, 880, 'sawtooth', 0.08);
+}

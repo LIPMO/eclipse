@@ -52,6 +52,7 @@
     <div class="logo"><span class="logo-dot"></span>ECLIPSE</div>
     <nav class="nav">
       <button data-tab="play" class="active">JOUER</button>
+      <button data-tab="pass" class="nav-pass">PASS</button>
       <button data-tab="agents">AGENTS</button>
       <button data-tab="collection">COLLECTION</button>
       <button data-tab="shop">BOUTIQUE<b class="nav-badge" id="shop-badge"></b></button>
@@ -60,7 +61,7 @@
       <button data-tab="friends">AMIS<b class="nav-badge" id="friends-badge"></b></button>
       <button data-tab="clan">CLAN<b class="nav-badge" id="clan-badge"></b></button>
       <button data-tab="tournaments">TOURNOIS<b class="nav-badge" id="tour-badge"></b></button>
-      <button data-tab="settings">PARAMÈTRES</button>
+      <button data-tab="settings" class="nav-gear" title="Paramètres" aria-label="Paramètres">⚙</button>
     </nav>
     <div class="profile">
       <div class="lvl-badge hidden" id="lvl-badge" title="Niveau et expérience"><b id="lvl-n">1</b><div><i id="lvl-fill"></i></div></div>
@@ -254,6 +255,7 @@
   </section>
 
   <!-- BOUTIQUE DU JOUR (1.23) -->
+  <section id="tab-pass" class="tab"><div id="pass-root" class="pass-root"></div></section>
   <section id="tab-shop" class="tab"><div id="shop-root" class="shop-root"></div></section>
 
   <!-- COLLECTION -->

@@ -1,5 +1,18 @@
 [
   {
+    "version": "1.77.0",
+    "date": "2026-12-01",
+    "title": "Pass de combat, événements saisonniers et intro de saison",
+    "items": [
+      "Nouvel onglet PASS : le pass de combat de la saison, 50 paliers. Voie gratuite (Éclats et 10 skins) et voie premium débloquée avec des Éclats (11 skins rares en plus). Chaque partie fait avancer le pass.",
+      "Événements saisonniers toute l’année : Noël (dès le 12 décembre), Nouvel An, Épiphanie, Saint-Valentin, Carnaval, Pâques, Poisson d’avril, Fête de la musique, été, 14 Juillet, Halloween… Avec bonus d’XP et d’Éclats.",
+      "Pendant les événements : neige, confettis ou chauves-souris dans les menus et en partie, sapins et cadeaux ou citrouilles sur les cartes, feux d’artifice, et un chapeau pour chaque personnage (bonnet de Noël, chapeau de sorcière…).",
+      "Chapitres et saisons : une intro animée présente chaque nouvelle saison (elle se revoit depuis le menu JOUER).",
+      "Nouvel écran de chargement aux couleurs de la saison et de l’événement en cours.",
+      "Les paramètres sont maintenant sur la petite roue ⚙ en haut à droite. Nouvelles options : décor des événements, intro des saisons."
+    ]
+  },
+  {
     "version": "1.76.1",
     "date": "2026-12-01",
     "title": "Discord : rôle « compte lié » corrigé",

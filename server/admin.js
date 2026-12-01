@@ -7,6 +7,7 @@ import { SKINS, WEAPONS, ROUND, DUEL, AGENTS, SKINNABLE, isFfa } from '../shared
 import { MAP_INFO, mapsForMode } from '../shared/maps.js';
 import { QUESTS, QUEST_REWARD, TITLES, STAFF_TITLES, RANKS, rankOf, levelOf, levelInfo, ELO_START, REPORT_REASONS, ACHIEVEMENTS } from '../shared/progress.js';
 import { addXp, setLevel, ensureUser, titlesOf, rankFor, weekKey } from './progression.js';
+import { EVENTS, EVENT_ORDER, SEASON_THEMES, activeEvents, upcomingEvents } from '../shared/seasons.js';
 
 export const LEVEL = { player: 0, mod: 1, admin: 2, owner: 3 };
 const RAW = Symbol('raw');
@@ -151,7 +152,12 @@ export class Admin {
       trollLog: saved.trollLog || [], feedback: saved.feedback || [], poll: saved.poll || null, pollsHistory: saved.pollsHistory || [],
       // 1.22 : connecteur Claude (empreinte du jeton seulement)
       mcp: saved.mcp || null,
+      // 1.77 : événements saisonniers (dates et bonus réglables) et événement forcé pour tester
+      seasonEvents: saved.seasonEvents || {}, forceEvent: saved.forceEvent || '',
     };
+    // 1.77 : chapitre, thème, accroche et nouveautés de la saison (intro animée)
+    Object.assign(this.state.season, { chapter: 1, theme: 'eclipse', tagline: '', features: [], introId: '', ...this.state.season });
+    setInterval(() => this.checkSeasonal(), 60000).unref();
     this.clientErrors = []; this.slowSamples = 0; this.lastPerfAlert = 0; this.pendingRestart = null;
     this.logs = []; this.chat = []; this.seq = 1; this.errors = []; this.errCount = 0; this.chatStrikes = new Map();
     this.history = []; this.started = Date.now();
@@ -240,7 +246,26 @@ export class Admin {
   mul() {
     const c = this.state.config, ev = this.eventActive();
     const wd = new Date().getDay(), weekend = c.weekendXp && (wd === 0 || wd === 6);
-    return { xp: c.xpMul * (ev ? c.eventXpMul : 1) * (weekend ? 1.5 : 1), eclats: c.rewardMul * (ev ? c.eventEclatsMul : 1), quest: c.questMul ?? 1 };
+    const se = this.seasonalEvents()[0]; // événement saisonnier principal (1.77)
+    return { xp: c.xpMul * (ev ? c.eventXpMul : 1) * (weekend ? 1.5 : 1) * (se?.xp || 1), eclats: c.rewardMul * (ev ? c.eventEclatsMul : 1) * (se?.eclats || 1), quest: c.questMul ?? 1 };
+  }
+  // ---------- événements saisonniers et saison (1.77) ----------
+  seasonalEvents(now = Date.now()) { return activeEvents(this.state.seasonEvents || {}, now, this.state.forceEvent || ''); }
+  seasonalInfo() {
+    const s = this.state.season, th = SEASON_THEMES[s.theme] ? s.theme : 'eclipse';
+    return { season: { n: s.n, chapter: s.chapter || 1, name: s.name, theme: th, tagline: s.tagline || '', features: (s.features || []).slice(0, 6), introId: s.introId || `c${s.chapter || 1}s${s.n}`, autoIntro: !!s.introId, started: s.started, endsAt: s.endsAt || null },
+      events: this.seasonalEvents(), upcoming: upcomingEvents(this.state.seasonEvents || {}) };
+  }
+  pushSeasonal() { const info = this.seasonalInfo(); for (const c of this.onlineClients()) this.ctx.send(c.id, { type: 'seasonal', ...info }); }
+  // toutes les minutes : un événement commence ou se termine → tout le monde est prévenu
+  checkSeasonal() {
+    const key = this.seasonalEvents().map(e => e.id).join(',');
+    if (this.seasonalKey !== undefined && key !== this.seasonalKey) {
+      this.pushSeasonal();
+      const ev = this.seasonalEvents()[0];
+      if (ev) { this.log('admin', `Événement saisonnier : ${ev.name} commence`); for (const c of this.onlineClients()) this.ctx.send(c.id, { type: 'system', kind: 'broadcast', from: 'ECLIPSE', text: `${ev.emoji} ${ev.name} commence ! ${ev.greet}` }); }
+    }
+    this.seasonalKey = key;
   }
   economy(kind, v) {
     const st = this.state.stats, d = today();
@@ -1414,6 +1439,39 @@ const ACTIONS = {
     const dist = RANKS.map(r => ({ key: r.id, label: r.name, value: users.filter(u => u.seasonDuels > 0 && rankOf(u.elo).id === r.id).length }));
     return { season: this.state.season, history: this.state.seasonsHistory, distribution: dist, ranks: RANKS };
   } },
+  seasonal: { level: 2, fn() {
+    return { ...this.seasonalInfo(), overrides: this.state.seasonEvents || {}, force: this.state.forceEvent || '', themes: Object.fromEntries(Object.entries(SEASON_THEMES).map(([k, t]) => [k, t.name])),
+      defs: EVENT_ORDER.map(id => { const d = EVENTS[id]; return { id, name: d.name, emoji: d.emoji, start: d.start || null, end: d.end || null, easter: d.easter || null, xp: d.xp, eclats: d.eclats, custom: !!d.custom, greet: d.greet }; }) };
+  } },
+  'seasonal/events': { level: 2, post: true, label: 'Événements saisonniers modifiés', fn({ body }) {
+    const md = v => (/^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(String(v || '')) ? String(v) : null);
+    const out = {};
+    for (const id of EVENT_ORDER) {
+      const o = body.events?.[id]; if (!o || typeof o !== 'object') continue;
+      const r = { on: !!o.on };
+      if (md(o.start)) r.start = md(o.start); if (md(o.end)) r.end = md(o.end);
+      if (o.xp != null) r.xp = Math.max(1, Math.min(3, Math.round(Number(o.xp) * 100) / 100 || 1));
+      if (o.eclats != null) r.eclats = Math.max(1, Math.min(3, Math.round(Number(o.eclats) * 100) / 100 || 1));
+      if (EVENTS[id].custom) { r.name = str(o.name, 30) || EVENTS[id].name; r.emoji = str(o.emoji, 4) || '⭐'; r.greet = str(o.greet, 160) || EVENTS[id].greet; }
+      out[id] = r;
+    }
+    this.state.seasonEvents = out;
+    this.state.forceEvent = EVENTS[body.force] ? body.force : '';
+    this.save(); this.pushSeasonal(); this.seasonalKey = this.seasonalEvents().map(e => e.id).join(',');
+    return { ...this.seasonalInfo(), _detail: (this.state.forceEvent ? `test : ${EVENTS[this.state.forceEvent].name}, ` : '') + `actifs : ${this.seasonalEvents().map(e => e.name).join(', ') || 'aucun'}` };
+  } },
+  'season/edit': { level: 2, post: true, label: 'Saison modifiée (affichage)', fn({ body }) {
+    const s = this.state.season;
+    if (body.chapter != null) s.chapter = int(body.chapter, 1, 99);
+    if (body.name) s.name = str(body.name, 40);
+    if (SEASON_THEMES[body.theme]) s.theme = body.theme;
+    if (body.tagline != null) s.tagline = str(body.tagline, 120);
+    if (Array.isArray(body.features)) s.features = body.features.map(f => str(f, 90)).filter(Boolean).slice(0, 6);
+    if (body.endsAt !== undefined) s.endsAt = Number(body.endsAt) > Date.now() ? Number(body.endsAt) : null;
+    if (body.replayIntro) s.introId = `c${s.chapter}s${s.n}-${Date.now().toString(36)}`;
+    this.save(); this.pushSeasonal();
+    return { ...this.seasonalInfo(), _detail: `Chapitre ${s.chapter} · ${s.name}${body.replayIntro ? ' (intro rejouée pour tous)' : ''}` };
+  } },
   'season/new': { level: 2, post: true, label: 'Nouvelle saison', fn({ body }) {
     const A = this.ctx.accounts, old = this.state.season;
     const name = str(body.name, 40) || `Saison ${old.n + 1}`;
@@ -1433,7 +1491,9 @@ const ACTIONS = {
     }
     top.sort((a, b) => b.elo - a.elo);
     this.state.seasonsHistory.unshift({ ...old, ended: Date.now(), players: top.length, top: top.slice(0, 10), rewarded: total });
-    this.state.season = { n: old.n + 1, name, started: Date.now() };
+    const chapter = body.chapter ? int(body.chapter, 1, 99) : old.chapter || 1;
+    this.state.season = { n: old.n + 1, name, started: Date.now(), chapter, theme: SEASON_THEMES[body.theme] ? body.theme : old.theme || 'eclipse', tagline: str(body.tagline || '', 120), features: Array.isArray(body.features) ? body.features.map(f => str(f, 90)).filter(Boolean).slice(0, 6) : [], introId: `c${chapter}s${old.n + 1}` };
+    this.pushSeasonal();
     A.save(); this.save(); this.ctx.social.lbCache.clear();
     for (const c of this.onlineClients()) {
       this.ctx.send(c.id, { type: 'system', kind: 'broadcast', from: 'ECLIPSE', text: `${old.name} terminée ! Bienvenue dans la ${name}. Les récompenses de rang ont été distribuées.` });

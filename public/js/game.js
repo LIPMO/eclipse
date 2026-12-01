@@ -6,6 +6,8 @@ const MAP_NAMES = Object.fromEntries(Object.entries(MAP_INFO).map(([id, i]) => [
 import { FINISHERS, SKINS, WEAPONS, AGENTS, MOVE, PLAYER, ARMOR, ROUND, isFfa, isLastStand, BR, GUN_LADDER, KIT, WEAPON_RULES, customSummary, lossBonus, knifePower, recoilX, RECOIL_PATTERNS, INTERP_DELAY, reloadTime, partialShells, BASH, SCOPE_LEVELS } from '/shared/data.js';
 import { tr } from './i18n.js';
 import { indexBoxes, collideMove, overlaps, depenetrate, raycastBoxes, rayAABB, raySphere, hitboxes, dirFromAngles, norm, groundHeight } from '/shared/physics.js';
+import { buildEventDeco } from './eventdeco.js';
+import { currentEvent } from './seasonal.js';
 import { mergeByMaterial, setTextureQuality, envTexture, normalMapFor, buildWeapon, buildCharacter, setCharacterOpacity, animateSkins, agentIconHTML, drawMapPreview } from './models.js';
 import * as SFX from './audio.js';
 import { Fx, themeOf } from './fx.js';
@@ -172,6 +174,7 @@ export class Game {
     this.fx = new Fx(this); this.fx.build(); // effets visuels (1.34)
     try { this.decor = buildDecor(this.scene, this.map, { quality: ST().gfxPreset === 'low' || ST().quality === 'low' ? 'low' : 'high', softTex: this.softTex }); } catch (e) { console.warn('décor', e); } // 1.64
     try { if (ST().gfxPreset !== 'low' && ST().quality !== 'low' && ST().grass !== false) this.ground = buildGround(this.scene, this.map, { density: ST().gfxPreset === 'extreme' ? 1.6 : ['ultra'].includes(ST().gfxPreset) ? 1.2 : ST().gfxPreset === 'medium' ? 0.5 : 1 }); } catch (e) { console.warn('herbe', e); } // 1.70
+    try { const ev = currentEvent(); if (ev) this.evDeco = buildEventDeco(this.scene, this.map, ev, { low: ST().gfxPreset === 'low' || ST().quality === 'low' }); } catch (e) { console.warn('décor de l\'événement', e); } // 1.77
     this.setupBloom();
     this.initViewmodel();
     this.initHUD();
@@ -2802,6 +2805,7 @@ export class Game {
     this.fx?.update(dt, now);
     this.decor?.update(now, this);
     this.ground?.update(now);
+    this.evDeco?.update(dt, this.camera.position);
     for (const m of this.projMeshes.values()) {
       const tg = m.userData.target;
       if (!m.userData.knife && this.fx && (m.userData.trailT = (m.userData.trailT || 0) - dt) <= 0) { m.userData.trailT = 0.04; const lp = m.userData.lastTrail; if (!lp || m.position.distanceTo(lp) > 0.08) { this.fx.trail(m.position.toArray(), '#ffd9a0'); m.userData.lastTrail = m.position.clone(); } }
@@ -3788,6 +3792,7 @@ export class Game {
     if (this.destroyed) return;
     this.destroyed = true;
     cancelAnimationFrame(this.raf);
+    try { this.evDeco?.dispose(); } catch { /* */ }
     window.onbeforeunload = null;
     window.removeEventListener('keydown', this._kd);
     window.removeEventListener('keyup', this._ku);

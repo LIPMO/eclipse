@@ -27,6 +27,8 @@ import { MAP_ORDER, mapsForMode } from '../shared/maps.js';
 import { Creators } from './creators.js';
 import { createBotApi } from './botapi.js';
 import { DiscordBot } from './discord.js';
+import { addPassXp, buyPremium, passView } from './pass.js';
+const passId = () => `c${admin.state.season.chapter || 1}s${admin.state.season.n}`; // pass de combat de la saison en cours (1.77)
 import { publicCard } from './progression.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -486,6 +488,8 @@ function startMatch(r) {
         const u = res.account && accounts.get(res.account);
         if (!u) { if (c) send(c.id, { type: 'matchSummary', guest: true }); continue; }
         const sum = accounts.applyResult(u, res, { mul, eloDelta: eloDeltas[res.id] ?? null });
+        const pr = addPassXp(u, passId(), (sum.xp || 0) + (sum.questXp || 0)); accounts.save();
+        if (c) send(c.id, { type: 'pass', pass: passView(u, passId()), got: pr.got, gained: (sum.xp || 0) + (sum.questXp || 0) });
         clans.onMatch(u, (sum.xp || 0) + (sum.questXp || 0), res);
         if (c) c.lastMatch = { t: Date.now(), accounts: new Set(res.others || []), done: new Set() };
         admin.economy('earn', sum.eclatsTotal);
@@ -615,6 +619,7 @@ function handleLobby(c, msg) {
       c.skins = cleanSkins(msg.skins);
       c.prefAgent = msg.agent;
       send(c.id, { type: 'welcome', id: c.id, name, guest: true, motd: admin.state.config.motd, event: admin.eventInfo() });
+      send(c.id, { type: 'seasonal', ...admin.seasonalInfo() });
       admin.log('auth', `Invité connecté : ${name} (${c.ip})`);
       broadcastRooms();
       break;
@@ -650,6 +655,7 @@ function handleLobby(c, msg) {
       const bonus = admin.state.config.dailyBonus ? dailyLogin(res.user, admin.mul().eclats) : null;
       if (bonus) { accounts.save(); admin.economy('earn', bonus.eclats); }
       send(c.id, { type: 'welcome', id: c.id, name: c.name, guest: false, token: res.token, profile: accounts.publicProfile(res.user), motd: admin.state.config.motd, event: admin.eventInfo() });
+      send(c.id, { type: 'seasonal', ...admin.seasonalInfo() });
       if (bonus) send(c.id, { type: 'dailyBonus', ...bonus });
       admin.log('auth', `Connexion : ${c.name} (${c.ip})`);
       admin.onLogin(c, res.user);
@@ -797,6 +803,19 @@ function handleLobby(c, msg) {
       if (r) { const m = r.members.get(c.id); if (m) { m.outfits = c.outfits; if (r.match) r.match.updateMember(m); pushRoom(r); } }
       parties.push(parties.partyOf(c));
       send(c.id, { type: 'outfits', outfits: c.outfits });
+      break;
+    }
+    case 'passGet': { // pass de combat (1.77)
+      const u = c.account && accounts.get(c.account); if (!u) { send(c.id, { type: 'pass', pass: null }); break; }
+      send(c.id, { type: 'pass', pass: passView(u, passId()), got: [] }); break;
+    }
+    case 'passBuy': {
+      const u = c.account && accounts.get(c.account); if (!u) { send(c.id, { type: 'error', text: 'Crée un compte pour avoir le pass de combat.' }); break; }
+      const r2 = buyPremium(u, passId());
+      if (r2.error) { send(c.id, { type: 'error', text: r2.error }); break; }
+      accounts.save(); admin.economy('spend', 950); admin.log('compte', `${u.name} achète le pass premium (${passId()})`);
+      send(c.id, { type: 'pass', pass: passView(u, passId()), got: r2.got, bought: true });
+      send(c.id, { type: 'profile', profile: accounts.publicProfile(u) });
       break;
     }
     case 'setAgent': {

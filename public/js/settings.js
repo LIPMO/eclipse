@@ -143,6 +143,8 @@ const SECTIONS = [
     { k: 'brightness', t: 'range', label: 'Luminosité', min: 0.6, max: 1.6, step: 0.05, pct: true },
     { k: 'quality', t: 'select', label: 'Qualité graphique', opts: [['high', 'Haute (ombres)'], ['low', 'Basse (sans ombres)']], hint: 'Appliquée à la prochaine partie' },
     { k: 'ao', t: 'toggle', label: 'Occlusion ambiante (GTAO)', hint: 'Ombres de contact réalistes dans les coins, sous les objets et contre les murs (une partie de ce qu\'apporte le ray tracing). Gourmand : carte graphique récente conseillée.' },
+    { k: 'eventFx', t: 'toggle', label: 'Décor des événements (Noël, Halloween…)', hint: 'Neige, confettis, chapeaux des personnages, sapins et citrouilles sur les cartes pendant les événements. Appliqué à la prochaine partie.' },
+    { k: 'introAuto', t: 'toggle', label: 'Intro des nouvelles saisons', hint: 'Petite vidéo de présentation à l\'arrivée d\'une nouvelle saison (une seule fois). Elle se revoit depuis le bandeau du menu JOUER.' },
     { k: 'grass', t: 'toggle', label: 'Herbe et cailloux au sol', hint: 'Herbe qui bouge au vent sur les cartes vertes, cailloux sur le sable (ne cache jamais les joueurs). Appliqué à la prochaine partie' },
     { k: 'sunRays', t: 'toggle', label: 'Rayons de soleil', hint: 'La lumière du soleil diffuse entre les murs et les bâtiments (cartes de jour).' },
     { k: 'superRes', t: 'select', label: 'Super résolution', opts: [['off', 'Désactivée'], ['quality', 'Qualité (77 %)'], ['balanced', 'Équilibrée (67 %)'], ['perf', 'Performance (50 %)']], hint: 'L\'image est calculée en plus petit puis agrandie avec un filtre de netteté (même principe que le FSR 1 d\'AMD) : beaucoup plus de FPS, presque la même netteté. L\'arme reste en pleine résolution.' },

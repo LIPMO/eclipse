@@ -9,6 +9,9 @@ import { parseMap, MAP_INFO, mapsForMode } from '/shared/maps.js';
 import { masteryOf, BANNERS, TITLES, setKey } from '/shared/progress.js';
 import { buildWeapon, buildCharacter, KNIVES, agentIconHTML, drawMapPreview, animateSkins, skinSwatch } from './models.js';
 import * as SFX from './audio.js';
+import { applySeasonal, seasonal, seasonInfo, currentEvent, seasonLabel } from './seasonal.js';
+import { createIntro, paintThemeBg } from './intro.js';
+import { initPass, openPass, passGotText } from './pass.js';
 import { mountSettings, keyName, sanitizeSettings, applyPreset, loadCustomSounds, detectGpu } from './settings.js';
 import { initClans, openClanTab } from './clans.js';
 import { initTournaments, openTournamentsTab } from './tournaments.js';
@@ -48,6 +51,7 @@ function showTab(name) {
   if (name === 'agents') renderAgents();
   if (name === 'collection') renderCollection();
   if (name === 'shop') openShopTab();
+  if (name === 'pass') openPass(!!state.guest);
   if (name === 'settings') mountSettings($('settings-root'));
   if (name === 'play') { net.send('listRooms'); if (!state.guest) net.send('friends'); renderMeCard(); renderQuests(); renderEvent(); renderPartyBar(); renderLobby(); renderFriendsPlaying(state.friendsList); renderPlayCustom(); }
   if (name === 'profile') { net.send('myProfile'); renderProfile(); }
@@ -489,7 +493,10 @@ function showLoading(m) {
   const tip = Math.random() < 0.5 ? MODE_TIPS[m.mode] || pick(GEN_TIPS) : pick(GEN_TIPS);
   const keys = { q: 'abilityQ', e: 'abilityE', x: 'ult' };
   const mates = (m.players || []).filter(p => p.id !== m.you && !isFfa(m.mode) && me && p.team === me.team).length;
-  el.innerHTML = `<div class="ls-in" style="--ac:${a.color}">
+  const sz = seasonInfo(), ev = currentEvent();
+  el.innerHTML = `<canvas class="ls-bg"></canvas><div class="ls-season">${esc(seasonLabel(sz).split(' · ')[0].toUpperCase())}<b>${esc(seasonLabel(sz).split(' · ').slice(1).join(' · '))}</b></div>
+    ${ev ? `<div class="ls-evchip">${esc(ev.emoji)} ${esc(ev.name)}${ev.xp > 1 ? ` · XP ×${String(ev.xp).replace('.', ',')}` : ''}</div>` : ''}<div class="ls-brand">ECLIPSE</div>
+    <div class="ls-in" style="--ac:${a.color}">
     <div class="ls-map"><canvas id="ls-cv" width="360" height="260"></canvas><div class="ls-mn">${esc(info.name)}</div><div class="ls-ms">${esc(info.subtitle || '')} · ${MODE_LABEL[m.mode] || ''}${mates ? ` · ${mates + 1} joueurs dans ton équipe` : ''}</div></div>
     <div class="ls-ag"><div class="ls-ah">${agentIconHTML(a.id, 'lg')}<div><div class="ls-an">${esc(a.name)}</div><div class="ls-ar">${esc(a.role.toUpperCase())}</div></div></div>
       ${Object.entries(a.abilities).map(([k, ab]) => `<div class="ls-ab"><kbd>${esc(keyName(profile.settings.keys[keys[k]] || ''))}</kbd><div><b>${esc(ab.name)}</b>${k === 'x' ? ' <span class="gold small">ULTIME</span>' : ''}<div class="small muted">${esc(ab.desc)}</div></div></div>`).join('')}
@@ -499,6 +506,8 @@ function showLoading(m) {
     <div class="ls-bar"><i></i></div></div>`;
   try { drawMapPreview($('ls-cv'), parseMap(m.mapId)); } catch { /* aperçu indisponible */ }
   el.classList.remove('out'); el.classList.add('show');
+  // 1.77 : fond animé aux couleurs de la saison (et de l'événement en cours)
+  { const cv = el.querySelector('.ls-bg'), g = cv.getContext('2d'), t0 = performance.now(); const tick = now => { if (!el.classList.contains('show') || !cv.isConnected) return; const W = el.clientWidth, H = el.clientHeight; if (cv.width !== W) { cv.width = W; cv.height = H; } paintThemeBg(g, W, H, (now - t0) / 1000, sz.theme, ev); requestAnimationFrame(tick); }; requestAnimationFrame(tick); }
   clearTimeout(loadTimer);
   const hide = () => { el.classList.add('out'); clearTimeout(loadTimer); loadTimer = setTimeout(() => el.classList.remove('show', 'out'), 400); removeEventListener('keydown', hide); };
   loadTimer = setTimeout(hide, profile.settings.quickLoad ? 1200 : 3200);
@@ -525,6 +534,29 @@ net.on('welcome', m => {
   try { history.replaceState(null, '', location.pathname); } catch { /* */ }
 });
 net.on('watchNotice', m => toast(m.text, 5000));
+// 1.77 : saisons et événements saisonniers
+let introFeatures = null;
+async function introFeats() {
+  if (introFeatures) return introFeatures;
+  try { const n = await (await fetch('/api/news')).json(); introFeatures = (n?.[0]?.items || n?.news?.[0]?.items || []).map(x => x.replace(/\s*\(.*?\)\s*/g, ' ').split(/[.:!]/)[0].trim()).filter(x => x.length > 8).slice(0, 4).map(x => x.length > 80 ? x.slice(0, 78) + '…' : x); } catch { introFeatures = []; }
+  return introFeatures;
+}
+async function playSeasonIntro(force = false) {
+  const info = seasonal.info; if (!info || document.getElementById('season-intro') || (state.game && !force)) return;
+  const id = info.season.introId; let seen = ''; try { seen = localStorage.getItem('eclipse_intro_seen') || ''; } catch { /* */ }
+  if (!force && (seen === id || profile.settings.introAuto === false || !info.season.autoIntro)) return; // automatique seulement pour une saison lancée depuis la 1.77
+  try { localStorage.setItem('eclipse_intro_seen', id); } catch { /* */ }
+  const features = await introFeats();
+  try { SFX.initAudio(); } catch { /* */ }
+  createIntro(info, { features, cue: k => { try { SFX.playCue(k); } catch { /* */ } } });
+}
+initPass(net);
+net.on('pass', m => { if (m.got?.length) notify({ kind: 'PASS DE COMBAT', text: passGotText(m.got), ms: 10000, cls: 'gold' }); if (m.bought) toast('★ Pass premium débloqué !'); });
+net.on('seasonal', m => { applySeasonal(m); lobby.sig = null; try { renderLobby(); } catch { /* salon pas encore prêt */ } setTimeout(() => playSeasonIntro(false), 900); });
+window.__showLoading = showLoading; // aperçu de l'écran de chargement (captures de test)
+addEventListener('eclipse:intro', e => playSeasonIntro(!!e.detail?.force));
+// enregistrement de l'intro en vidéo (outil interne) : rendu image par image
+window.__eclipseIntro = async (info) => { const features = await introFeats(); return createIntro(info || seasonal.info, { features, capture: true }); };
 // retours des joueurs et sondage du jour (1.15)
 net.on('feedbackOk', m => toast(m.kind === 'bug' ? '🐞 Merci ! Ton signalement a été envoyé à l\'équipe.' : '💡 Merci ! Ton idée a été envoyée à l\'équipe.', 4500));
 net.on('poll', m => { state.poll = m.poll; renderPoll(); });
