@@ -48,6 +48,8 @@ function showTab(name) {
   state.tab = name;
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.id === 'tab-' + name));
   document.querySelectorAll('.nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === name || (name === 'room' && b.dataset.tab === 'play')));
+  document.getElementById('gear-btn')?.classList.toggle('active', name === 'settings');
+  requestAnimationFrame(() => { const a = document.querySelector('#menu .nav button.active'), nav = a?.parentElement; if (a && nav) nav.scrollTo({ left: Math.max(0, a.offsetLeft - (nav.clientWidth - a.offsetWidth) / 2), behavior: 'smooth' }); });
   if (name === 'agents') renderAgents();
   if (name === 'collection') renderCollection();
   if (name === 'shop') openShopTab();
@@ -63,7 +65,7 @@ function showTab(name) {
 }
 
 // raccourcis du menu : chiffres 1 à 9 pour les onglets, ? pour la liste des raccourcis
-const TAB_KEYS = ['play', 'agents', 'collection', 'profile', 'leaderboard', 'friends', 'clan', 'tournaments', 'settings'];
+const TAB_KEYS = ['play', 'pass', 'agents', 'collection', 'profile', 'leaderboard', 'friends', 'clan', 'tournaments', 'settings'];
 document.querySelectorAll('.nav button').forEach(b => { const i = TAB_KEYS.indexOf(b.dataset.tab); if (i >= 0) b.title = `Raccourci : touche ${i + 1}`; });
 document.addEventListener('keydown', e => {
   if (state.game || e.ctrlKey || e.metaKey || e.altKey || !state.myId || $('nav').classList.contains('locked')) return;
@@ -1515,6 +1517,22 @@ document.querySelector('.nav').id = 'nav';
 $('nav').classList.add('locked');
 $('logout-btn').style.display = 'none';
 document.querySelectorAll('.nav button').forEach(b => b.onclick = () => { if (b.dataset.tab === 'play' && state.room) showTab('room'); else showTab(b.dataset.tab); });
+document.getElementById('gear-btn')?.addEventListener('click', () => { if (!document.getElementById('nav')?.classList.contains('locked')) showTab('settings'); });
+// 1.78 : barre d'onglets défilante (flèches, molette, glisser) quand les onglets ne tiennent pas en largeur
+(function navScroll() {
+  const nav = document.getElementById('nav'), wrap = nav?.parentElement; if (!nav || !wrap?.classList.contains('nav-wrap')) return;
+  const upd = () => { const max = nav.scrollWidth - nav.clientWidth; wrap.classList.toggle('can-l', nav.scrollLeft > 4); wrap.classList.toggle('can-r', nav.scrollLeft < max - 4); };
+  nav.addEventListener('scroll', upd, { passive: true }); addEventListener('resize', upd); try { new ResizeObserver(upd).observe(nav); } catch { /* */ }
+  nav.addEventListener('wheel', e => { if (nav.scrollWidth <= nav.clientWidth + 2) return; const d = Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX; nav.scrollLeft += d; e.preventDefault(); }, { passive: false });
+  wrap.querySelector('.nav-arrow.l').onclick = () => nav.scrollBy({ left: -nav.clientWidth * 0.6, behavior: 'smooth' });
+  wrap.querySelector('.nav-arrow.r').onclick = () => nav.scrollBy({ left: nav.clientWidth * 0.6, behavior: 'smooth' });
+  let sx = 0, sl = 0, down = false, moved = false;
+  nav.addEventListener('pointerdown', e => { if (e.button !== 0 || e.pointerType === 'touch') return; down = true; moved = false; sx = e.clientX; sl = nav.scrollLeft; });
+  addEventListener('pointermove', e => { if (!down) return; const dx = e.clientX - sx; if (Math.abs(dx) > 6) { moved = true; nav.classList.add('dragging'); } if (moved) nav.scrollLeft = sl - dx; });
+  addEventListener('pointerup', () => { down = false; setTimeout(() => nav.classList.remove('dragging'), 0); });
+  nav.addEventListener('click', e => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
+  upd(); setTimeout(upd, 500);
+})();
 setAuthMode(session.token ? 'login' : 'register');
 $('auth-name').value = profile.name || '';
 SFX.setVolume(profile.settings.vol);

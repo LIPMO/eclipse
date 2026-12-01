@@ -13,6 +13,7 @@ export function seasonInfo() { return S.info?.season || { chapter: 1, n: 1, name
 export function seasonTheme() { return SEASON_THEMES[seasonInfo().theme] || SEASON_THEMES.eclipse; }
 export const seasonLabel = (s = seasonInfo()) => `Chapitre ${s.chapter || 1} · ${/^saison\s*\d+$/i.test(s.name || '') ? s.name : `Saison ${s.n}${s.name ? ' — ' + s.name : ''}`}`;
 const fmtDay = t => new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
+const remain = end => { const ms = end - Date.now(), d = Math.floor(ms / 86400000), h = Math.floor(ms / 3600000) % 24; return ms <= 0 ? 'se termine' : d >= 2 ? `encore ${d} jours` : d === 1 ? `encore 1 jour et ${h} h` : `dernières ${Math.max(1, h)} heures !`; };
 const mulTxt = v => `×${String(Math.round(v * 100) / 100).replace('.', ',')}`;
 
 export function applySeasonal(info) {
@@ -31,11 +32,12 @@ export function applySeasonal(info) {
 function renderBanner() {
   const host = $('tab-play'); if (!host) return;
   let el = $('season-banner');
-  if (!el) { el = document.createElement('div'); el.id = 'season-banner'; el.className = 'season-banner'; const ref = $('event-banner'); ref ? ref.after(el) : host.prepend(el); }
+  // 1.78 : bandeau compact en haut à droite de la scène du salon (ne recouvre plus le titre)
+  if (!el) { el = document.createElement('div'); el.id = 'season-banner'; el.className = 'season-banner'; const lob = $('lobby'); if (lob) lob.appendChild(el); else { const ref = $('event-banner'); ref ? ref.after(el) : host.prepend(el); } }
   const ev = currentEvent(), up = S.info?.upcoming?.[0], s = seasonInfo();
   const bonus = ev && (ev.xp > 1 || ev.eclats > 1) ? `<span class="sb-bonus">${ev.xp > 1 ? `XP ${mulTxt(ev.xp)}` : ''}${ev.xp > 1 && ev.eclats > 1 ? ' · ' : ''}${ev.eclats > 1 ? `Éclats ${mulTxt(ev.eclats)}` : ''}</span>` : '';
   el.innerHTML = ev
-    ? `<div class="sb-emoji">${esc(ev.emoji)}</div><div class="sb-txt"><b>${esc(ev.name)}</b>${bonus}<div class="sb-sub">${esc(ev.greet)} · jusqu'au ${fmtDay(ev.end - 1)}</div></div><button class="sb-intro" data-intro title="Revoir l'intro de la saison">▶ ${esc(seasonLabel(s))}</button>`
+    ? `<div class="sb-emoji">${esc(ev.emoji)}</div><div class="sb-txt"><b>${esc(ev.name)}</b>${bonus}<div class="sb-sub">${esc(ev.greet)} · ${remain(ev.end)}</div></div><button class="sb-intro" data-intro title="Revoir l'intro : ${esc(seasonLabel(s))}">▶ Intro</button>`
     : `<div class="sb-emoji">✦</div><div class="sb-txt"><b>${esc(seasonLabel(s))}</b>${s.tagline ? `<div class="sb-sub">${esc(s.tagline)}</div>` : ''}${up ? `<div class="sb-sub">Bientôt : ${esc(up.emoji)} ${esc(up.name)} le ${fmtDay(up.start + 3600000)}</div>` : ''}</div><button class="sb-intro" data-intro title="Revoir l'intro de la saison">▶ Intro</button>`;
   el.classList.toggle('ev', !!ev);
   el.querySelector('[data-intro]')?.addEventListener('click', () => window.dispatchEvent(new CustomEvent('eclipse:intro', { detail: { force: true } })));

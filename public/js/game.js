@@ -1976,6 +1976,7 @@ export class Game {
     on('chat', m => this.addChat(m));
     on('whisper', m => this.addWhisper(m));
     on('matchSummary', m => this.onSummary(m));
+    on('pass', m => { this.passMsg = m; if (this.lastSummary) this.onSummary(this.lastSummary); }); // 1.78 : progression du pass à l'écran de fin
     on('matchEnd', m => this.onMatchEnd(m));
     on('downed', m => { if (m.i === this.myId) this.centerMsg('TU ES À TERRE', 1.5); else if (m.by === this.myId) this.centerMsg('ENNEMI À TERRE', 1.2); });
     on('revived', m => { if (m.i === this.myId) this.centerMsg('TU AS ÉTÉ RELEVÉ', 1.5); else if (m.by === this.myId) this.centerMsg(`${this.nameOf(m.i).toUpperCase()} RELEVÉ`, 1.2); });
@@ -3770,12 +3771,15 @@ export class Game {
   // progression de fin de partie (XP, niveau, quêtes, succès, Elo)
   onSummary(m) {
     if (!m.summary) return;
+    this.lastSummary = m;
     const s = m.summary;
     const parts = [`<div class="ep-row"><b class="xp">+${s.xp + s.questXp} XP</b>${s.questXp ? ` <span class="muted">(dont ${s.questXp} de quêtes)</span>` : ''}${s.acc != null ? ` · précision ${s.acc} %` : ''}${s.eloDelta != null ? ` · Elo <b class="${s.eloDelta >= 0 ? 'up' : 'down'}">${s.eloDelta >= 0 ? '+' : ''}${s.eloDelta}</b> (${s.elo})` : ''}</div>`];
     if (s.streakBonus) parts.push(`<div class="ep-row">🔥 Série de ${s.winStreak} victoires : +${Math.round(s.streakBonus * 100)} % d'XP</div>`);
     if (s.level > s.levelBefore) parts.push(`<div class="ep-row lvlup">NIVEAU ${s.level} ATTEINT ! <span class="gem small"></span> +${s.levelEclats}${s.skins.length ? ` · skin débloqué : ${s.skins.map(esc).join(', ')}` : ''}</div>`);
     for (const q of s.questsDone) parts.push(`<div class="ep-row quest">✔ Quête terminée : ${esc(q.label)} <span class="gem small"></span> +${q.eclats} · +${q.xp} XP</div>`);
     for (const a of s.achievements) parts.push(`<div class="ep-row ach">🏆 Succès : ${esc(a.label)} <span class="gem small"></span> +${a.reward}${a.title ? ` · titre « ${esc(a.title)} »` : ''}</div>`);
+    const pm = this.passMsg, pv = pm?.pass;
+    if (pv) { const pct = pv.tier >= pv.tiers ? 100 : Math.round(pv.inTier / pv.xpPerTier * 100), up = (pm.got || []).map(g => g.tier); parts.push(`<div class="ep-row pass">🎟️ Pass de combat : palier <b>${pv.tier}</b>/${pv.tiers}${up.length ? ` · <b class="gold">palier${[...new Set(up)].length > 1 ? 's' : ''} ${[...new Set(up)].join(', ')} débloqué${[...new Set(up)].length > 1 ? 's' : ''} !</b>` : ''}<div class="ep-pbar"><i style="width:${pct}%"></i></div></div>`); }
     $('end-progress').innerHTML = parts.join('');
     $('end-reward').innerHTML = `<span class="gem"></span> +${s.eclatsTotal} Éclats au total`;
     if (s.level > s.levelBefore) SFX.playLevelUp();

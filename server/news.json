@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.78.0",
+    "date": "2026-12-01",
+    "title": "Barre d’onglets défilante et finitions",
+    "items": [
+      "La barre d’onglets du haut défile : flèches ‹ ›, molette de la souris ou glisser. L’onglet choisi revient toujours au centre.",
+      "Les paramètres sont sur la roue ⚙ à droite, toujours visible. Raccourci clavier 2 pour le PASS.",
+      "Bandeau de la saison et des événements plus compact, en haut à droite du salon, avec le temps restant de l’événement.",
+      "Pass de combat : défilement à la molette, boutons ‹ › et « Palier actuel », point sur l’onglet quand une récompense t’attend, progression affichée à la fin de chaque partie."
+    ]
+  },
+  {
     "version": "1.77.0",
     "date": "2026-12-01",
     "title": "Pass de combat, événements saisonniers et intro de saison",

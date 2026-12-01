@@ -12,9 +12,13 @@ window.__eclipsePass = { P, render: () => renderPass() }; // captures de test
 
 export function initPass(net) {
   P.net = net;
-  net.on('pass', m => { P.data = m.pass; if (document.getElementById('tab-pass')?.classList.contains('active')) renderPass(); });
+  net.on('pass', m => {
+    P.data = m.pass;
+    const open = document.getElementById('tab-pass')?.classList.contains('active');
+    if (open) renderPass(); else if (m.got?.length) { const b = document.getElementById('pass-badge'); if (b) { b.textContent = '!'; b.classList.add('on'); } }
+  });
 }
-export function openPass(guest) { P.guest = guest; P.scrolled = false; renderPass(); if (!guest) P.net?.send('passGet'); }
+export function openPass(guest) { P.guest = guest; P.scrolled = false; const b = document.getElementById('pass-badge'); if (b) { b.textContent = ''; b.classList.remove('on'); } renderPass(); if (!guest) P.net?.send('passGet'); }
 
 function rewardHTML(r, owned) {
   if (!r) return '';
@@ -41,10 +45,24 @@ export function renderPass() {
         <div class="pp-how">Chaque partie te donne de l'XP de pass (la même que l'XP de la partie, quêtes comprises)${ev && ev.xp > 1 ? ` · <b>${esc(ev.emoji)} ${esc(ev.name)} : XP ×${String(ev.xp).replace('.', ',')}</b>` : ''}</div></div>
       <div class="pass-prem">${d.premium ? '<div class="pm-on">★ PREMIUM ACTIVÉ</div><div class="pm-s">Toutes les récompenses premium sont à toi.</div>' : `<button class="btn primary pm-buy" id="pass-buy">★ PASS PREMIUM · ${fmt(d.premiumCost)} ◆</button><div class="pm-s">11 skins rares + plus d'Éclats. Rapporte plus qu'il ne coûte. Les paliers déjà atteints sont donnés tout de suite.</div>`}</div>
     </div>
+    <div class="pass-tools"><button class="btn small" id="pass-l">‹</button><button class="btn small" id="pass-cur">Palier actuel</button><button class="btn small" id="pass-r">›</button><span class="muted small">Molette ou glisser pour faire défiler · récompenses données automatiquement</span></div>
     <div class="pass-track" id="pass-track"><div class="pass-labels"><div>GRATUIT</div><div class="gold">PREMIUM</div></div>${d.rewards.map(row => `<div class="pass-col ${d.tier === row.tier ? 'cur' : ''} ${d.tier >= row.tier ? 'reached' : ''}" data-t="${row.tier}"><div class="pc-t">${row.tier}</div>${cell(row, 'free')}${cell(row, 'prem')}</div>`).join('')}</div>`;
   const buy = document.getElementById('pass-buy');
   if (buy) buy.onclick = () => { if (confirm(`Débloquer le pass premium pour ${d.premiumCost} Éclats ?`)) P.net.send('passBuy'); };
-  if (!P.scrolled) { P.scrolled = true; const tr = document.getElementById('pass-track'), col = tr?.querySelector(`[data-t="${Math.max(1, d.tier)}"]`); if (tr && col) tr.scrollLeft = Math.max(0, col.offsetLeft - tr.clientWidth / 2); }
+  // défilement : molette, glisser, boutons
+  const tr = document.getElementById('pass-track');
+  if (tr) {
+    const goCur = (smooth = true) => { const col = tr.querySelector(`[data-t="${Math.max(1, Math.min(d.tiers, d.tier + 1))}"]`); if (col) tr.scrollTo({ left: Math.max(0, col.offsetLeft - tr.clientWidth / 2), behavior: smooth ? 'smooth' : 'auto' }); };
+    document.getElementById('pass-cur').onclick = () => goCur();
+    document.getElementById('pass-l').onclick = () => tr.scrollBy({ left: -tr.clientWidth * 0.7, behavior: 'smooth' });
+    document.getElementById('pass-r').onclick = () => tr.scrollBy({ left: tr.clientWidth * 0.7, behavior: 'smooth' });
+    tr.addEventListener('wheel', e => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { tr.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
+    let sx = 0, sl = 0, down = false;
+    tr.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') return; down = true; sx = e.clientX; sl = tr.scrollLeft; tr.classList.add('drag'); });
+    tr.addEventListener('pointermove', e => { if (down) tr.scrollLeft = sl - (e.clientX - sx); });
+    const up = () => { down = false; tr.classList.remove('drag'); }; tr.addEventListener('pointerup', up); tr.addEventListener('pointerleave', up);
+    if (!P.scrolled) { P.scrolled = true; goCur(false); }
+  }
 }
 // après une partie : récompenses obtenues
 export function passGotText(got) {

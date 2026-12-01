@@ -1440,7 +1440,10 @@ const ACTIONS = {
     return { season: this.state.season, history: this.state.seasonsHistory, distribution: dist, ranks: RANKS };
   } },
   seasonal: { level: 2, fn() {
-    return { ...this.seasonalInfo(), overrides: this.state.seasonEvents || {}, force: this.state.forceEvent || '', themes: Object.fromEntries(Object.entries(SEASON_THEMES).map(([k, t]) => [k, t.name])),
+    const pid = `c${this.state.season.chapter || 1}s${this.state.season.n}`, pl = Object.values(this.users()).filter(u => u?.pass?.id === pid && u.pass.xp > 0);
+    const tierOf = u => Math.min(50, Math.floor(u.pass.xp / 800));
+    const passStats = { id: pid, players: pl.length, premium: pl.filter(u => u.pass.premium).length, avgTier: pl.length ? Math.round(pl.reduce((a, u) => a + tierOf(u), 0) / pl.length * 10) / 10 : 0, done: pl.filter(u => tierOf(u) >= 50).length, top: pl.sort((a, b) => b.pass.xp - a.pass.xp).slice(0, 5).map(u => ({ name: u.name, tier: tierOf(u), premium: !!u.pass.premium })) };
+    return { ...this.seasonalInfo(), passStats, overrides: this.state.seasonEvents || {}, force: this.state.forceEvent || '', themes: Object.fromEntries(Object.entries(SEASON_THEMES).map(([k, t]) => [k, t.name])),
       defs: EVENT_ORDER.map(id => { const d = EVENTS[id]; return { id, name: d.name, emoji: d.emoji, start: d.start || null, end: d.end || null, easter: d.easter || null, xp: d.xp, eclats: d.eclats, custom: !!d.custom, greet: d.greet }; }) };
   } },
   'seasonal/events': { level: 2, post: true, label: 'Événements saisonniers modifiés', fn({ body }) {

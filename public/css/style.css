@@ -1606,3 +1606,35 @@ body.ev-on .season-badge { border-color: var(--ev1); color: var(--ev1); }
 .pr-sk { width: 92px; height: 46px; border-radius: 4px; background-size: cover; background-position: center; box-shadow: 0 0 0 2px var(--rc), 0 0 14px color-mix(in srgb, var(--rc) 50%, transparent); }
 .pr-ok { position: absolute; top: 4px; right: 6px; color: #3dff8a; font-weight: 800; } .pr-lock { position: absolute; top: 4px; right: 6px; font-size: 12px; }
 @media (max-width: 900px) { .pass-head { grid-template-columns: 1fr auto; } .pass-prog, .pass-prem { grid-column: 1 / -1; max-width: none; } }
+
+/* ===== 1.78 : barre d'onglets défilante ===== */
+.nav-wrap { position: relative; flex: 1; min-width: 0; display: flex; align-items: stretch; height: 100%; }
+.nav-wrap .nav { flex: 1; min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--se1, #8b5cff) 70%, transparent) transparent; scroll-behavior: smooth; cursor: grab; }
+.nav-wrap .nav.dragging { cursor: grabbing; scroll-behavior: auto; user-select: none; }
+.nav-wrap .nav::-webkit-scrollbar { display: block; height: 4px; }
+.nav-wrap .nav::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--se1, #8b5cff) 70%, transparent); border-radius: 2px; }
+.nav-wrap .nav::-webkit-scrollbar-track { background: rgba(255,255,255,.04); }
+.nav-wrap .nav button { padding: 20px 13px 18px; font-size: 13.5px; letter-spacing: .09em; flex-shrink: 0; }
+.nav-arrow { position: absolute; top: 0; bottom: 4px; z-index: 3; width: 38px; border: 0; color: #fff; font-size: 26px; line-height: 1; cursor: pointer; opacity: 0; pointer-events: none; transition: opacity .2s; font-family: var(--head); }
+.nav-arrow.l { left: -2px; background: linear-gradient(90deg, rgba(9,12,21,.98) 45%, transparent); text-align: left; padding-left: 6px; }
+.nav-arrow.r { right: -2px; background: linear-gradient(-90deg, rgba(9,12,21,.98) 45%, transparent); text-align: right; padding-right: 6px; }
+.nav-wrap.can-l .nav-arrow.l, .nav-wrap.can-r .nav-arrow.r { opacity: 1; pointer-events: auto; }
+.nav-arrow:hover { color: var(--se1, var(--accent)); }
+.profile .nav-gear { background: none; border: 1px solid transparent; color: #b4bad0; font-size: 21px; width: 38px; height: 38px; border-radius: 50%; cursor: pointer; transition: transform .3s, color .2s, border-color .2s; }
+.profile .nav-gear:hover { color: #fff; transform: rotate(45deg); border-color: rgba(255,255,255,.15); }
+.profile .nav-gear.active { color: #fff; border-color: var(--accent); box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 50%, transparent); }
+.topbar > .nav-wrap { flex-shrink: 1; }
+.pass-tools { display: flex; gap: 8px; align-items: center; margin-top: 14px; }
+.pass-track.drag { cursor: grabbing; scroll-behavior: auto; user-select: none; } .pass-track { cursor: grab; scrollbar-width: thin; }
+.nav-badge#pass-badge.on { display: inline-block; }
+.ep-row.pass .ep-pbar { height: 6px; margin-top: 5px; border-radius: 3px; background: rgba(255,255,255,.1); overflow: hidden; }
+.ep-row.pass .ep-pbar i { display: block; height: 100%; background: linear-gradient(90deg, var(--se1, #a259ff), #ffd166); }
+/* 1.78 : bandeau saison / événement compact, en haut à droite du salon */
+#lobby > .season-banner { position: absolute; top: 14px; right: 16px; left: auto; z-index: 6; margin: 0; max-width: min(460px, 42vw); padding: 7px 10px 7px 12px; gap: 10px; border-radius: 8px; box-shadow: 0 6px 22px rgba(0,0,0,.35); }
+#lobby > .season-banner .sb-emoji { font-size: 22px; }
+#lobby > .season-banner .sb-txt b { font-size: 13.5px; letter-spacing: .06em; }
+#lobby > .season-banner .sb-bonus { font-size: 11px; padding: 0 6px; margin-left: 6px; }
+#lobby > .season-banner .sb-sub { font-size: 11.5px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+#lobby > .season-banner .sb-intro { padding: 4px 8px; font-size: 11px; align-self: center; }
+@media (max-width: 900px) { #lobby > .season-banner { top: 52px; right: 8px; left: 8px; max-width: none; } #lobby > .season-banner .sb-intro { display: none; } }
+#lobby > .season-banner .sb-bonus, .sb-bonus { white-space: nowrap; display: inline-block; vertical-align: 1px; }
