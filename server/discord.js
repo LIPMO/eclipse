@@ -196,7 +196,10 @@ export class DiscordBot {
         this.session = d.session_id; this.resumeUrl = d.resume_gateway_url || null; this.user = d.user; this.appId = d.application?.id || this.appId;
         console.log(`Bot Discord connecté : ${d.user?.username}`);
         this.registerCommands().then(() => this.cleanupOld()).catch(e => { this.lastError = 'Enregistrement des commandes : ' + e.message; console.error('Bot Discord', e.message); });
-        if (this.cfg.guildId && this.cfg.linkRole) setTimeout(() => this.checkRole().then(c => c.ok && this.syncRoles('démarrage')).catch(() => {}), 3000);
+        setTimeout(() => {
+          if (!this.cfg.guildId || !this.cfg.linkRole) { this.ctx.admin.log('systeme', `Bot Discord connecté (${this.user?.username}) : ${!this.cfg.guildId ? 'ID du serveur Discord' : 'ID du rôle « compte lié »'} non renseigné dans l'administration, le rôle ne peut pas être donné.`); return; }
+          this.checkRole().then(c => { if (c.ok) return this.syncRoles('démarrage'); this.ctx.admin.log('systeme', 'Bot Discord : rôle « compte lié » impossible à donner : ' + c.problems.join(' ')); }).catch(e => this.ctx.admin.log('systeme', 'Bot Discord : vérification du rôle impossible : ' + e.message));
+        }, 3000);
         clearInterval(this.presenceT); this.presenceT = setInterval(() => this.updatePresence(), 60000);
         // l'ancien bot (start.bat) remet ses commandes à chaque démarrage : on revérifie toutes les 30 minutes
         clearInterval(this.cleanT); this.cleanT = setInterval(() => { this.cleanupOld().catch(() => {}); this.autoTick().catch(() => {}); }, 30 * 60000);
