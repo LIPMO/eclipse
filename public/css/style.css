@@ -1567,7 +1567,7 @@ body.ev-on .season-badge { border-color: var(--ev1); color: var(--ev1); }
 #loadscr .ls-bar i { background: linear-gradient(90deg, var(--se1, var(--accent)), var(--se2, var(--ac))); box-shadow: 0 0 12px var(--se1, var(--accent)); }
 @media (max-width: 760px) { .ls-season { top: 10px; left: 12px; font-size: 10px; } .ls-season b { font-size: 18px; } .ls-evchip { top: 12px; right: 12px; font-size: 12px; } }
 @media (orientation: portrait) {
-  .si-logo { font-size: 13vw; } .si-ch { font-size: 4.2vw; } .si-sn { font-size: 19vw; } .si-name { font-size: 7.5vw; } .si-tag { font-size: 4.4vw; padding: 0 4vw; }
+  .si-logo { font-size: 13vw; } .si-ch { font-size: 4.2vw; } .si-sn { font-size: 15.5vw; white-space: nowrap; } .si-name { font-size: 7.5vw; } .si-tag { font-size: 4.4vw; padding: 0 4vw; }
   .si-fh { font-size: 4.2vw; } .si-feat { font-size: 4.6vw; padding: 3.2vw 3.6vw; } .si-ee { font-size: 28vw; } .si-et { font-size: 8vw; } .si-eg { font-size: 4.4vw; padding: 0 4vw; } .si-eb { font-size: 4.2vw; }
   .si-logo2 { font-size: 10vw; } .si-play { font-size: 8vw; padding: 3vw 10vw; } .si-url { font-size: 4vw; }
 }
