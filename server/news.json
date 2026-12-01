@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.76.0",
+    "date": "2026-12-01",
+    "title": "Le jeu tourne mieux sur les PC modestes",
+    "items": [
+      "Les personnages et les armes des autres joueurs se dessinent 2 fois plus vite, sans aucun changement visuel.",
+      "Les personnages lointains utilisent un modèle simplifié (dès 25 m en Bas, 40 m en Moyen, 80 m en Haut ; jamais en Ultra et Extrême), et ceux cachés dans le brouillard ne sont plus dessinés.",
+      "Préréglage Bas : anticrénelage désactivé, beaucoup plus léger pour les cartes graphiques intégrées (Intel HD).",
+      "Battle Royale en Bas : environ 2 fois moins de travail pour la carte graphique."
+    ]
+  },
+  {
     "version": "1.75.0",
     "date": "2026-11-30",
     "title": "Jusqu’à 3 comptes Discord par compte",

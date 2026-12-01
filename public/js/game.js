@@ -6,7 +6,7 @@ const MAP_NAMES = Object.fromEntries(Object.entries(MAP_INFO).map(([id, i]) => [
 import { FINISHERS, SKINS, WEAPONS, AGENTS, MOVE, PLAYER, ARMOR, ROUND, isFfa, isLastStand, BR, GUN_LADDER, KIT, WEAPON_RULES, customSummary, lossBonus, knifePower, recoilX, RECOIL_PATTERNS, INTERP_DELAY, reloadTime, partialShells, BASH, SCOPE_LEVELS } from '/shared/data.js';
 import { tr } from './i18n.js';
 import { indexBoxes, collideMove, overlaps, depenetrate, raycastBoxes, rayAABB, raySphere, hitboxes, dirFromAngles, norm, groundHeight } from '/shared/physics.js';
-import { setTextureQuality, envTexture, normalMapFor, buildWeapon, buildCharacter, setCharacterOpacity, animateSkins, agentIconHTML, drawMapPreview } from './models.js';
+import { mergeByMaterial, setTextureQuality, envTexture, normalMapFor, buildWeapon, buildCharacter, setCharacterOpacity, animateSkins, agentIconHTML, drawMapPreview } from './models.js';
 import * as SFX from './audio.js';
 import { Fx, themeOf } from './fx.js';
 import { buildStructures } from './buildings.js';
@@ -196,7 +196,8 @@ export class Game {
   // ======================= RENDU =======================
   initRenderer() {
     const canvas = $('game-canvas');
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    // 1.76 : préréglage « Bas » sans anticrénelage matériel (coûteux sur les puces Intel HD)
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: ST().gfxPreset !== 'low', powerPreference: 'high-performance' });
     this.renderer.autoClear = false;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = ST().brightness;
@@ -784,8 +785,9 @@ export class Game {
     const key = wid + skin;
     if (o.ch.weaponKey === key) return;
     o.ch.weaponKey = key;
-    if (o.ch.weapon) o.ch.hand.remove(o.ch.weapon);
+    if (o.ch.weapon) { o.ch.hand.remove(o.ch.weapon); o.ch.weapon.traverse(x => x.geometry?.dispose()); }
     const w = buildWeapon(WEAPONS[wid]?.model || 'rifle', skin);
+    mergeByMaterial(w); // 1.76 : arme des autres joueurs en 2-3 morceaux au lieu d'une dizaine
     w.scale.setScalar(1.1);
     o.ch.hand.add(w);
     o.ch.weapon = w;
@@ -2313,8 +2315,21 @@ export class Game {
       const front = sp.z < 1 && sp.z > -1; u.sun.value.set(sp.x * 0.5 + 0.5, sp.y * 0.5 + 0.5);
       const edge = Math.max(Math.abs(sp.x), Math.abs(sp.y)); u.vis.value = front ? Math.max(0, Math.min(1, (1.6 - edge) / 0.6)) : 0;
     }
+    // 1.76 : personnages au-delà du brouillard (invisibles de toute façon) : pas dessinés, le temps du rendu seulement
+    // et modèle simplifié au-delà d'une distance qui dépend du préréglage (Bas 25 m, Moyen 40 m, Haut 80 m, Ultra/Extrême : jamais)
+    const fogFar = this.scene.fog?.far, hidden = [], P = ST().gfxPreset;
+    const lodD = P === 'low' ? 25 : P === 'medium' ? 40 : P === 'high' ? 80 : P === 'custom' ? (ST().quality === 'low' ? 40 : 80) : 0, lod2 = lodD * lodD * (this.scoped ? 9 : 1);
+    { const cp = this.camera.position, lim = fogFar ? (fogFar + 4) ** 2 : Infinity;
+      for (const o of this.others.values()) {
+        const ch = o.ch, r = ch?.root; if (!r) continue;
+        const d2 = r.position.distanceToSquared(cp);
+        if (r.visible && !ch.xray?.visible && d2 > lim) { r.visible = false; hidden.push(r); continue; }
+        const far = !!(ch.lod && lodD && d2 > lod2 && !o.emote && !o.fin);
+        if (ch.lodOn !== far) { ch.lodOn = far; ch.lod.visible = far; ch.upper.visible = ch.lower.visible = !far; }
+      } }
     if (this.composer) this.composer.render(dt);
     else { this.renderer.clear(); this.renderer.render(this.scene, this.camera); }
+    for (const r of hidden) r.visible = true;
     if (((this.me?.al && !this.selfEmote && !this.me?.ib) || (!this.me?.al && this.specTarget && !this.kc)) && !this.scoped && !this.kc && !this.spec?.third) {
       this.renderer.clearDepth();
       this.renderer.render(this.vmScene, this.vmCam);

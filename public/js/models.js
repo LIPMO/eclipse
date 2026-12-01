@@ -1,6 +1,7 @@
 // Modèles procéduraux : textures, armes (avec skins), personnages.
 import * as THREE from 'three';
 import { drawStructures } from './buildings.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SKINS, AGENTS, OUTFITS } from '/shared/data.js';
 
 // ---------- utilitaires canvas ----------
@@ -691,6 +692,19 @@ export function buildCharacter(agentId, teamColor, outfitId = null) {
     case 'vanta': [-0.09, 0.09].forEach(x => { const h = mesh(new THREE.ConeGeometry(0.035, 0.24, 6), mats.glow, x, 0.2, 0.08, head); h.rotation.x = 0.7; h.rotation.z = x > 0 ? -0.3 : 0.3; }); break;
     case 'kora': { mesh(new THREE.BoxGeometry(0.4, 0.12, 0.08), mats.armor, 0, 0.62, 0.17, upper); mesh(new THREE.BoxGeometry(0.3, 0.035, 0.03), mats.glow, 0, 0.62, 0.215, upper); mesh(new THREE.BoxGeometry(0.32, 0.05, 0.05), mats.glow, 0, 0.13, -0.13, head); break; }
   }
+  // 1.76 : les pièces qui bougent ensemble et partagent une matière sont fusionnées (≈ 28 → 15 appels de dessin par personnage,
+  // animation et apparence identiques). Gros gain sur les PC modestes, surtout en Battle Royale.
+  for (const g of [...legs, upper, head, ...arms]) mergeByMaterial(g);
+  // modèle simplifié pour les personnages lointains : tout le corps figé, un morceau par matière (≈ 5 appels au lieu de 18)
+  root.updateMatrixWorld(true);
+  const lod = new THREE.Group(), byMat = new Map();
+  for (const part of [lower, upper]) part.traverse(m => { if (m.isMesh) (byMat.get(m.material) || byMat.set(m.material, []).get(m.material)).push(m); });
+  for (const [mat, list] of byMat) {
+    const geos = list.map(m => { const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone(); g.applyMatrix4(m.matrixWorld); return g; });
+    const geo = mergeGeometries(geos); for (const g of geos) g.dispose();
+    if (geo) lod.add(new THREE.Mesh(geo, mat));
+  }
+  lod.visible = false; root.add(lod);
   // arme tenue
   const hand = new THREE.Group(); hand.position.set(0.12, 0.3, -0.42); upper.add(hand);
   // silhouette rayons X (révélation)
@@ -701,7 +715,21 @@ export function buildCharacter(agentId, teamColor, outfitId = null) {
   xray.renderOrder = 999; xb.renderOrder = 999; xh.renderOrder = 999;
   xray.visible = false;
   root.add(xray);
-  return { root, upper, lower, legs, arms, head, hand, chest, mats: all, xray, xmat, teamMat: mats.team, weapon: null, weaponId: null };
+  return { root, upper, lower, legs, arms, head, hand, chest, lod, mats: all, xray, xmat, teamMat: mats.team, weapon: null, weaponId: null };
+}
+
+export function mergeByMaterial(parent) {
+  const groups = new Map();
+  for (const c of parent.children) if (c.isMesh && !c.children.length) (groups.get(c.material) || groups.set(c.material, []).get(c.material)).push(c);
+  for (const [mat, list] of groups) {
+    if (list.length < 2) continue;
+    const geos = list.map(m => { m.updateMatrix(); const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone(); g.applyMatrix4(m.matrix); return g; });
+    const geo = mergeGeometries(geos); if (!geo) continue;
+    for (const g of geos) g.dispose();
+    const merged = new THREE.Mesh(geo, mat); merged.castShadow = true;
+    for (const m of list) { parent.remove(m); m.geometry.dispose(); }
+    parent.add(merged);
+  }
 }
 
 export function setCharacterOpacity(ch, op) {

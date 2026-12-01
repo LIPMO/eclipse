@@ -1,5 +1,5 @@
 {
- "generated": "2026-11-30T10:43:27.487Z",
+ "generated": "2026-12-01T12:23:44.276Z",
  "files": {
   "node_modules/three/build/three.module.js": "ce1fa418de16a19495a9f72495580e3015d7745c296d3ce0485897f902ddedfb",
   "node_modules/three/examples/jsm/math/SimplexNoise.js": "9b8d541b77b0ddc79afaa6a1de8941452c191b8b9006f04e7b8fc422e2b263f7",
@@ -51,12 +51,12 @@
   "public/js/creator.js": "e3e597f4a6e1b3ea8cf399d8ef44ecb8fd748e2c6fa32f69a86a698b0b3f9df0",
   "public/js/decor.js": "c69179bfc8781c8836cfea8274edd6b253c758e18c9fe780bf633760863460e0",
   "public/js/fx.js": "4cf86bd738f82fc23e6109cf8f5f98ad4c21b3ddd6fedb2b1216086e1f7ca364",
-  "public/js/game.js": "e2bff20b471c951a9258999ccb1671e4491949707eb632414fb5444c5db2078d",
+  "public/js/game.js": "21a337942dfbbf105f3fab766f030025da0f266b68d1d61dd34cadf12aa900dc",
   "public/js/gamepad.js": "ab4d0225a3e66baf1aee4a3936919ad6e459d081c6e6c826c708f6a0147de1c6",
   "public/js/hub.js": "9b90e7ae4bc854bb6b128d4a93585a6531bb06edf4e5dd0741706340500e3c40",
   "public/js/i18n.js": "0c0cb63bd280bfc9318a8185a77b688635ae070acbad588ca818603096fb4511",
   "public/js/main.js": "3723ac3e97ebdc161f5895df5db4f46f10ac913901e1e0e8d6ed6c8cadb3d994",
-  "public/js/models.js": "833f048ac9f57a617c2c146c94edded4fcddd1cf36b5b679ff7542ab2797a398",
+  "public/js/models.js": "12f8f581d76e26b22d690bfcdc66f691e1d042bfd95f7a0f5715d8b7afb03a2f",
   "public/js/net.js": "c15e62ff164f84e8f7e792a2598ad61a5a003b78eb1e5873de2861e259375c49",
   "public/js/settings.js": "17a0ca9c8f85deb358b7099223bd7cee3255f6ad9fd649f433a7458cbe7f4694",
   "public/js/store.js": "a5782f48c2f1d967ae755bcbfdc5ed417b63498be4e32d7709d1b51a0801674c",
