@@ -64,20 +64,30 @@ export const LAUNCHER_REPO = REPO;
 // ECLIPSE OS (1.84) : l'ISO publiée par .github/workflows/os.yml avec l'étiquette « os-v<version> »
 const osCache = { at: 0, info: null, pending: null, version: null };
 async function loadOs(version) {
-  const rel = await getJSON(`https://api.github.com/repos/${REPO}/releases/tags/os-v${version}`);
-  if (rel.status === 404) return { available: false, version, page: `https://github.com/${REPO}/actions` };
+  let rel = await getJSON(`https://api.github.com/repos/${REPO}/releases/tags/os-v${version}`), next = null;
+  if (rel.status === 404) {
+    // cette version est encore en fabrication : on propose la précédente en attendant (1.3 → 1.2 → 1.1 → 1.0 → 0.9…)
+    const m = /^(\d+)\.(\d+)$/.exec(version), essais = [];
+    if (m) { let [x, y] = [Number(m[1]), Number(m[2])]; while (essais.length < 6 && (x > 0 || y > 0)) { if (y > 0) y--; else { x--; y = 9; } essais.push(`${x}.${y}`); } }
+    for (const v of essais) {
+      const r = await getJSON(`https://api.github.com/repos/${REPO}/releases/tags/os-v${v}`);
+      if (r.data && (r.data.assets || []).some(a => /\.iso$/i.test(a.name))) { rel = r; next = version; break; }
+    }
+    if (!next) return { available: false, version, page: `https://github.com/${REPO}/actions` };
+  }
   if (!rel.data) throw new Error(`GitHub a répondu ${rel.status}`);
+  version = String(rel.data.tag_name || '').replace(/^os-v/, '') || version;
   const assets = rel.data.assets || [], iso = assets.find(a => /\.iso$/i.test(a.name)), sumA = assets.find(a => /\.iso\.sha256$/i.test(a.name));
   let sha256 = null;
   if (sumA) { try { const s = await getJSON(sumA.browser_download_url); sha256 = (String(s.data || '').match(/^[0-9a-f]{64}/i) || [])[0] || null; } catch { /* empreinte indisponible */ } }
   if (!iso) return { available: false, version, page: rel.data.html_url };
-  return { available: true, version, name: iso.name, size: iso.size, url: iso.browser_download_url, sha256, published: rel.data.published_at, page: rel.data.html_url, repo: REPO };
+  return { available: true, version, next, name: iso.name, size: iso.size, url: iso.browser_download_url, sha256, published: rel.data.published_at, page: rel.data.html_url, repo: REPO };
 }
 export function osInfo(version) {
   if (!version) return null;
   if (osCache.version !== version) { osCache.version = version; osCache.at = 0; osCache.info = null; }
   if (Date.now() - osCache.at > TTL && !osCache.pending) {
-    osCache.pending = loadOs(version).then(i => { osCache.info = i; osCache.at = Date.now(); })
+    osCache.pending = loadOs(version).then(i => { osCache.info = i; osCache.at = i.available && !i.next ? Date.now() : Date.now() - TTL + 120000; }) // version attendue pas encore publiée : nouvel essai dans 2 min
       .catch(() => { osCache.at = Date.now() - TTL + 120000; if (!osCache.info) osCache.info = { available: false, version, page: `https://github.com/${REPO}/releases` }; })
       .finally(() => { osCache.pending = null; });
   }

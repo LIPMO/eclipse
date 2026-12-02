@@ -187,7 +187,7 @@ function osSection(os) {
   return `
 <h2 id="eclipse-os">ECLIPSE OS : une clé USB qui démarre sur le jeu</h2>
 <p>Un petit système (Debian 13 + Firefox ESR) qui ne fait qu'une chose : lancer <b>ECLIPSE</b> en plein écran dès que l'ordinateur démarre. Idéal pour un vieux PC : rien à installer, le disque dur n'est jamais touché.</p>
-${os.available ? `<a class="cta" href="${esc(os.url)}">⬇ ECLIPSE OS ${esc(os.version)} (fichier ISO)</a><div class="muted">${esc(os.name)} · ${mo(os.size)}${date ? ` · publié le ${esc(date)}` : ''}</div>`
+${os.available ? `<a class="cta" href="${esc(os.url)}">⬇ ECLIPSE OS ${esc(os.version)} (fichier ISO)</a><div class="muted">${esc(os.name)} · ${mo(os.size)}${date ? ` · publié le ${esc(date)}` : ''}${os.next ? ` · la version ${esc(os.next)} arrive dans quelques minutes` : ''}</div>`
     : `<p class="muted">La version ${esc(os.version || '')} est en cours de fabrication sur GitHub (environ 20 minutes) : reviens un peu plus tard. <a href="${esc(os.page || '#')}">Suivre la fabrication</a>.</p>`}
 <h3>Créer la clé (une seule fois)</h3>
 <ol><li>Prends une clé USB de <b>2 Go ou plus</b> : elle sera entièrement effacée.</li>

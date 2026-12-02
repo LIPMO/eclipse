@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.84.2",
+    "date": "2026-12-02",
+    "title": "ECLIPSE OS 1.1",
+    "items": [
+      "ECLIPSE OS démarre aussi sur les PC où Secure Boot est activé (vérifié avec les clés Microsoft, comme sur un vrai PC).",
+      "ECLIPSE OS 1.1 : le menu de démarrage s'affiche correctement sur les vieux PC (mode BIOS).",
+      "Page Télécharger : pendant la fabrication d'une nouvelle version d'ECLIPSE OS, la précédente reste disponible."
+    ]
+  },
+  {
     "version": "1.84.1",
     "date": "2026-12-02",
     "title": "Petites corrections",
