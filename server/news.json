@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.83.0",
+    "date": "2026-12-02",
+    "title": "ECLIPSE sur SliTaz (Linux léger)",
+    "items": [
+      "Nouveau : une application pour SliTaz, la toute petite distribution Linux. Le paquet ajoute ECLIPSE au menu Jeux ; le jeu s'ouvre en plein écran dans Firefox, avec un profil réglé pour les vieux PC. À télécharger sur la page Télécharger.",
+      "Sur un petit PC, le premier lancement active tout seul les graphismes « PC faible ».",
+      "Lanceur seul pour les autres petits Linux, sans être administrateur.",
+      "Navigateur trop ancien ou WebGL 2 désactivé : un message clair explique quoi faire au lieu d'une page noire."
+    ]
+  },
+  {
     "version": "1.82.0",
     "date": "2026-12-02",
     "title": "500 nouveaux skins en 50 collections",

@@ -162,11 +162,29 @@ function sitemap(newsPath) {
 // ---------- page de téléchargement du launcher (1.24) ----------
 const mo = n => (n ? (n / 1048576).toFixed(0) + ' Mo' : 'dernière version');
 const KIND_LABEL = { windows: ['Windows — installateur', 'Recommandé : s\'installe en un clic, sans droits administrateur, et se met à jour tout seul.'], portable: ['Windows — version portable', 'Sans installation (clé USB…). Pas de mise à jour automatique.'], linux: ['Linux — AppImage', 'Rendre le fichier exécutable, puis l\'ouvrir.'], mac: ['macOS', ''] };
-export function pDownload(info) {
+// 1.83 : application pour SliTaz (petite distribution Linux) et lanceur pour les autres petits Linux
+function slitazSection(sl) {
+  if (!sl || !sl.pkg) return '';
+  const ko = n => Math.max(1, Math.round(n / 1024)) + ' Ko';
+  return `
+<h2 id="slitaz">Linux léger : SliTaz</h2>
+<p>Pour les vieux PC sous <b>SliTaz</b> : le paquet ajoute <b>ECLIPSE</b> au menu Jeux. Le jeu s'ouvre en plein écran dans Firefox, avec un profil à part réglé pour les petites machines (WebGL forcé, un seul processus, graphismes « PC faible » au premier lancement sur un petit PC). Ton compte reste le même.</p>
+<a class="cta" href="/telecharger/eclipse-jeu.tazpkg">⬇ PAQUET SLITAZ</a><div class="muted">${esc(sl.pkg.name)} · ${ko(sl.pkg.size)} · il faut Firefox 115 ou plus récent</div>
+<h3>Installation</h3>
+<ol><li>Télécharge le paquet (bouton ci-dessus), puis ouvre un terminal dans le dossier du fichier.</li>
+<li>Passe administrateur : <code>su</code> (mot de passe par défaut de SliTaz : <code>root</code>).</li>
+<li>Installe : <code>tazpkg install ${esc(sl.pkg.name)}</code></li>
+<li>Lance <b>ECLIPSE</b> depuis le menu <b>Jeux</b>, ou tape <code>eclipse-jeu</code>. Alt+F4 pour quitter le plein écran.</li></ol>
+<p class="muted">Firefox manquant ou trop ancien ? Dans le terminal administrateur : <code>tazpkg recharge</code> puis <code>tazpkg search firefox</code>, et installe Firefox ESR (par exemple <code>tazpkg get-install firefox-esr</code>). Le lanceur te prévient si besoin.</p>
+<p class="muted">Options : <code>eclipse-jeu --fenetre</code> (dans une fenêtre), <code>--leger</code> (graphismes PC faible), <code>--reinitialiser</code> (efface le profil du jeu, pas ton compte). Désinstaller : <code>tazpkg remove eclipse-jeu</code>.</p>
+${sl.sh ? `<p class="muted"><b>Autre petit Linux, ou sans être administrateur</b> : télécharge le <a href="/telecharger/eclipse-jeu.sh">lanceur seul (eclipse-jeu.sh)</a>, puis <code>sh eclipse-jeu.sh --raccourci</code> pour l'ajouter au menu, et <code>sh eclipse-jeu.sh</code> pour jouer.</p>` : ''}
+<p class="muted">Empreinte SHA-256 du paquet : <code style="word-break:break-all">${esc(sl.pkg.sha256)}</code> (à comparer avec <code>sha256sum ${esc(sl.pkg.name)}</code>).</p>`;
+}
+export function pDownload(info, slitaz = null) {
   const rel = info && info.available ? info : null;
   const win = rel?.files.find(f => f.kind === 'windows');
   const date = rel?.published ? new Date(rel.published).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
-  const body = rel ? `
+  let body = rel ? `
 <p class="lead">Le launcher ouvre ECLIPSE dans sa propre fenêtre, sans barre de navigateur, avec des réglages de performance (images par seconde illimitées, carte graphique la plus puissante) et la boutique du jour sur l'accueil. Ton compte reste le même que sur le site.</p>
 ${win ? `<a class="cta" href="${esc(win.url)}">⬇ TÉLÉCHARGER POUR WINDOWS</a><div class="muted">${rel.version ? `Version ${esc(rel.version)} · ${mo(win.size)} · publiée le ${esc(date)}` : 'Dernière version publiée'}</div>` : ''}
 <h2>Installation en 1 clic</h2>
@@ -186,6 +204,7 @@ ${rel.signedWindows
 <p class="muted">Toutes les versions : <a href="${esc(rel.page)}">page de la publication sur GitHub</a>.</p>`
     : `<p class="lead">Le launcher ECLIPSE arrive très bientôt. En attendant, le jeu se joue directement dans ton navigateur, sans rien installer.</p>
 <p class="muted">${info?.repo ? `Les versions publiées apparaîtront ici et sur <a href="https://github.com/${esc(info.repo)}/releases">GitHub</a>.` : ''}</p>`;
+  body += slitazSection(slitaz);
   return page({ path: '/telecharger', title: 'Télécharger le launcher ECLIPSE (Windows, gratuit)', desc: 'Télécharge gratuitement le launcher ECLIPSE pour Windows : installation en un clic, mises à jour automatiques, fichiers compilés et signés par GitHub.', h1: 'Télécharger le launcher ECLIPSE', body, crumbs: [['Télécharger', '/telecharger']],
     ld: rel ? { '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: 'ECLIPSE Launcher', operatingSystem: 'Windows, Linux', applicationCategory: 'GameApplication', softwareVersion: rel.version, offers: { '@type': 'Offer', price: '0', priceCurrency: 'EUR' }, downloadUrl: win?.url } : null });
 }

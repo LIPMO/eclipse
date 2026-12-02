@@ -100,6 +100,16 @@ const BUILD = (() => {
 // donc ni le navigateur ni Cloudflare (qui force un cache de 4 h sur les .js/.css) ne peuvent servir un vieux fichier
 // mélangé à des nouveaux. L'importmap redirige aussi les imports absolus (/shared/…, three).
 const VP = `/v/${BUILD}`;
+// paquet SliTaz construit par slitaz/build.py (dossier slitaz/dist) : lu une fois au démarrage
+const SLITAZ = (() => {
+  const out = { pkg: null, sh: null }, dir = path.join(ROOT, 'slitaz', 'dist');
+  try {
+    const name = fs.readdirSync(dir).filter(n => /^eclipse-jeu-[\d.]+\.tazpkg$/.test(n)).sort().pop();
+    if (name) { const data = fs.readFileSync(path.join(dir, name)); out.pkg = { name, data, sha256: crypto.createHash('sha256').update(data).digest('hex') }; }
+    const sh = path.join(dir, 'eclipse-jeu.sh'); if (fs.existsSync(sh)) out.sh = { name: 'eclipse-jeu.sh', data: fs.readFileSync(sh) };
+  } catch { /* pas de paquet SliTaz */ }
+  return out;
+})();
 const IMPORTMAP = JSON.stringify({ imports: { three: `${VP}/vendor/three/build/three.module.js`, 'three/addons/': `${VP}/vendor/three/examples/jsm/`, '/shared/': `${VP}/shared/`, '/js/': `${VP}/js/` } });
 const IMPORTMAP_HASH = crypto.createHash('sha256').update(IMPORTMAP).digest('base64');
 const GAME_CSP = gameCsp(IMPORTMAP_HASH);
@@ -146,10 +156,17 @@ const server = http.createServer((req, res) => {
     } else out = launcherInfo() || { available: false, reason: 'chargement' };
     res.writeHead(200, headers); res.end(req.method === 'HEAD' ? undefined : JSON.stringify(out)); return;
   }
+  // 1.83 : application SliTaz (paquet .tazpkg) et lanceur seul pour les autres petits Linux
+  if (req.url === '/telecharger/eclipse-jeu.tazpkg' || req.url === '/telecharger/eclipse-jeu.sh') {
+    const f = req.url.endsWith('.sh') ? SLITAZ.sh : SLITAZ.pkg;
+    if (!f) { res.writeHead(404); res.end(); return; }
+    res.writeHead(200, { 'Content-Type': req.url.endsWith('.sh') ? 'text/x-shellscript; charset=utf-8' : 'application/octet-stream', 'Content-Length': f.data.length, 'Content-Disposition': `attachment; filename="${f.name}"`, 'Cache-Control': 'public, max-age=600', 'X-Content-Type-Options': 'nosniff' });
+    res.end(req.method === 'HEAD' ? undefined : f.data); return;
+  }
   if (req.url === '/telecharger' || req.url === '/telecharger/' || req.url === '/download') {
     launcherInfoFresh().then(info => {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=300', 'Content-Security-Policy': SEO_CSP });
-      res.end(req.method === 'HEAD' ? undefined : pDownload(info));
+      res.end(req.method === 'HEAD' ? undefined : pDownload(info, { pkg: SLITAZ.pkg && { name: SLITAZ.pkg.name, size: SLITAZ.pkg.data.length, sha256: SLITAZ.pkg.sha256 }, sh: !!SLITAZ.sh }));
     }).catch(() => { if (!res.headersSent) { res.writeHead(500); res.end(); } });
     return;
   }

@@ -1,0 +1,19 @@
+# SliTaz package receipt.
+
+PACKAGE="eclipse-jeu"
+VERSION="1.0"
+CATEGORY="games"
+SHORT_DESC="ECLIPSE : jeu de tir tactique en ligne (lanceur léger pour Firefox)"
+MAINTAINER="equipe ECLIPSE (eclipseee.online)"
+LICENSE="AGPL3"
+WEB_SITE="https://eclipseee.online/"
+HOST_ARCH="any"
+TAGS="game fps shooter webgl"
+SUGGESTED="firefox-esr"
+
+post_install()
+{
+	echo ""
+	echo "ECLIPSE est installé : menu Jeux > ECLIPSE, ou la commande eclipse-jeu"
+	echo "Il faut Firefox 115 ou plus récent (tazpkg search firefox)."
+}

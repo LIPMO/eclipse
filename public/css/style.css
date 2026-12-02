@@ -1744,3 +1744,14 @@ body.ev-on .season-badge { border-color: var(--ev1); color: var(--ev1); }
 @keyframes swPanY { from { background-position: 50% 0%; } to { background-position: 50% 100%; } }
 @keyframes swGlitch { 0%, 70% { filter: none; background-position: center; } 72% { filter: hue-rotate(90deg); background-position: 30% 50%; } 76% { filter: none; background-position: 70% 40%; } 80% { filter: hue-rotate(-60deg) brightness(1.4); } 84%, 100% { filter: none; background-position: center; } }
 @media (prefers-reduced-motion: reduce) { .skin-card .sw[class*=" an-"] { animation: none !important; } }
+/* 1.83 : navigateur trop ancien / WebGL 2 indisponible (public/js/compat.js) */
+#compat-box { position: fixed; inset: 0; z-index: 100000; display: flex; align-items: center; justify-content: center; padding: 16px; background: radial-gradient(ellipse at center, #1a1433, #07080f); color: #e9ecf8; font-family: system-ui, sans-serif; }
+#compat-box .compat-in { max-width: 560px; padding: 28px 30px; border: 1px solid rgba(162,89,255,.45); border-radius: 12px; background: rgba(10,12,24,.9); box-shadow: 0 0 40px rgba(162,89,255,.25); }
+#compat-box .compat-logo { font-weight: 800; letter-spacing: .4em; color: #a259ff; margin-bottom: 10px; }
+#compat-box h1 { font-size: 22px; margin: 0 0 12px; } #compat-box p { line-height: 1.55; margin: 0 0 12px; color: #cfd3e6; }
+#compat-box code { background: rgba(255,255,255,.08); padding: 1px 6px; border-radius: 4px; color: #ffd166; }
+#compat-box .compat-btns { margin-top: 18px; display: flex; gap: 10px; flex-wrap: wrap; }
+#compat-box .compat-btn { display: inline-block; padding: 9px 16px; border-radius: 6px; border: 1px solid #a259ff; background: #a259ff; color: #fff; text-decoration: none; font: inherit; cursor: pointer; }
+#compat-box .compat-btn.ghost { background: transparent; color: #cfd3e6; border-color: rgba(255,255,255,.25); }
+/* dans l'application SliTaz, le lien « Télécharger » ne sert à rien */
+body.app-slitaz .dl-btn { display: none; }

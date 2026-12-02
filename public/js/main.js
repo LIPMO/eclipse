@@ -1679,6 +1679,12 @@ net.connect().then(() => {
 
 document.getElementById('lb-emote-btn')?.addEventListener('click', () => openLobbyEmotes());
 
+// 1.83 : ouvert par le lanceur SliTaz sur un petit PC (?perf=low) : préréglage « PC faible » une seule fois
+try {
+  const qp = new URLSearchParams(location.search);
+  if (qp.get('perf') === 'low' && !profile.settings.perfLowDone) { applyPreset('low'); profile.settings.perfLowDone = true; profile.settings.gfxSuggested = true; save(); setTimeout(() => toast('Petit PC détecté : graphismes « PC faible » activés (Paramètres > Vidéo pour changer).', 6000), 2500); }
+  if (qp.get('app') === 'slitaz') document.body.classList.add('app-slitaz');
+} catch { /* */ }
 // 1.68 : une seule fois, on conseille le meilleur préréglage que la carte graphique peut tenir
 setTimeout(() => {
   try {

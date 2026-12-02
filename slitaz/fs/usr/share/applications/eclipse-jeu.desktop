@@ -1,0 +1,19 @@
+[Desktop Entry]
+Type=Application
+Name=ECLIPSE
+GenericName=Jeu de tir tactique
+Comment=Jeu de tir tactique en ligne (plein écran, Alt+F4 pour quitter)
+Exec=eclipse-jeu
+Icon=/usr/share/pixmaps/eclipse-jeu.png
+Terminal=false
+Categories=Game;ActionGame;
+Keywords=jeu;fps;tir;eclipse;
+Actions=fenetre;leger;
+
+[Desktop Action fenetre]
+Name=ECLIPSE dans une fenêtre
+Exec=eclipse-jeu --fenetre
+
+[Desktop Action leger]
+Name=ECLIPSE (graphismes PC faible)
+Exec=eclipse-jeu --leger
