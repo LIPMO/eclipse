@@ -180,7 +180,27 @@ function slitazSection(sl) {
 ${sl.sh ? `<p class="muted"><b>Autre petit Linux, ou sans être administrateur</b> : télécharge le <a href="/telecharger/eclipse-jeu.sh">lanceur seul (eclipse-jeu.sh)</a>, puis <code>sh eclipse-jeu.sh --raccourci</code> pour l'ajouter au menu, et <code>sh eclipse-jeu.sh</code> pour jouer.</p>` : ''}
 <p class="muted">Empreinte SHA-256 du paquet : <code style="word-break:break-all">${esc(sl.pkg.sha256)}</code> (à comparer avec <code>sha256sum ${esc(sl.pkg.name)}</code>).</p>`;
 }
-export function pDownload(info, slitaz = null) {
+// 1.84 : ECLIPSE OS, la clé USB qui démarre directement sur le jeu
+function osSection(os) {
+  if (!os) return '';
+  const date = os.published ? new Date(os.published).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+  return `
+<h2 id="eclipse-os">ECLIPSE OS : une clé USB qui démarre sur le jeu</h2>
+<p>Un petit système (Debian 13 + Firefox ESR) qui ne fait qu'une chose : lancer <b>ECLIPSE</b> en plein écran dès que l'ordinateur démarre. Idéal pour un vieux PC : rien à installer, le disque dur n'est jamais touché.</p>
+${os.available ? `<a class="cta" href="${esc(os.url)}">⬇ ECLIPSE OS ${esc(os.version)} (fichier ISO)</a><div class="muted">${esc(os.name)} · ${mo(os.size)}${date ? ` · publié le ${esc(date)}` : ''}</div>`
+    : `<p class="muted">La version ${esc(os.version || '')} est en cours de fabrication sur GitHub (environ 20 minutes) : reviens un peu plus tard. <a href="${esc(os.page || '#')}">Suivre la fabrication</a>.</p>`}
+<h3>Créer la clé (une seule fois)</h3>
+<ol><li>Prends une clé USB de <b>2 Go ou plus</b> : elle sera entièrement effacée.</li>
+<li>Sous Windows : ouvre <b>Rufus</b> ou <b>balenaEtcher</b>, choisis le fichier ISO puis la clé, et lance l'écriture. Sous Linux : balenaEtcher, ou <code>sudo dd if=${esc(os.name || 'ECLIPSE-OS.iso')} of=/dev/sdX bs=4M status=progress</code> (remplace sdX par ta clé). Ventoy marche aussi.</li>
+<li>Branche la clé, allume l'ordinateur et appuie tout de suite sur la touche du <b>menu de démarrage</b> (souvent F12, F11, F9, F8 ou Échap) pour choisir la clé.</li></ol>
+<h3>Au démarrage</h3>
+<ul><li>Avec un câble réseau, le jeu se lance tout seul au bout de quelques secondes. Sans câble : choisis <b>Se connecter au Wi-Fi</b> dans le menu.</li>
+<li>Le menu propose aussi : clavier (AZERTY par défaut), volume, infos sur l'ordinateur, éteindre, redémarrer.</li>
+<li>Dans le jeu, le bouton <b>⏻</b> (en haut à droite) ramène au menu. Sur un petit PC, les graphismes « PC faible » sont activés tout seuls.</li></ul>
+<p class="muted">Il faut un processeur 64 bits et 2 Go de mémoire (4 Go conseillés). L'ordinateur refuse la clé ? Désactive <b>Secure Boot</b> dans le BIOS/UEFI. Écran noir ou figé : choisis <b>mode graphique de secours</b> dans le menu de démarrage. Le système tourne en mémoire : rien n'est enregistré, il faut se reconnecter au jeu à chaque démarrage.</p>
+${os.available ? `<p class="muted">${os.sha256 ? `Empreinte SHA-256 : <code style="word-break:break-all">${esc(os.sha256)}</code>. ` : ''}Fabriqué par GitHub Actions à partir du code public du jeu (attestation : <code>gh attestation verify ${esc(os.name)} -R ${esc(os.repo || '')}</code>).</p>` : ''}`;
+}
+export function pDownload(info, slitaz = null, os = null) {
   const rel = info && info.available ? info : null;
   const win = rel?.files.find(f => f.kind === 'windows');
   const date = rel?.published ? new Date(rel.published).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
@@ -204,7 +224,7 @@ ${rel.signedWindows
 <p class="muted">Toutes les versions : <a href="${esc(rel.page)}">page de la publication sur GitHub</a>.</p>`
     : `<p class="lead">Le launcher ECLIPSE arrive très bientôt. En attendant, le jeu se joue directement dans ton navigateur, sans rien installer.</p>
 <p class="muted">${info?.repo ? `Les versions publiées apparaîtront ici et sur <a href="https://github.com/${esc(info.repo)}/releases">GitHub</a>.` : ''}</p>`;
-  body += slitazSection(slitaz);
+  body += osSection(os) + slitazSection(slitaz);
   return page({ path: '/telecharger', title: 'Télécharger le launcher ECLIPSE (Windows, gratuit)', desc: 'Télécharge gratuitement le launcher ECLIPSE pour Windows : installation en un clic, mises à jour automatiques, fichiers compilés et signés par GitHub.', h1: 'Télécharger le launcher ECLIPSE', body, crumbs: [['Télécharger', '/telecharger']],
     ld: rel ? { '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: 'ECLIPSE Launcher', operatingSystem: 'Windows, Linux', applicationCategory: 'GameApplication', softwareVersion: rel.version, offers: { '@type': 'Offer', price: '0', priceCurrency: 'EUR' }, downloadUrl: win?.url } : null });
 }

@@ -1,0 +1,4 @@
+#!/bin/bash
+# ECLIPSE OS : démarre l'affichage graphique et le jeu ; rend la main au menu quand le jeu est fermé.
+export ECLIPSE_URL="${1:-https://eclipseee.online/}"
+exec startx /usr/local/lib/eclipse-os/xinitrc -- -nolisten tcp vt1 -keeptty

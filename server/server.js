@@ -10,7 +10,7 @@ import { Accounts } from './accounts.js';
 import { Admin } from './admin.js';
 import { Mcp } from './mcp.js';
 import { seoRoute, SEO_CSP, pDownload } from './seo.js';
-import { launcherInfo, launcherInfoFresh } from './launcher.js';
+import { launcherInfo, launcherInfoFresh, osInfoFresh } from './launcher.js';
 import { dailyShop } from './social.js';
 import { Parties } from './party.js';
 import { Bucket, Strikes, baseHeaders, gameCsp, originAllowed } from './security.js';
@@ -100,6 +100,8 @@ const BUILD = (() => {
 // donc ni le navigateur ni Cloudflare (qui force un cache de 4 h sur les .js/.css) ne peuvent servir un vieux fichier
 // mélangé à des nouveaux. L'importmap redirige aussi les imports absolus (/shared/…, three).
 const VP = `/v/${BUILD}`;
+// version d'ECLIPSE OS (os/VERSION) : la page de téléchargement affiche l'ISO publiée pour cette version
+const OS_VERSION = (() => { try { return fs.readFileSync(path.join(ROOT, 'os', 'VERSION'), 'utf8').trim() || null; } catch { return null; } })();
 // paquet SliTaz construit par slitaz/build.py (dossier slitaz/dist) : lu une fois au démarrage
 const SLITAZ = (() => {
   const out = { pkg: null, sh: null }, dir = path.join(ROOT, 'slitaz', 'dist');
@@ -164,9 +166,9 @@ const server = http.createServer((req, res) => {
     res.end(req.method === 'HEAD' ? undefined : f.data); return;
   }
   if (req.url === '/telecharger' || req.url === '/telecharger/' || req.url === '/download') {
-    launcherInfoFresh().then(info => {
+    Promise.all([launcherInfoFresh(), osInfoFresh(OS_VERSION).catch(() => null)]).then(([info, os]) => {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=300', 'Content-Security-Policy': SEO_CSP });
-      res.end(req.method === 'HEAD' ? undefined : pDownload(info, { pkg: SLITAZ.pkg && { name: SLITAZ.pkg.name, size: SLITAZ.pkg.data.length, sha256: SLITAZ.pkg.sha256 }, sh: !!SLITAZ.sh }));
+      res.end(req.method === 'HEAD' ? undefined : pDownload(info, { pkg: SLITAZ.pkg && { name: SLITAZ.pkg.name, size: SLITAZ.pkg.data.length, sha256: SLITAZ.pkg.sha256 }, sh: !!SLITAZ.sh }, os));
     }).catch(() => { if (!res.headersSent) { res.writeHead(500); res.end(); } });
     return;
   }

@@ -1,0 +1,4 @@
+# ECLIPSE OS : sur le premier écran, on ouvre directement le menu du jeu
+if [ "$(tty)" = "/dev/tty1" ]; then
+	exec /usr/local/bin/eclipse-os-menu
+fi

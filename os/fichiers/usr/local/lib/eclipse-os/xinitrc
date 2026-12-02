@@ -1,0 +1,18 @@
+#!/bin/sh
+# ECLIPSE OS : session graphique = uniquement le jeu, en plein écran, dans Firefox ESR.
+CONF="$HOME/.config/eclipse-os"
+xset s off s noblank -dpms 2>/dev/null
+xsetroot -solid '#07080f' 2>/dev/null
+K=$(cat "$CONF/clavier" 2>/dev/null || echo fr)
+case "$K" in ch) setxkbmap ch fr ;; ca) setxkbmap ca fr ;; *) setxkbmap "$K" ;; esac 2>/dev/null
+matchbox-window-manager -use_titlebar no -use_cursor yes &
+P="$HOME/.eclipse-os/profil-firefox"
+mkdir -p "$P"
+cp -f /usr/local/lib/eclipse-os/user.js "$P/user.js"
+# petit PC (moins de 4 Go de mémoire ou 2 cœurs au plus) : graphismes « PC faible »
+PARAMS="app=eclipseos"
+MEM=$(sed -n 's/^MemTotal:[^0-9]*\([0-9]*\).*/\1/p' /proc/meminfo)
+COEURS=$(grep -c '^processor' /proc/cpuinfo)
+if [ "${MEM:-0}" -lt 4000000 ] || [ "${COEURS:-4}" -le 2 ]; then PARAMS="$PARAMS&perf=low"; fi
+case "$ECLIPSE_URL" in *\?*) U="$ECLIPSE_URL&$PARAMS" ;; *) U="$ECLIPSE_URL?$PARAMS" ;; esac
+exec firefox-esr --kiosk --no-remote --profile "$P" "$U"

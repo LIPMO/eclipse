@@ -1,0 +1,68 @@
+#!/bin/bash
+# ECLIPSE OS : menu de démarrage (console). Se connecte au réseau, lance le jeu, et revient ici quand on le quitte.
+VER=$(cat /usr/local/lib/eclipse-os/version 2>/dev/null)
+URL=$(sed -n 's/.*eclipse\.url=\([^ ]*\).*/\1/p' /proc/cmdline)
+URL=${URL:-https://eclipseee.online/}
+CONF="$HOME/.config/eclipse-os"
+mkdir -p "$CONF"
+export NEWT_COLORS='root=,black window=,black border=magenta,black title=magenta,black textbox=white,black button=black,magenta actbutton=white,magenta listbox=white,black actlistbox=black,magenta actsellistbox=black,magenta'
+
+en_ligne() { curl -s -m 6 -o /dev/null "${URL%/}/healthz"; }
+attendre_reseau() { local i; for i in $(seq 1 "${1:-15}"); do en_ligne && return 0; sleep 1; done; return 1; }
+titre() { clear; printf '\n\n      \033[1;35mE C L I P S E   O S\033[0m  %s\n\n' "$VER"; }
+jouer() {
+	titre; echo "      Lancement du jeu… (Alt+F4 pour revenir à ce menu)"
+	/usr/local/bin/eclipse-os-jeu "$URL" > "$CONF/jeu.log" 2>&1
+}
+wifi() {
+	sudo rfkill unblock all 2>/dev/null
+	sudo nmtui-connect
+}
+clavier() {
+	local k
+	k=$(whiptail --title "Clavier" --menu "Disposition du clavier" 16 54 6 \
+		fr "Français (AZERTY)" be "Belge" ch "Suisse romand" ca "Canadien français" us "Anglais (QWERTY)" 3>&1 1>&2 2>&3) || return
+	echo "$k" > "$CONF/clavier"
+	case "$k" in ch) sudo loadkeys fr_CH >/dev/null 2>&1 ;; ca) sudo loadkeys cf >/dev/null 2>&1 ;; *) sudo loadkeys "$k" >/dev/null 2>&1 ;; esac
+}
+infos() {
+	local ip mem cpu gpu
+	ip=$(ip -4 -o addr show scope global 2>/dev/null | awk '{print $2" "$4}' | head -n 3)
+	mem=$(awk '/MemTotal/ {printf "%.1f Go", $2/1048576}' /proc/meminfo)
+	cpu=$(sed -n 's/^model name[^:]*: //p' /proc/cpuinfo | head -n 1)
+	gpu=$(cat "$CONF/carte-graphique" 2>/dev/null || echo "(connue après le premier lancement du jeu)")
+	whiptail --title "Cet ordinateur" --msgbox "Processeur : $cpu\nMémoire : $mem\nCarte graphique : $gpu\nRéseau : ${ip:-aucun}\nAdresse du jeu : $URL\nECLIPSE OS $VER" 16 74
+}
+
+premier=1
+while true; do
+	if [ "$premier" = 1 ]; then
+		premier=0
+		titre; echo "      Connexion au réseau…"
+		if attendre_reseau 25; then
+			echo; echo "      Connecté. Le jeu démarre dans 3 secondes."
+			echo "      (appuie sur une touche pour ouvrir le menu)"
+			if ! read -r -s -n 1 -t 3; then jouer; continue; fi
+		fi
+	fi
+	if en_ligne; then etat="Connecté à Internet."; else etat="PAS de connexion : choisis « Wi-Fi », ou branche un câble réseau."; fi
+	choix=$(whiptail --title "ECLIPSE OS $VER" --menu "$etat" 19 64 8 \
+		jouer "Jouer à ECLIPSE" \
+		wifi "Se connecter au Wi-Fi" \
+		clavier "Changer le clavier" \
+		son "Régler le volume" \
+		infos "Infos sur cet ordinateur" \
+		eteindre "Éteindre l'ordinateur" \
+		redemarrer "Redémarrer" \
+		terminal "Terminal (avancé)" 3>&1 1>&2 2>&3) || continue
+	case "$choix" in
+		jouer) jouer ;;
+		wifi) wifi ;;
+		clavier) clavier ;;
+		son) alsamixer ;;
+		infos) infos ;;
+		eteindre) sudo systemctl poweroff ;;
+		redemarrer) sudo systemctl reboot ;;
+		terminal) clear; echo "Tape « exit » pour revenir au menu."; bash ;;
+	esac
+done

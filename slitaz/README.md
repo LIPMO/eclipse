@@ -27,7 +27,7 @@ Après une modification de `receipt` ou de `fs/`, relancer `build.py` et changer
 
 ```sh
 su
-tazpkg install eclipse-jeu-1.0.tazpkg
+tazpkg install eclipse-jeu-1.1.tazpkg
 ```
 
 Désinstaller : `tazpkg remove eclipse-jeu`.

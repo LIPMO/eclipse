@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.84.0",
+    "date": "2026-12-02",
+    "title": "ECLIPSE OS : une clé USB qui démarre sur le jeu",
+    "items": [
+      "Nouveau : ECLIPSE OS, un petit système à mettre sur une clé USB. L'ordinateur démarre directement sur ECLIPSE, en plein écran, sans rien installer et sans toucher au disque dur. Parfait pour un vieux PC. À télécharger sur la page Télécharger.",
+      "Au démarrage, le jeu se lance tout seul quand Internet est branché. Un menu permet aussi de se connecter au Wi-Fi, de changer le clavier, de régler le volume ou d'éteindre l'ordinateur.",
+      "Nouveau bouton ⏻ en haut à droite pour quitter le jeu, dans ECLIPSE OS et dans l'application SliTaz (plus besoin de connaître Alt+F4).",
+      "Application SliTaz 1.1 : prend en charge ce nouveau bouton."
+    ]
+  },
+  {
     "version": "1.83.0",
     "date": "2026-12-02",
     "title": "ECLIPSE sur SliTaz (Linux léger)",

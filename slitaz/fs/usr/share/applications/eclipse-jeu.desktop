@@ -2,7 +2,7 @@
 Type=Application
 Name=ECLIPSE
 GenericName=Jeu de tir tactique
-Comment=Jeu de tir tactique en ligne (plein écran, Alt+F4 pour quitter)
+Comment=Jeu de tir tactique en ligne (plein écran, bouton ⏻ pour quitter)
 Exec=eclipse-jeu
 Icon=/usr/share/pixmaps/eclipse-jeu.png
 Terminal=false

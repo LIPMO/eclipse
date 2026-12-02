@@ -21,3 +21,4 @@ credentials*.json
 *.tmp
 .DS_Store
 launcher/dist/
+os/dist/

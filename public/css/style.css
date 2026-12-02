@@ -1754,4 +1754,5 @@ body.ev-on .season-badge { border-color: var(--ev1); color: var(--ev1); }
 #compat-box .compat-btn { display: inline-block; padding: 9px 16px; border-radius: 6px; border: 1px solid #a259ff; background: #a259ff; color: #fff; text-decoration: none; font: inherit; cursor: pointer; }
 #compat-box .compat-btn.ghost { background: transparent; color: #cfd3e6; border-color: rgba(255,255,255,.25); }
 /* dans l'application SliTaz, le lien « Télécharger » ne sert à rien */
-body.app-slitaz .dl-btn { display: none; }
+body.app-slitaz .dl-btn, body.app-installed .dl-btn { display: none; }
+#quit-btn:hover { color: #ff5a6a; }

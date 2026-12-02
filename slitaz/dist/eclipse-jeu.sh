@@ -4,7 +4,7 @@
 # (WebGL forcé, un seul processus, pas de pages d'accueil). Le compte et la progression restent ceux du site.
 # Écrit pour le shell de busybox (ash) : aucune fonction propre à bash.
 
-VERSION_LANCEUR="1.0"
+VERSION_LANCEUR="1.1"
 URL_JEU="${ECLIPSE_URL:-https://eclipseee.online/}"
 FIREFOX_MIN=115
 PARTAGE="${ECLIPSE_PARTAGE:-/usr/share/eclipse-jeu}"
@@ -16,7 +16,7 @@ aide() {
 	cat <<FIN
 ECLIPSE - lanceur $VERSION_LANCEUR
 Utilisation : eclipse-jeu [option]
-  (sans option)    lance le jeu en plein écran (Alt+F4 pour quitter)
+  (sans option)    lance le jeu en plein écran (bouton ⏻ du jeu ou Alt+F4 pour quitter)
   --fenetre        lance le jeu dans une fenêtre normale
   --leger          force les graphismes « PC faible »
   --raccourci      ajoute ECLIPSE au menu, sans être administrateur
@@ -97,6 +97,8 @@ user_pref("full-screen-api.transition-duration.enter", "0 0");
 user_pref("full-screen-api.transition-duration.leave", "0 0");
 user_pref("media.autoplay.default", 0);
 user_pref("media.autoplay.blocking_policy", 0);
+// bouton ⏻ du jeu : le jeu peut fermer sa propre fenêtre (retour au bureau ou au menu)
+user_pref("dom.allow_scripts_to_close_windows", true);
 PREFS
 }
 

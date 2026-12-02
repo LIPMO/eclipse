@@ -1683,7 +1683,16 @@ document.getElementById('lb-emote-btn')?.addEventListener('click', () => openLob
 try {
   const qp = new URLSearchParams(location.search);
   if (qp.get('perf') === 'low' && !profile.settings.perfLowDone) { applyPreset('low'); profile.settings.perfLowDone = true; profile.settings.gfxSuggested = true; save(); setTimeout(() => toast('Petit PC détecté : graphismes « PC faible » activés (Paramètres > Vidéo pour changer).', 6000), 2500); }
-  if (qp.get('app') === 'slitaz') document.body.classList.add('app-slitaz');
+  // lancé par l'application SliTaz ou par ECLIPSE OS : pas de lien « Télécharger », et un bouton ⏻ pour quitter
+  if (['slitaz', 'eclipseos'].includes(qp.get('app'))) {
+    document.body.classList.add('app-installed', 'app-' + qp.get('app'));
+    const qb = document.getElementById('quit-btn');
+    if (qb) { qb.hidden = false; qb.title = qp.get('app') === 'eclipseos' ? 'Quitter le jeu (retour au menu d\'ECLIPSE OS)' : 'Quitter le jeu'; qb.onclick = () => {
+      if (state.game && !confirm('Quitter le jeu ? La partie en cours sera abandonnée.')) return;
+      try { window.close(); } catch { /* */ }
+      setTimeout(() => { if (!window.closed) toast('Appuie sur Alt+F4 pour quitter.', 4000); }, 400);
+    }; }
+  }
 } catch { /* */ }
 // 1.68 : une seule fois, on conseille le meilleur préréglage que la carte graphique peut tenir
 setTimeout(() => {

@@ -25,3 +25,5 @@ user_pref("full-screen-api.transition-duration.enter", "0 0");
 user_pref("full-screen-api.transition-duration.leave", "0 0");
 user_pref("media.autoplay.default", 0);
 user_pref("media.autoplay.blocking_policy", 0);
+// bouton ⏻ du jeu : le jeu peut fermer sa propre fenêtre (retour au bureau ou au menu)
+user_pref("dom.allow_scripts_to_close_windows", true);

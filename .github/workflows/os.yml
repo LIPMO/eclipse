@@ -1,0 +1,64 @@
+# Fabrique ECLIPSE OS (fichier ISO pour clé USB ou DVD, voir os/README.md) et le publie sur GitHub Releases
+# avec l'étiquette « os-v<version> ». Se lance quand os/VERSION change sur main, avec une étiquette « os-v<version> »,
+# ou à la main (onglet Actions). La publication n'est jamais marquée « dernière version » : la page de téléchargement
+# du launcher (releases/latest) n'est pas touchée.
+name: ECLIPSE OS
+on:
+  push:
+    branches: [main]
+    paths: ['os/VERSION']
+    tags: ['os-v*']
+  workflow_dispatch:
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+concurrency: eclipse-os-release
+jobs:
+  iso:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(tr -d ' \n' < os/VERSION)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          if gh release view "os-v$VERSION" -R "${{ github.repository }}" >/dev/null 2>&1 && [ "${{ github.event_name }}" = "push" ] && [ "${{ github.ref_type }}" != "tag" ]; then
+            echo "ECLIPSE OS $VERSION est déjà publié : rien à faire (change os/VERSION pour publier)."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Outils de fabrication
+        if: steps.v.outputs.publish == 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y debootstrap debian-archive-keyring squashfs-tools xorriso grub-pc-bin grub-efi-amd64-bin grub-common mtools dosfstools
+      - name: Fabrication de l'ISO
+        if: steps.v.outputs.publish == 'true'
+        run: sudo TRAVAIL=/mnt/eclipse-os-build SORTIE="$PWD/os/dist" bash os/build.sh
+      - name: Attestation de provenance
+        if: steps.v.outputs.publish == 'true'
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: os/dist/ECLIPSE-OS-*.iso
+      - name: Publication
+        if: steps.v.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.v.outputs.version }}
+        run: |
+          TAG="os-v$VERSION"
+          SHA=$(cut -d' ' -f1 "os/dist/ECLIPSE-OS-$VERSION.iso.sha256")
+          NOTES="ECLIPSE OS $VERSION : clé USB qui démarre directement sur le jeu ECLIPSE (Debian 13, Firefox ESR).
+          Écris le fichier ISO sur une clé USB avec Rufus, balenaEtcher ou Ventoy, puis démarre l'ordinateur sur la clé.
+          SHA-256 : $SHA
+          Compilé par GitHub Actions à partir de ce dépôt. Attestation : gh attestation verify ECLIPSE-OS-$VERSION.iso -R ${{ github.repository }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" os/dist/ECLIPSE-OS-$VERSION.iso os/dist/ECLIPSE-OS-$VERSION.iso.sha256 --clobber
+          else
+            gh release create "$TAG" os/dist/ECLIPSE-OS-$VERSION.iso os/dist/ECLIPSE-OS-$VERSION.iso.sha256 --target "$GITHUB_SHA" --title "ECLIPSE OS $VERSION" --notes "$NOTES" --latest=false
+          fi
