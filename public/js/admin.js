@@ -811,8 +811,8 @@ const VIEWS = {
       </div>
       ${o.passStats ? `<div class="card"><h3>Pass de combat (${h(o.passStats.id)})</h3><div class="grid kpis">
         <div class="kpi"><div class="v">${o.passStats.players}</div><div class="l">Joueurs qui progressent</div></div><div class="kpi"><div class="v">${o.passStats.premium}</div><div class="l">Pass premium</div></div>
-        <div class="kpi"><div class="v">${String(o.passStats.avgTier).replace('.', ',')}</div><div class="l">Palier moyen</div></div><div class="kpi"><div class="v">${o.passStats.done}</div><div class="l">Pass terminés (palier 50)</div></div></div>
-        ${o.passStats.top.length ? `<p class="small">Meilleurs : ${o.passStats.top.map(x => `<b>${h(x.name)}</b> palier ${x.tier}${x.premium ? ' ★' : ''}`).join(' · ')}</p>` : '<p class="muted small">Personne n\'a encore progressé cette saison.</p>'}</div>` : ''}
+        <div class="kpi"><div class="v">${String(o.passStats.avgTier).replace('.', ',')}</div><div class="l">Niveau moyen</div></div><div class="kpi"><div class="v">${o.passStats.done}</div><div class="l">Pass terminés (niveau 50)</div></div></div>
+        ${o.passStats.top.length ? `<p class="small">Meilleurs : ${o.passStats.top.map(x => `<b>${h(x.name)}</b> niveau ${x.tier}${x.premium ? ' ★' : ''}`).join(' · ')}</p>` : '<p class="muted small">Personne n\'a encore progressé cette saison.</p>'}</div>` : ''}
       <div class="card"><h3>Calendrier</h3><div style="overflow:auto"><table><thead><tr><th>Événement</th><th>Début</th><th>Fin</th><th>XP ×</th><th>Éclats ×</th></tr></thead><tbody>${o.defs.map(row).join('')}</tbody></table></div>
         <div class="row" style="margin-top:10px"><button class="btn primary" data-act="evSave">Enregistrer le calendrier</button></div></div>`;
     },

@@ -30,8 +30,8 @@ export function claimable(u, seasonId) {
 }
 export function claim(u, seasonId, tier, track) {
   const p = ensurePass(u, seasonId), row = passRewards(seasonId).find(r => r.tier === Number(tier));
-  if (!row) return { error: 'Palier inconnu.' };
-  if (row.tier > passTier(p.xp)) return { error: `Atteins d'abord le palier ${row.tier}.` };
+  if (!row) return { error: 'Niveau inconnu.' };
+  if (row.tier > passTier(p.xp)) return { error: `Atteins d'abord le niveau ${row.tier} du pass.` };
   if (track === 'prem' && !p.premium) return { error: 'Cette récompense est dans le pass premium.' };
   const list = track === 'prem' ? p.got.p : p.got.f;
   if (list.includes(row.tier)) return { error: 'Déjà réclamée.' };

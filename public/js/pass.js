@@ -44,12 +44,12 @@ export function renderPass() {
   };
   root.innerHTML = `<div class="pass-head">
       <div><div class="pass-season">${esc(seasonLabel(s).toUpperCase())}</div><h2>PASS DE COMBAT</h2>${s.endsAt ? `<div class="pass-sub">Se termine le ${new Date(s.endsAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}</div>` : ''}</div>
-      <div class="pass-tier"><div class="pt-n">${d.tier}</div><div class="pt-l">PALIER / ${d.tiers}</div></div>
-      <div class="pass-prog"><div class="pp-bar"><i style="width:${d.tier >= d.tiers ? 100 : pct}%"></i></div><div class="pp-txt">${d.tier >= d.tiers ? `Pass terminé ! +${d.bonusEclats} Éclats tous les ${fmt(d.xpPerTier)} XP` : `${fmt(d.inTier)} / ${fmt(d.xpPerTier)} XP avant le palier ${d.tier + 1}`} · total ${fmt(d.xp)} XP</div>
+      <div class="pass-tier"><div class="pt-n">${d.tier}</div><div class="pt-l">NIVEAU / ${d.tiers}</div></div>
+      <div class="pass-prog"><div class="pp-bar"><i style="width:${d.tier >= d.tiers ? 100 : pct}%"></i></div><div class="pp-txt">${d.tier >= d.tiers ? `Pass terminé ! +${d.bonusEclats} Éclats tous les ${fmt(d.xpPerTier)} XP` : `${fmt(d.inTier)} / ${fmt(d.xpPerTier)} XP avant le niveau ${d.tier + 1}`} · total ${fmt(d.xp)} XP</div>
         <div class="pp-how">Chaque partie te donne de l'XP de pass (la même que l'XP de la partie, quêtes comprises)${ev && ev.xp > 1 ? ` · <b>${esc(ev.emoji)} ${esc(ev.name)} : XP ×${String(ev.xp).replace('.', ',')}</b>` : ''}</div></div>
-      <div class="pass-prem">${d.premium ? '<div class="pm-on">★ PREMIUM ACTIVÉ</div><div class="pm-s">Toutes les récompenses premium sont à toi.</div>' : `<button class="btn primary pm-buy" id="pass-buy">★ PASS PREMIUM · ${fmt(d.premiumCost)} ◆</button><div class="pm-s">11 skins rares + plus d'Éclats. Rapporte plus qu'il ne coûte. Les récompenses des paliers déjà atteints deviennent réclamables tout de suite.</div>`}${d.claimable ? `<button class="btn primary pass-claimall" id="pass-claimall">🎁 TOUT RÉCLAMER (${d.claimable})</button>` : ''}</div>
+      <div class="pass-prem">${d.premium ? '<div class="pm-on">★ PREMIUM ACTIVÉ</div><div class="pm-s">Toutes les récompenses premium sont à toi.</div>' : `<button class="btn primary pm-buy" id="pass-buy">★ PASS PREMIUM · ${fmt(d.premiumCost)} ◆</button><div class="pm-s">11 skins rares + plus d'Éclats. Rapporte plus qu'il ne coûte. Les récompenses des niveaux déjà atteints deviennent réclamables tout de suite.</div>`}${d.claimable ? `<button class="btn primary pass-claimall" id="pass-claimall">🎁 TOUT RÉCLAMER (${d.claimable})</button>` : ''}</div>
     </div>
-    <div class="pass-tools"><button class="btn small" id="pass-l">‹</button><button class="btn small" id="pass-cur">Palier actuel</button><button class="btn small" id="pass-r">›</button><span class="muted small">Molette ou glisser pour faire défiler · clique sur « RÉCLAMER » pour récupérer une récompense</span></div>
+    <div class="pass-tools"><button class="btn small" id="pass-l">‹</button><button class="btn small" id="pass-cur">Niveau actuel</button><button class="btn small" id="pass-r">›</button><span class="muted small">Molette ou glisser pour faire défiler · clique sur « RÉCLAMER » pour récupérer une récompense</span></div>
     <div class="pass-track" id="pass-track"><div class="pass-labels"><div>GRATUIT</div><div class="gold">PREMIUM</div></div>${d.rewards.map(row => `<div class="pass-col ${d.tier === row.tier ? 'cur' : ''} ${d.tier >= row.tier ? 'reached' : ''}" data-t="${row.tier}"><div class="pc-t">${row.tier}</div>${cell(row, 'free')}${cell(row, 'prem')}</div>`).join('')}</div>`;
   root.querySelectorAll('[data-claim]').forEach(btn => { btn.onclick = e => { e.stopPropagation(); btn.disabled = true; P.net.send('passClaim', { tier: Number(btn.dataset.claim), track: btn.dataset.track }); }; });
   const ca = document.getElementById('pass-claimall'); if (ca) ca.onclick = () => { ca.disabled = true; P.net.send('passClaimAll'); };
@@ -75,7 +75,7 @@ export function showReveal(got) {
   document.getElementById('pass-reveal')?.remove();
   const el = document.createElement('div'); el.id = 'pass-reveal'; el.className = 'pass-reveal';
   const items = got.filter(g => g.track !== 'bonus' || g.amount).slice(0, 12);
-  el.innerHTML = `<div class="rv-in"><div class="rv-t">RÉCOMPENSES OBTENUES</div><div class="rv-cards">${items.map((g, i) => `<div class="rv-card ${g.track === 'prem' ? 'prem' : ''}" style="animation-delay:${i * 0.12}s"><div class="rv-tier">PALIER ${g.tier}${g.track === 'prem' ? ' ★' : ''}</div>${rewardHTML(g.type === 'skin' ? { type: 'skin', id: g.id } : { type: 'eclats', amount: g.amount })}${g.dupe ? `<div class="pr-s">déjà possédé : +${g.dupe} Éclats</div>` : ''}</div>`).join('')}</div>
+  el.innerHTML = `<div class="rv-in"><div class="rv-t">RÉCOMPENSES OBTENUES</div><div class="rv-cards">${items.map((g, i) => `<div class="rv-card ${g.track === 'prem' ? 'prem' : ''}" style="animation-delay:${i * 0.12}s"><div class="rv-tier">NIVEAU ${g.tier}${g.track === 'prem' ? ' ★' : ''}</div>${rewardHTML(g.type === 'skin' ? { type: 'skin', id: g.id } : { type: 'eclats', amount: g.amount })}${g.dupe ? `<div class="pr-s">déjà possédé : +${g.dupe} Éclats</div>` : ''}</div>`).join('')}</div>
     ${got.length > items.length ? `<div class="muted small">… et ${got.length - items.length} autre(s)</div>` : ''}<button class="btn primary rv-ok">SUPER !</button></div>`;
   document.body.appendChild(el);
   const close = () => { el.classList.add('out'); setTimeout(() => el.remove(), 300); };
@@ -83,13 +83,13 @@ export function showReveal(got) {
   setTimeout(() => el.classList.add('show'), 10);
 }
 
-// ---------- écran de fin de partie : le pass se remplit (barre, paliers, récompenses) ----------
+// ---------- écran de fin de partie : le pass se remplit (barre, niveaux, récompenses) ----------
 export function passEndPanel(box, m, { cue = null, onClaim = null, onOpen = null } = {}) {
   const v = m?.pass; if (!box || !v) return;
   const gained = m.gained || 0, x0 = m.xpBefore ?? Math.max(0, v.xp - gained), x1 = v.xp, per = v.xpPerTier, max = v.tiers;
   const newTiers = m.newTiers || [];
   box.innerHTML = `<div class="pe"><div class="pe-head"><span>🎟️ PASS DE COMBAT</span><span class="pe-xp">+${fmt(gained)} XP</span></div>
-    <div class="pe-row"><div class="pe-tier"><b>${Math.min(max, Math.floor(x0 / per))}</b><small>PALIER</small></div><div class="pe-bar"><i></i><span class="pe-txt"></span></div></div>
+    <div class="pe-row"><div class="pe-tier"><b>${Math.min(max, Math.floor(x0 / per))}</b><small>NIVEAU</small></div><div class="pe-bar"><i></i><span class="pe-txt"></span></div></div>
     <div class="pe-rewards"></div>
     <div class="pe-actions"><button class="btn primary pe-claim" ${v.claimable ? '' : 'hidden'}>🎁 RÉCLAMER (${v.claimable})</button><button class="btn ghost pe-open">VOIR LE PASS</button></div></div>`;
   const tierEl = box.querySelector('.pe-tier b'), bar = box.querySelector('.pe-bar i'), txt = box.querySelector('.pe-txt'), rw = box.querySelector('.pe-rewards');
@@ -105,7 +105,7 @@ export function passEndPanel(box, m, { cue = null, onClaim = null, onOpen = null
     while (shownTier < tier) {
       shownTier++; tierEl.textContent = shownTier; tierEl.parentElement.classList.remove('pop'); void tierEl.offsetWidth; tierEl.parentElement.classList.add('pop'); cue?.('chime');
       const row = v.rewards[shownTier - 1];
-      if (row) rw.insertAdjacentHTML('beforeend', `<div class="pe-card"><div class="rv-tier">PALIER ${shownTier}</div><div class="pe-two"><div class="pr free can">${rewardHTML(row.free)}</div><div class="pr prem ${v.premium ? 'can' : 'locked'}">${rewardHTML(row.prem)}${v.premium ? '' : '<span class="pr-lock">🔒</span>'}</div></div></div>`);
+      if (row) rw.insertAdjacentHTML('beforeend', `<div class="pe-card"><div class="rv-tier">NIVEAU ${shownTier}</div><div class="pe-two"><div class="pr free can">${rewardHTML(row.free)}</div><div class="pr prem ${v.premium ? 'can' : 'locked'}">${rewardHTML(row.prem)}${v.premium ? '' : '<span class="pr-lock">🔒</span>'}</div></div></div>`);
     }
     if (k < 1) requestAnimationFrame(step);
     else if (newTiers.length) box.querySelector('.pe').classList.add('done');
@@ -117,5 +117,5 @@ export function passEndPanel(box, m, { cue = null, onClaim = null, onOpen = null
 export function passGotText(got) {
   const parts = got.map(g => g.type === 'skin' ? `skin « ${g.name} »${g.dupe ? ` (déjà possédé : +${g.dupe} Éclats)` : ''}` : `+${g.amount} Éclats`);
   const tiers = [...new Set(got.map(g => g.tier))];
-  return `Palier${tiers.length > 1 ? 's' : ''} ${tiers.join(', ')} : ${parts.slice(0, 4).join(', ')}${parts.length > 4 ? '…' : ''}`;
+  return `Niveau${tiers.length > 1 ? 'x' : ''} ${tiers.join(', ')} : ${parts.slice(0, 4).join(', ')}${parts.length > 4 ? '…' : ''}`;
 }

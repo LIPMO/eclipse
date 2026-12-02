@@ -554,7 +554,7 @@ async function playSeasonIntro(force = false) {
 }
 initPass(net);
 net.on('pass', m => {
-  if (m.afterMatch && m.newTiers?.length && !state.game) notify({ kind: 'PASS DE COMBAT', text: `Palier ${m.newTiers.at(-1)} atteint ! Réclame tes récompenses dans l'onglet PASS.`, ms: 10000, cls: 'gold', actions: [['Voir le pass', () => showTab('pass')]] });
+  if (m.afterMatch && m.newTiers?.length && !state.game) notify({ kind: 'PASS DE COMBAT', text: `Niveau ${m.newTiers.at(-1)} du pass atteint ! Réclame tes récompenses dans l'onglet PASS.`, ms: 10000, cls: 'gold', actions: [['Voir le pass', () => showTab('pass')]] });
   if (!m.claimed && m.got?.length) notify({ kind: 'PASS DE COMBAT', text: passGotText(m.got), ms: 8000, cls: 'gold' }); // bonus après le palier 50
   if (m.bought) toast('★ Pass premium débloqué ! Tes récompenses premium sont à réclamer.', 5000);
 });
