@@ -1708,3 +1708,15 @@ body.ev-on .season-badge { border-color: var(--ev1); color: var(--ev1); }
 .xg.opening .xg-lid, .xg.opening .xg-bow { transform: translateY(-26px) rotate(-18deg); } .xg.opening .xg-box { animation: xgPop .65s ease-out; } @keyframes xgPop { 40% { transform: scale(1.15); } 100% { transform: scale(.9); opacity: .4; } }
 .xg-open { padding: 5px 14px; border: 0; border-radius: 4px; background: linear-gradient(90deg, #ffd166, #ff9f1c); color: #2a1405; font-family: var(--head); font-weight: 800; font-size: 12px; letter-spacing: .1em; cursor: pointer; } .xg-open:hover { filter: brightness(1.1); }
 @media (max-width: 760px) { .xm-scene { padding: 150px 16px 16px; } .xm-fire { width: 90px; height: 90px; } .xm-tree { left: 120px; transform: scale(.8); transform-origin: bottom; } .xm-window { width: 90px; height: 76px; top: 26px; right: 14px; } .xm-txt h2 { font-size: 26px; } }
+/* 1.81 : nouvelles blagues de l'admin */
+.troll-ov .to-box.upd h2 { color: #6fb8ff; } .troll-ov .to-bar { height: 10px; margin: 14px 0 6px; border-radius: 5px; background: rgba(255,255,255,.1); overflow: hidden; } .troll-ov .to-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #3d9bff, #19e3c4); }
+.troll-ov .to-pct { font-family: var(--head); letter-spacing: .1em; }
+.troll-snow { position: fixed; inset: 0; z-index: 54; pointer-events: none; overflow: hidden; background: radial-gradient(ellipse at center, transparent 40%, rgba(220,235,255,.35)); }
+.troll-snow i { position: absolute; top: -12px; aspect-ratio: 1; border-radius: 50%; background: #fff; opacity: .9; animation: trollSnow linear infinite; }
+@keyframes trollSnow { to { transform: translate(-60px, 105vh); } }
+#hud.troll-wobble > * { animation: trollWob 1.1s ease-in-out infinite alternate; } #hud.troll-wobble > *:nth-child(2n) { animation-duration: .8s; animation-direction: alternate-reverse; }
+@keyframes trollWob { from { transform: rotate(-4deg) translateY(-6px); } to { transform: rotate(4deg) translateY(6px); } }
+/* 1.81 : code cadeau dans la boutique */
+.gc-box { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; padding: 12px 18px; margin: 6px 0; border-radius: 14px; background: linear-gradient(120deg, rgba(255,209,102,.14), rgba(232,93,4,.08) 60%, rgba(255,255,255,.02)); border: 1px solid rgba(255,209,102,.35); }
+.gc-box .gc-t { flex: 1 1 260px; } .gc-box .gc-k { font-family: var(--head); letter-spacing: .22em; font-size: 12px; color: #ffd166; margin-bottom: 4px; }
+.gc-box .cr-form { flex: 0 1 360px; }

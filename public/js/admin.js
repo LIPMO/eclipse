@@ -814,6 +814,10 @@ const VIEWS = {
         <div class="kpi"><div class="v">${o.passStats.players}</div><div class="l">Joueurs qui progressent</div></div><div class="kpi"><div class="v">${o.passStats.premium}</div><div class="l">Pass premium</div></div>
         <div class="kpi"><div class="v">${String(o.passStats.avgTier).replace('.', ',')}</div><div class="l">Niveau moyen</div></div><div class="kpi"><div class="v">${o.passStats.done}</div><div class="l">Pass terminés (niveau 50)</div></div></div>
         ${o.passStats.top.length ? `<p class="small">Meilleurs : ${o.passStats.top.map(x => `<b>${h(x.name)}</b> niveau ${x.tier}${x.premium ? ' ★' : ''}`).join(' · ')}</p>` : '<p class="muted small">Personne n\'a encore progressé cette saison.</p>'}</div>` : ''}
+      ${o.xmasStats && (o.xmasStats.active || o.xmasStats.players) ? `<div class="card"><h3>🎄 Chalet de Noël ${o.xmasStats.year}${o.xmasStats.active ? ' <span class="badge ok">OUVERT</span>' : ''}</h3><div class="grid kpis">
+        <div class="kpi"><div class="v">${o.xmasStats.players}</div><div class="l">Joueurs qui ont ouvert un cadeau</div></div><div class="kpi"><div class="v">${o.xmasStats.gifts}</div><div class="l">Cadeaux du jour ouverts</div></div>
+        <div class="kpi"><div class="v">${o.xmasStats.big}</div><div class="l">Gros cadeaux (niveaux)</div></div><div class="kpi"><div class="v">${o.xmasStats.all}</div><div class="l">Calendrier complet (14/14)</div></div></div>
+        <p class="muted small">Un cadeau par jour pendant l'événement Noël (les jours manqués se rattrapent) + 3 gros cadeaux à 2, 5 et 10 niveaux gagnés pendant Noël. Les dates suivent celles de Noël dans le calendrier ci-dessous.</p></div>` : ''}
       <div class="card"><h3>Calendrier</h3><div style="overflow:auto"><table><thead><tr><th>Événement</th><th>Début</th><th>Fin</th><th>XP ×</th><th>Éclats ×</th></tr></thead><tbody>${o.defs.map(row).join('')}</tbody></table></div>
         <div class="row" style="margin-top:10px"><button class="btn primary" data-act="evSave">Enregistrer le calendrier</button></div></div>`;
     },
@@ -833,7 +837,7 @@ const VIEWS = {
   },
   economy: {
     title: 'Économie', live: false,
-    async load() { S.eco = await api('economy'); },
+    async load() { [S.eco, S.codes] = await Promise.all([api('economy'), api('codes')]); },
     render() {
       const e = S.eco;
       const k = (v, l, s = '') => `<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div>${s ? `<div class="s">${s}</div>` : ''}</div>`;
@@ -853,6 +857,7 @@ const VIEWS = {
           <div class="field"><label>Destinataires</label><select id="gift-target"><option value="all">Tous les comptes</option><option value="online">Joueurs connectés uniquement</option></select></div>
           <div class="field"><label>Message (facultatif)</label><input id="gift-msg" maxlength="200" placeholder="Merci de jouer à ECLIPSE !"></div>
           <button class="btn primary" data-act="gift">Envoyer le cadeau</button></div>
+        ${codesCard()}
         <div class="card" style="grid-column:1/-1"><h3>Codes créateur <span class="badge ${e.creatorCodes ? 'ok' : 'danger'}">${e.creatorCodes ? 'ACTIVÉS' : 'DÉSACTIVÉS'}</span></h3>
           <p class="muted small">Chaque joueur peut créer son code sur <b>/createur</b>. Ceux qui le soutiennent dans la boutique lui reversent 50 % de leurs dépenses (plafond : ${(+e.creatorDailyCap).toLocaleString('fr-FR')} Éclats par jour et par créateur ; réglable dans Configuration).</p>
           ${e.creators.length ? `<table><thead><tr><th>Code</th><th>Joueur</th><th>Soutiens</th><th>Achats</th><th>Gagné</th><th>Aujourd'hui</th><th></th></tr></thead><tbody>${e.creators.slice(0, 100).map(c => `<tr><td><b>${h(c.code)}</b>${c.disabled ? ' <span class="badge danger">DÉSACTIVÉ</span>' : ''}</td><td><a data-act="openAccount" data-name="${h(c.name)}">${h(c.name)}</a></td><td>${c.supporters}</td><td>${c.sales}</td><td>${c.earned.toLocaleString('fr-FR')}</td><td>${c.today.toLocaleString('fr-FR')}</td><td><button class="btn small ${c.disabled ? '' : 'danger'}" data-act="creatorToggle" data-code="${h(c.code)}" data-off="${c.disabled ? '' : '1'}">${c.disabled ? 'Réactiver' : 'Désactiver'}</button></td></tr>`).join('')}</tbody></table>` : '<p class="muted">Aucun code créateur pour le moment.</p>'}</div>
@@ -996,6 +1001,29 @@ async function openRoom(id, silent) {
     openDrawer('room', r.id, html);
     S.roomCache = r;
   } catch (e) { if (silent) closeDrawer(); toast(e.message, true); }
+}
+
+// ---------- codes cadeaux (1.81) ----------
+function codesCard() {
+  const d = S.codes || { codes: [], skins: [] }, list = d.codes;
+  const state = c => c.disabled ? '<span class="badge danger">DÉSACTIVÉ</span>' : c.expired ? '<span class="badge">EXPIRÉ</span>' : c.full ? '<span class="badge">ÉPUISÉ</span>' : '<span class="badge ok">ACTIF</span>';
+  const rw = c => [c.eclats ? `${c.eclats.toLocaleString('fr-FR')} Éclats` : '', c.xp ? `${c.xp.toLocaleString('fr-FR')} XP` : '', c.skin ? `skin ${h(c.skinName || c.skin)}` : ''].filter(Boolean).join(' + ');
+  return `<div class="card" style="grid-column:1/-1"><h3>🎁 Codes cadeaux</h3>
+    <p class="muted small">Crée un code (ex. <b>NOEL2026</b>) à donner sur Discord, en live ou pendant un événement. Les joueurs le tapent dans la <b>BOUTIQUE</b> (ou ouvrent le lien <b>eclipseee.online/?code=…</b>) et reçoivent la récompense, une seule fois par compte. Limite le nombre d'utilisations pour un concours (« les 20 premiers »).</p>
+    <div class="row"><div class="field"><label>Code (vide = au hasard)</label><input id="gc-code" maxlength="20" placeholder="NOEL2026" style="width:150px;text-transform:uppercase"></div>
+      <div class="field"><label>Éclats</label><input id="gc-eclats" type="number" min="0" max="100000" value="250" style="width:100px"></div>
+      <div class="field"><label>XP</label><input id="gc-xp" type="number" min="0" max="1000000" value="0" style="width:100px"></div>
+      <div class="field grow"><label>Skin (facultatif)</label><select id="gc-skin"><option value="">— aucun —</option>${d.skins.map(x => `<option value="${h(x.id)}">${h(x.name)} (${x.price})</option>`).join('')}</select></div></div>
+    <div class="row"><div class="field"><label>Utilisations max. (0 = illimité)</label><input id="gc-max" type="number" min="0" max="1000000" value="0" style="width:120px"></div>
+      <div class="field"><label>Valable (jours, 0 = toujours)</label><input id="gc-days" type="number" min="0" max="365" value="7" style="width:120px"></div>
+      <div class="field"><label>Niveau min.</label><input id="gc-lvl" type="number" min="0" max="100" value="0" style="width:90px"></div>
+      <div class="field grow"><label>Note (pour toi)</label><input id="gc-note" maxlength="80" placeholder="Concours Discord du 24/12"></div></div>
+    <div class="row"><label class="check"><input type="checkbox" id="gc-announce"> Annoncer le code tout de suite aux joueurs connectés</label><button class="btn primary" data-act="codeCreate">Créer le code</button></div>
+    ${list.length ? `<div style="overflow:auto;margin-top:10px"><table><thead><tr><th>Code</th><th>Récompense</th><th>Utilisé</th><th>Expire</th><th>État</th><th>Derniers joueurs</th><th></th></tr></thead><tbody>${list.map(c => `<tr>
+      <td><b style="font-family:monospace;font-size:14px">${h(c.code)}</b>${c.note ? `<div class="muted small">${h(c.note)}</div>` : ''}${c.minLevel ? `<div class="muted small">niveau ${c.minLevel} min.</div>` : ''}</td><td>${rw(c)}</td>
+      <td><b>${c.uses}</b>${c.maxUses ? ` / ${c.maxUses}` : ''}</td><td>${c.expires ? fmtDate(c.expires) : 'jamais'}</td><td>${state(c)}</td>
+      <td class="small">${c.who.length ? c.who.slice(0, 5).map(w => `<a data-act="openAccount" data-name="${h(w.name)}">${h(w.name)}</a>`).join(', ') : '<span class="muted">personne</span>'}</td>
+      <td style="white-space:nowrap"><button class="btn small" data-act="codeCopy" data-code="${h(c.code)}">Copier le lien</button> <button class="btn small" data-act="codeToggle" data-code="${h(c.code)}">${c.disabled ? 'Réactiver' : 'Désactiver'}</button> <button class="btn small danger" data-act="codeDelete" data-code="${h(c.code)}">Suppr.</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted small" style="margin-top:8px">Aucun code pour le moment.</p>'}</div>`;
 }
 
 // ---------- blagues de l'administrateur (1.15) ----------
@@ -1211,6 +1239,14 @@ const ACT = {
     for (const tr of document.querySelectorAll('tr[data-q]')) quests[tr.dataset.q] = { off: !tr.querySelector('[data-qf=on]').checked, eclats: tr.querySelector('[data-qf=eclats]').value, xp: tr.querySelector('[data-qf=xp]').value };
     await act('quests/save', { quests }, 'Quêtes enregistrées');
   },
+  async codeCreate() {
+    const body = { code: $('gc-code').value.trim(), eclats: +$('gc-eclats').value || 0, xp: +$('gc-xp').value || 0, skin: $('gc-skin').value, maxUses: +$('gc-max').value || 0, days: +$('gc-days').value || 0, minLevel: +$('gc-lvl').value || 0, note: $('gc-note').value, announce: $('gc-announce').checked };
+    const r = await act('codes/create', body, 'Code cadeau créé');
+    if (r) { S.codes = await api('codes'); render(); toast(`Code ${r.code.code} créé${r.sent ? ` et annoncé à ${r.sent} joueur(s)` : ''}`); }
+  },
+  codeCopy(d) { const t = `https://eclipseee.online/?code=${encodeURIComponent(d.code)}`; (navigator.clipboard?.writeText(`Code cadeau ECLIPSE : ${d.code} → ${t}`) || Promise.reject()).then(() => toast('Code et lien copiés : colle-les sur Discord'), () => toast(t)); },
+  async codeToggle(d) { const r = await act('codes/toggle', { code: d.code }); if (r) { S.codes = await api('codes'); render(); } },
+  async codeDelete(d) { if (await confirmBox(`Supprimer le code ${d.code} ? Il ne marchera plus (ceux qui l'ont déjà utilisé gardent leur récompense).`, { ok: 'Supprimer' })) { const r = await act('codes/delete', { code: d.code }, 'Code supprimé'); if (r) { S.codes = await api('codes'); render(); } } },
   async gift() {
     const eclats = +$('gift-eclats').value || 0, xp = +$('gift-xp').value || 0, target = $('gift-target').value;
     if (!await confirmBox(`Offrir ${eclats} Éclats et ${xp} XP à ${target === 'online' ? 'tous les joueurs connectés' : 'tous les comptes'} ?`, { danger: false, ok: 'Offrir' })) return;

@@ -204,6 +204,16 @@ export function playStreak(n) {
   for (let i = 0; i < Math.min(n, 5); i++) tone(C('ui'), t + i * 0.07, 0.18, base * (1 + i * 0.12), base * (1 + i * 0.12), 'triangle', 0.16);
 }
 // blague « coin-coin » : un tir qui cancane
+// blague « pouet pouet » (1.81) : klaxon de clown à deux tons
+export function playHonk(pos) {
+  if (!ctx) return; const t = ctx.currentTime, o = pos ? out(pos, 60, 'weapons') : C('weapons');
+  for (const [d, f0] of [[0, 520], [0.13, 390]]) {
+    const osc = ctx.createOscillator(); osc.type = 'square'; osc.frequency.setValueAtTime(f0, t + d); osc.frequency.linearRampToValueAtTime(f0 * 0.94, t + d + 0.11);
+    const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1800;
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t + d); g.gain.exponentialRampToValueAtTime(0.22, t + d + 0.015); g.gain.exponentialRampToValueAtTime(0.001, t + d + 0.12);
+    osc.connect(f); f.connect(g); g.connect(o); osc.start(t + d); osc.stop(t + d + 0.13);
+  }
+}
 export function playQuack(pos) {
   if (!ctx) return; const t = ctx.currentTime, o = pos ? out(pos, 60, 'weapons') : C('weapons');
   const osc = ctx.createOscillator(); osc.type = 'sawtooth';

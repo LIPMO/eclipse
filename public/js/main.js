@@ -11,7 +11,7 @@ import { buildWeapon, buildCharacter, KNIVES, agentIconHTML, drawMapPreview, ani
 import * as SFX from './audio.js';
 import { applySeasonal, seasonal, seasonInfo, currentEvent, seasonLabel } from './seasonal.js';
 import { createIntro, paintThemeBg } from './intro.js';
-import { initPass, openPass, passGotText } from './pass.js';
+import { initPass, openPass, passGotText, showReveal } from './pass.js';
 import { mountSettings, keyName, sanitizeSettings, applyPreset, loadCustomSounds, detectGpu } from './settings.js';
 import { initClans, openClanTab } from './clans.js';
 import { initTournaments, openTournamentsTab } from './tournaments.js';
@@ -1230,7 +1230,7 @@ function renderShopTab() {
       <div><div class="sh-kick">BOUTIQUE DU JOUR</div><h1>THÈME : ${esc((d.theme || '').toUpperCase())}</h1><div class="sh-sub">Les skins de la collection ${esc(d.theme || '')} sont à l'honneur aujourd'hui.</div></div>
       <div class="sh-clock"><span>NOUVELLE BOUTIQUE DANS</span><b id="shop-timer">${shopTimer()}</b></div>
     </div>
-    ${state.guest ? '<p class="muted small">Crée un compte pour acheter des skins avec tes Éclats.</p>' : creatorBox()}
+    ${state.guest ? '<p class="muted small">Crée un compte pour acheter des skins avec tes Éclats.</p>' : creatorBox() + giftCodeBox()}
     ${boxesSection()}
     <div class="sh-sec"><h2>EN VEDETTE <small>-${d.featured[0]?.off || 25} %</small></h2><div class="sh-grid big">${d.featured.map(i => shopTile(i, true)).join('')}
       ${b ? `<div class="sh-tile big sh-pack" style="--rc:#ffcf5a;--b1:${ref.body || '#222'};--b2:${ref.accent || '#8b5cff'}">
@@ -1244,6 +1244,18 @@ function renderShopTab() {
     <p class="muted small">Un skin acheté est débloqué pour toutes les armes. La boutique change chaque jour à ${new Date(d.resetAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}.</p>`;
 }
 // ---- codes créateur (1.35) : soutenir un créateur, qui reçoit 50 % des Éclats dépensés ----
+// code cadeau (1.81) : codes donnés par l'équipe (Discord, lives…)
+function giftCodeBox() {
+  return `<div class="gc-box"><div class="gc-t"><div class="gc-k">🎁 CODE CADEAU</div><div class="muted small">Tu as un code donné par l'équipe ECLIPSE (Discord, live, événement) ? Tape-le ici pour recevoir ta récompense.</div></div>
+    <div class="cr-form"><input id="gc-input" maxlength="24" placeholder="TON CODE" value="${esc(state.giftCodeInput || '')}" autocomplete="off" spellcheck="false"><button class="btn small primary" data-shp="gcUse" ${state.gcPending ? 'disabled' : ''}>ACTIVER</button></div></div>`;
+}
+net.on('codeResult', m => { state.gcPending = false; if (m.error) { toast(m.text || m.error, 4500); } else { state.giftCodeInput = ''; showReveal(m.got || [], 'CODE ACTIVÉ !'); SFX.playPromote?.(); } if (state.tab === 'shop') renderShopTab(); });
+document.addEventListener('keydown', e => { if (e.target.id === 'gc-input' && e.key === 'Enter') document.querySelector('[data-shp="gcUse"]')?.click(); });
+document.addEventListener('input', e => { if (e.target.id === 'gc-input') state.giftCodeInput = e.target.value; });
+// lien partagé : eclipseee.online/?code=CODE → boutique avec le code cadeau prérempli
+{ const q = new URLSearchParams(location.search).get('code'); if (q && /^[A-Za-z0-9-]{3,24}$/.test(q)) {
+  net.on('welcome', m => { if (m.guest || state.giftLinkDone) return; state.giftLinkDone = true; state.giftCodeInput = q.toUpperCase(); setTimeout(() => showTab('shop'), 700); });
+} }
 function creatorBox() {
   const sp = state.creatorSupport;
   if (sp && sp.enabled === false) return '';
@@ -1341,6 +1353,7 @@ $('shop-root').onclick = e => {
   const b = e.target.closest('[data-shp]'); if (!b) return;
   if (b.dataset.shp === 'crUse') { const v = ($('cr-input')?.value || '').trim(); if (v.length < 3) { toast('Entre un code créateur.'); return; } state.crPending = true; net.send('creatorSupport', { code: v }); return; }
   if (b.dataset.shp === 'box') { openBox(b.dataset.id); return; }
+  if (b.dataset.shp === 'gcUse') { const v = ($('gc-input')?.value || '').trim(); if (v.length < 3) { toast('Entre un code cadeau.'); return; } state.gcPending = true; b.disabled = true; net.send('redeemCode', { code: v }); return; }
   if (b.dataset.shp === 'crClear') { net.send('creatorSupport', { code: null }); return; }
   const d = state.shop; if (!d) return;
   if (b.dataset.shp === 'preview') { const s = SKINS.find(x => x.id === b.dataset.id); state.collSkin = b.dataset.id; state.collFilter = 'all'; state.collSet = s?.set || ''; showTab('collection'); return; }

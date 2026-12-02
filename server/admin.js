@@ -84,6 +84,10 @@ export const TROLLS = {
   mirror: { name: 'Écran en miroir' }, fisheye: { name: 'Vision fish-eye' }, tunnel: { name: 'Vision tunnel' }, grayscale: { name: 'Noir et blanc' },
   shake: { name: 'Tremblement de terre' }, blur: { name: 'Vision floue', max: 10 }, emojis: { name: 'Pluie d\'emojis' }, slowmouse: { name: 'Souris au ralenti' },
   giant: { name: 'Géant', all: true }, spinner: { name: 'Toupie', all: true },
+  // 1.81 : 10 blagues de plus
+  sepia: { name: 'Film d\'époque' }, negative: { name: 'Négatif photo' }, tilt: { name: 'Écran penché' }, zoomwave: { name: 'Zoom qui respire' },
+  hudwobble: { name: 'Interface qui danse' }, snowstorm: { name: 'Tempête de neige', max: 15 }, fakeupdate: { name: 'Fausse mise à jour', max: 8 },
+  honk: { name: 'Tirs « pouet pouet »', all: true }, bouncy: { name: 'Ressort', all: true }, flat: { name: 'Crêpe', all: true },
 };
 const BACKUP_RE = /^eclipse-\d{4}-\d{2}-\d{2}(-\d{6})?\.json$/;
 const DECIMAL = new Set(['rewardMul', 'xpMul', 'eventXpMul', 'eventEclatsMul', 'questMul']);
@@ -146,7 +150,7 @@ export class Admin {
       bans: saved.bans || [], mutes: saved.mutes || [], filter: saved.filter || DEFAULT_FILTER.slice(), reports: saved.reports || [],
       audit: saved.audit || [], stats: { ...DEFAULT_STATS(), ...(saved.stats || {}) },
       season: saved.season || { n: 1, name: 'Saison 1', started: Date.now() }, seasonsHistory: saved.seasonsHistory || [],
-      matches: saved.matches || [], suspects: saved.suspects || {}, schedule: saved.schedule || [], nameWords: saved.nameWords || [],
+      matches: saved.matches || [], suspects: saved.suspects || {}, schedule: saved.schedule || [], codes: saved.codes || [], nameWords: saved.nameWords || [],
       configHistory: saved.configHistory || [], maintSchedule: saved.maintSchedule || null, lastBackup: saved.lastBackup || 0,
       // 1.15 : journal des blagues, retours des joueurs (bugs et idées), sondage du jour
       trollLog: saved.trollLog || [], feedback: saved.feedback || [], poll: saved.poll || null, pollsHistory: saved.pollsHistory || [],
@@ -251,6 +255,34 @@ export class Admin {
     const se = this.seasonalEvents()[0]; // événement saisonnier principal (1.77)
     return { xp: c.xpMul * (ev ? c.eventXpMul : 1) * (weekend ? 1.5 : 1) * (se?.xp || 1), eclats: c.rewardMul * (ev ? c.eventEclatsMul : 1) * (se?.eclats || 1), quest: c.questMul ?? 1 };
   }
+  // ---------- codes cadeaux (1.81) : créés dans l'admin, utilisés par les joueurs dans la boutique ----------
+  redeemCode(u, raw) {
+    const code = String(raw || '').toUpperCase().replace(/\s+/g, '').slice(0, 24), now = Date.now();
+    ensureUser(u);
+    const k = String(u.name).toLowerCase(), fails = (this.codeFails ||= new Map()), fl = (fails.get(k) || []).filter(t => now - t < 600000);
+    if (fl.length >= 8) return { error: 'Trop de codes faux : réessaie dans quelques minutes.' };
+    const bad = msg => { fl.push(now); fails.set(k, fl); return { error: msg }; };
+    if (!/^[A-Z0-9-]{3,24}$/.test(code)) return bad('Ce code n\'existe pas.');
+    const c = this.state.codes.find(x => x.code === code);
+    if (!c || c.disabled) return bad('Ce code n\'existe pas.');
+    if (c.expires && now > c.expires) return { error: 'Ce code a expiré.' };
+    if (c.maxUses && (c.uses || 0) >= c.maxUses) return { error: 'Trop tard : ce code a déjà été utilisé le nombre maximum de fois.' };
+    if (c.minLevel && !(u.prestige > 0) && levelOf(u.xp || 0) < c.minLevel) return { error: `Ce code demande d'être au moins niveau ${c.minLevel}.` };
+    u.codesUsed ||= [];
+    if (u.codesUsed.includes(code)) return { error: 'Tu as déjà utilisé ce code.' };
+    u.codesUsed.push(code); if (u.codesUsed.length > 300) u.codesUsed.splice(0, u.codesUsed.length - 300);
+    c.uses = (c.uses || 0) + 1; c.who = [{ name: u.name, t: now }, ...(c.who || [])].slice(0, 30);
+    const got = [], tag = { tier: code, track: 'code' }; let earned = 0;
+    if (c.eclats) { u.eclats += c.eclats; earned += c.eclats; got.push({ type: 'eclats', amount: c.eclats, ...tag }); }
+    if (c.xp) { addXp(u, c.xp); got.push({ type: 'xp', amount: c.xp, ...tag }); }
+    const sk = c.skin && SKINS.find(x => x.id === c.skin);
+    if (sk) { if (u.owned.includes(sk.id)) { u.eclats += 200; earned += 200; got.push({ type: 'skin', id: sk.id, name: sk.name, dupe: 200, ...tag }); } else { u.owned.push(sk.id); got.push({ type: 'skin', id: sk.id, name: sk.name, ...tag }); } }
+    if (earned) this.economy('earn', earned);
+    this.log('compte', `Code cadeau ${code} utilisé par ${u.name} (${c.uses}${c.maxUses ? '/' + c.maxUses : ''})`);
+    this.save();
+    return { got, code };
+  }
+  codeView(c) { const sk = c.skin && SKINS.find(x => x.id === c.skin); return { code: c.code, eclats: c.eclats || 0, xp: c.xp || 0, skin: c.skin || '', skinName: sk?.name || '', maxUses: c.maxUses || 0, uses: c.uses || 0, expires: c.expires || null, minLevel: c.minLevel || 0, note: c.note || '', disabled: !!c.disabled, by: c.by, created: c.created, who: (c.who || []).slice(0, 10), expired: !!(c.expires && Date.now() > c.expires), full: !!(c.maxUses && (c.uses || 0) >= c.maxUses) }; }
   // ---------- événements saisonniers et saison (1.77) ----------
   seasonalEvents(now = Date.now()) { return activeEvents(this.state.seasonEvents || {}, now, this.state.forceEvent || ''); }
   seasonalInfo() {
@@ -1446,7 +1478,11 @@ const ACTIONS = {
     const tierOf = u => Math.min(50, Math.max(0, (u.prestige || 0) * 100 + levelOf(u.xp || 0) - (u.pass.start ?? 0)));
     const pl = Object.values(this.users()).filter(u => u?.pass?.id === pid && u.pass.start != null && tierOf(u) > 0);
     const passStats = { id: pid, players: pl.length, premium: pl.filter(u => u.pass.premium).length, avgTier: pl.length ? Math.round(pl.reduce((a, u) => a + tierOf(u), 0) / pl.length * 10) / 10 : 0, done: pl.filter(u => tierOf(u) >= 50).length, top: pl.sort((a, b) => tierOf(b) - tierOf(a)).slice(0, 5).map(u => ({ name: u.name, tier: tierOf(u), premium: !!u.pass.premium })) };
-    return { ...this.seasonalInfo(), passStats, overrides: this.state.seasonEvents || {}, force: this.state.forceEvent || '', themes: Object.fromEntries(Object.entries(SEASON_THEMES).map(([k, t]) => [k, t.name])),
+    // pass de Noël (1.80) : cadeaux ouverts cette année
+    const noel = this.seasonalEvents().find(e => e.id === 'noel'), xy = noel ? new Date(noel.start + 7 * 86400000).getUTCFullYear() : new Date().getUTCFullYear() - (new Date().getUTCMonth() < 6 ? 1 : 0);
+    const xu = Object.values(this.users()).filter(u => u?.xmas?.year === xy && ((u.xmas.opened || []).length || (u.xmas.lvl || []).length));
+    const xmasStats = { year: xy, active: !!noel, players: xu.length, gifts: xu.reduce((a, u) => a + (u.xmas.opened || []).length, 0), big: xu.reduce((a, u) => a + (u.xmas.lvl || []).length, 0), all: xu.filter(u => (u.xmas.opened || []).length >= 14).length };
+    return { ...this.seasonalInfo(), passStats, xmasStats, overrides: this.state.seasonEvents || {}, force: this.state.forceEvent || '', themes: Object.fromEntries(Object.entries(SEASON_THEMES).map(([k, t]) => [k, t.name])),
       defs: EVENT_ORDER.map(id => { const d = EVENTS[id]; return { id, name: d.name, emoji: d.emoji, start: d.start || null, end: d.end || null, easter: d.easter || null, xp: d.xp, eclats: d.eclats, custom: !!d.custom, greet: d.greet }; }) };
   } },
   'seasonal/events': { level: 2, post: true, label: 'Événements saisonniers modifiés', fn({ body }) {
@@ -1898,6 +1934,31 @@ const ACTIONS = {
   } },
 
   // ---------- annonces programmées ----------
+  codes: { level: 2, fn() { return { codes: this.state.codes.slice().sort((a, b) => b.created - a.created).map(c => this.codeView(c)), skins: SKINS.map(x => ({ id: x.id, name: x.name, price: x.price })) }; } },
+  'codes/create': { level: 2, post: true, label: 'Code cadeau créé', fn({ body, user }) {
+    const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', rnd = n => Array.from(crypto.randomBytes(n), b => A[b % A.length]).join('');
+    let code = String(body.code || '').toUpperCase().replace(/\s+/g, '').slice(0, 20);
+    if (!code) code = `${rnd(4)}-${rnd(4)}`;
+    if (!/^[A-Z0-9-]{4,20}$/.test(code)) fail('Code : 4 à 20 caractères, lettres, chiffres et tirets.');
+    if (this.state.codes.some(c => c.code === code)) fail('Ce code existe déjà.');
+    if (this.state.codes.length >= 300) fail('300 codes au maximum : supprime les anciens.');
+    const eclats = int(body.eclats ?? 0, 0, 100000), xp = int(body.xp ?? 0, 0, 1000000), skin = body.skin && SKINS.some(x => x.id === body.skin) ? body.skin : '';
+    if (!eclats && !xp && !skin) fail('Choisis au moins une récompense (Éclats, XP ou skin).');
+    const days = int(body.days ?? 0, 0, 365), c = { code, eclats, xp, skin, maxUses: int(body.maxUses ?? 0, 0, 1000000), minLevel: int(body.minLevel ?? 0, 0, 100), expires: days ? Date.now() + days * 86400000 : null, note: str(body.note, 80), uses: 0, who: [], by: user.name, created: Date.now() };
+    this.state.codes.push(c); this.save();
+    let sent = 0;
+    if (body.announce) { const parts = [eclats ? `${eclats} Éclats` : '', xp ? `${xp} XP` : '', skin ? `le skin ${SKINS.find(x => x.id === skin).name}` : ''].filter(Boolean).join(' + ');
+      for (const cl of this.onlineClients()) { this.ctx.send(cl.id, { type: 'system', kind: 'broadcast', from: user.name, text: `🎁 Code cadeau : ${code} → ${parts}${c.maxUses ? ` (${c.maxUses} premiers joueurs)` : ''}. À taper dans la BOUTIQUE !` }); sent++; } }
+    return { code: this.codeView(c), sent, _detail: `${code} (${[eclats && eclats + ' Éclats', xp && xp + ' XP', skin].filter(Boolean).join(', ')}${c.maxUses ? `, ${c.maxUses} utilisations` : ''})` };
+  } },
+  'codes/toggle': { level: 2, post: true, label: 'Code cadeau activé/désactivé', fn({ body }) {
+    const c = this.state.codes.find(x => x.code === body.code); if (!c) fail('Code introuvable', 404);
+    c.disabled = !c.disabled; this.save(); return { code: this.codeView(c), _detail: `${c.code} ${c.disabled ? 'désactivé' : 'réactivé'}` };
+  } },
+  'codes/delete': { level: 2, post: true, label: 'Code cadeau supprimé', fn({ body }) {
+    const i = this.state.codes.findIndex(x => x.code === body.code); if (i < 0) fail('Code introuvable', 404);
+    const [c] = this.state.codes.splice(i, 1); this.save(); return { _detail: `${c.code} (${c.uses || 0} utilisation(s))` };
+  } },
   schedule: { level: 2, fn() { return this.state.schedule.slice().sort((a, b) => a.at - b.at); } },
   'schedule/add': { level: 2, post: true, label: 'Annonce programmée', fn({ body, user }) {
     const text = str(body.text, 300); if (!text) fail('Message vide');

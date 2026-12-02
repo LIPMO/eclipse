@@ -24,7 +24,7 @@ import { WEAPON_UNLOCK, RADIO, REPORT_REASONS } from '/shared/progress.js';
 const $ = id => document.getElementById(id);
 let ALLY = '#19e3c4';
 const ENEMY = '#ff4f6d';
-const TROLL_NAMES = { upside: 'écran à l\'envers', spin: 'vertige', drunk: 'caméra ivre', invert: 'commandes inversées', pixel: 'écran pixelisé', rainbow: 'arc-en-ciel', bighead: 'grosse tête', tiny: 'minuscule', duck: 'tirs « coin-coin »', fakeban: 'faux bannissement', fakedc: 'fausse déconnexion', confetti: 'confettis', dance: 'danse', flash: 'flash', freeze: 'gel sur place', mirror: 'écran en miroir', fisheye: 'vision fish-eye', tunnel: 'vision tunnel', grayscale: 'noir et blanc', shake: 'tremblement de terre', blur: 'vision floue', emojis: 'pluie d\'emojis', slowmouse: 'souris au ralenti', giant: 'géant', spinner: 'toupie' };
+const TROLL_NAMES = { upside: 'écran à l\'envers', spin: 'vertige', drunk: 'caméra ivre', invert: 'commandes inversées', pixel: 'écran pixelisé', rainbow: 'arc-en-ciel', bighead: 'grosse tête', tiny: 'minuscule', duck: 'tirs « coin-coin »', fakeban: 'faux bannissement', fakedc: 'fausse déconnexion', confetti: 'confettis', dance: 'danse', flash: 'flash', freeze: 'gel sur place', mirror: 'écran en miroir', fisheye: 'vision fish-eye', tunnel: 'vision tunnel', grayscale: 'noir et blanc', shake: 'tremblement de terre', blur: 'vision floue', emojis: 'pluie d\'emojis', slowmouse: 'souris au ralenti', giant: 'géant', spinner: 'toupie', sepia: 'film d\'époque', negative: 'négatif photo', tilt: 'écran penché', zoomwave: 'zoom qui respire', hudwobble: 'interface qui danse', snowstorm: 'tempête de neige', fakeupdate: 'fausse mise à jour', honk: 'tirs « pouet pouet »', bouncy: 'ressort', flat: 'crêpe' };
 const SIGHT_COLORS = { red: '#ff2a2a', green: '#3dff6a', blue: '#3da8ff', yellow: '#ffe14d', pink: '#ff4fd8', white: '#ffffff' };
 const EMOTES = ['👍 GG', '😂 Mdr', '🔥 En feu !', '😮 Oups', '👏 Bien joué', '😎 Trop facile', '🙏 Désolé', '💀 RIP'];
 // émotes animées (1.45, 90 émotes en 1.46) : chacune combine des bras, des jambes, un mouvement du corps et un tempo
@@ -1082,9 +1082,9 @@ export class Game {
   fxOn(id, k) { return (this.trollFx.get(id)?.[k] || 0) > performance.now() / 1000; }
   onTroll(m) {
     const now = performance.now() / 1000;
-    if (m.kind === 'stop') { this.trolls = {}; document.querySelectorAll('.troll-ov').forEach(e => e.remove()); const cv = this.renderer.domElement; cv.style.filter = ''; cv.style.transform = ''; this.trollFov = 1; this.updateFov(); this.onResize(); return; }
+    if (m.kind === 'stop') { this.trolls = {}; document.querySelectorAll('.troll-ov, #troll-snow').forEach(e => e.remove()); $('hud')?.classList.remove('troll-wobble'); this.hudWob = false; const cv = this.renderer.domElement; cv.style.filter = ''; cv.style.transform = ''; this.trollFov = 1; this.updateFov(); this.onResize(); return; }
     this.trolls[m.kind] = now + m.s; this.trollBy = m.by || 'l\'admin';
-    if (m.kind === 'fakeban' || m.kind === 'fakedc') this.trollOverlay(m.kind, m.s, this.trollBy);
+    if (m.kind === 'fakeban' || m.kind === 'fakedc' || m.kind === 'fakeupdate') this.trollOverlay(m.kind, m.s, this.trollBy);
     if (m.kind === 'flash') { this.local.flashUntil = now + m.s; this.local.flashDur = m.s; }
     if (m.kind === 'confetti') this.domConfetti();
     if (m.kind === 'pixel') this.onResize();
@@ -1093,7 +1093,9 @@ export class Game {
     const el = document.createElement('div'); el.className = 'troll-ov ' + kind;
     el.innerHTML = kind === 'fakeban'
       ? '<div class="to-box ban"><h2>⛔ TU AS ÉTÉ BANNI</h2><p>Raison : comportement suspect · durée : définitive</p></div>'
+      : kind === 'fakeupdate' ? '<div class="to-box upd"><h2>⬇ MISE À JOUR OBLIGATOIRE</h2><p>Installation de la version 99.0 — ne quitte pas le jeu</p><div class="to-bar"><i></i></div><p class="to-pct">0 %</p></div>'
       : '<div class="to-box"><div class="to-spin"></div><h2>Connexion perdue…</h2><p>Reconnexion au serveur en cours</p></div>';
+    if (kind === 'fakeupdate') { const t0 = performance.now(), dur = Math.max(1500, Math.min(4, s - 1.5) * 1000), tick = () => { const k = Math.min(0.99, (performance.now() - t0) / dur), bar = el.querySelector('.to-bar i'), pc = el.querySelector('.to-pct'); if (!bar) return; bar.style.width = `${k * 100}%`; pc.textContent = `${Math.floor(k * 100)} %${k >= 0.99 ? ' — bloqué…' : ''}`; requestAnimationFrame(tick); }; requestAnimationFrame(tick); }
     document.body.appendChild(el);
     setTimeout(() => { el.innerHTML = `<div class="to-box joke"><h2>😜 C'EST UNE BLAGUE !</h2><p>${esc(by)} t'a bien eu.</p></div>`; }, Math.max(1500, Math.min(4, s - 1.5) * 1000));
     setTimeout(() => el.remove(), s * 1000);
@@ -1732,7 +1734,7 @@ export class Game {
     }
     // effets locaux
     const type = def.type === 'pistol' ? 'pistol' : def.type;
-    if (this.trollOn('duck') && def.type !== 'melee') SFX.playQuack(null); else SFX.playShot(type, null);
+    if (this.trollOn('duck') && def.type !== 'melee') SFX.playQuack(null); else if (this.trollOn('honk') && def.type !== 'melee') SFX.playHonk(null); else SFX.playShot(type, null);
     this.vmKick = def.type === 'melee' ? 1 : Math.min(1, 0.35 + def.recoil * 12);
     if (def.type !== 'melee') {
       this.vmFlash.visible = true; this.vmFlash.material.rotation = Math.random() * 6;
@@ -2203,7 +2205,7 @@ export class Game {
     const o = this.others.get(m.i);
     const def = WEAPONS[m.w];
     const type = def ? def.type : 'rifle';
-    if (this.fxOn(m.i, 'duck') && type !== 'melee') SFX.playQuack(m.o); else SFX.playShot(type === 'pistol' ? 'pistol' : type, m.o);
+    if (this.fxOn(m.i, 'duck') && type !== 'melee') SFX.playQuack(m.o); else if (this.fxOn(m.i, 'honk') && type !== 'melee') SFX.playHonk(m.o); else SFX.playShot(type === 'pistol' ? 'pistol' : type, m.o);
     if (this.isEnemyId(m.i)) this.caption(type === 'melee' ? 'Couteau ennemi' : 'Tir ennemi', m.o, 'shot');
     let start = new THREE.Vector3(...m.o);
     if (o && o.ch.weapon && o.ch.root.visible) {
@@ -2706,6 +2708,8 @@ export class Game {
       { const hs = this.bigHeadEvent || this.fxOn(o.id, 'bighead') ? 2.3 : 1; ch.head.scale.setScalar(ch.head.scale.x + (hs - ch.head.scale.x) * Math.min(1, dt * 8));
         const rs = this.fxOn(o.id, 'tiny') ? 0.45 : this.fxOn(o.id, 'giant') ? 1.9 : 1;
         if (this.fxOn(o.id, 'spinner')) ch.root.rotation.y = st.y + performance.now() / 1000 * 14; ch.root.scale.setScalar(ch.root.scale.x + (rs - ch.root.scale.x) * Math.min(1, dt * 8));
+        ch.flatK = (ch.flatK ?? 1) + ((this.fxOn(o.id, 'flat') ? 0.25 : 1) - (ch.flatK ?? 1)) * Math.min(1, dt * 8); if (ch.flatK < 0.995) { ch.root.scale.y *= ch.flatK; ch.root.scale.x *= 1 + (1 - ch.flatK) * 0.6; ch.root.scale.z = ch.root.scale.x; }
+        if (this.fxOn(o.id, 'bouncy')) ch.root.position.y += Math.abs(Math.sin(performance.now() / 1000 * 7)) * 0.55;
         if (this.fxOn(o.id, 'dance')) { const tn = performance.now() / 1000; ch.root.rotation.y = st.y + tn * 5; ch.arms[0].rotation.x = 2.9 + Math.sin(tn * 9) * 0.4; ch.arms[1].rotation.x = 2.9 - Math.sin(tn * 9) * 0.4; ch.root.position.y += Math.abs(Math.sin(tn * 9)) * 0.12; } }
       ch.hand.position.y = 0.3 + st.pt * 0.3;
       ch.hand.rotation.x = st.pt * 0.9;
@@ -2860,11 +2864,13 @@ export class Game {
     $('crosshair').classList.toggle('ads', this.adsK > 0.6);
     // blagues : arc-en-ciel, écran pixelisé, pastille
     { const cv = this.renderer.domElement; const tn = performance.now() / 1000;
-      { const f = [this.trollOn('rainbow') ? `hue-rotate(${(tn * 200) % 360}deg) saturate(1.8)` : '', this.trollOn('grayscale') ? 'grayscale(1)' : '', this.trollOn('blur') ? 'blur(4px)' : ''].filter(Boolean).join(' ');
+      { const f = [this.trollOn('rainbow') ? `hue-rotate(${(tn * 200) % 360}deg) saturate(1.8)` : '', this.trollOn('grayscale') ? 'grayscale(1)' : '', this.trollOn('blur') ? 'blur(4px)' : '', this.trollOn('sepia') ? 'sepia(1) contrast(1.15) brightness(.95)' : '', this.trollOn('negative') ? 'invert(1) hue-rotate(180deg)' : ''].filter(Boolean).join(' ');
         if (cv.style.filter !== f) cv.style.filter = f;
         const tr = [this.trollOn('mirror') ? 'scaleX(-1)' : '', this.trollOn('shake') ? `translate(${(Math.random() - 0.5) * 14}px, ${(Math.random() - 0.5) * 14}px)` : ''].filter(Boolean).join(' ');
         if (cv.style.transform !== tr) cv.style.transform = tr;
-        const fv = this.trollOn('fisheye') ? 1.8 : this.trollOn('tunnel') ? 0.45 : 1; if (fv !== (this.trollFov || 1)) { this.trollFov = fv; this.updateFov(); }
+        const fv = this.trollOn('fisheye') ? 1.8 : this.trollOn('tunnel') ? 0.45 : this.trollOn('zoomwave') ? 1 + Math.sin(tn * 2.2) * 0.35 : 1; if (fv !== (this.trollFov || 1)) { this.trollFov = fv; this.updateFov(); }
+        { const hw = this.trollOn('hudwobble'); if (hw !== !!this.hudWob) { this.hudWob = hw; $('hud')?.classList.toggle('troll-wobble', hw); } }
+        { const sn = this.trollOn('snowstorm'), el = document.getElementById('troll-snow'); if (sn && !el) { const d = document.createElement('div'); d.id = 'troll-snow'; d.className = 'troll-snow'; d.innerHTML = Array.from({ length: 90 }, () => `<i style="left:${Math.random() * 100}%;width:${(3 + Math.random() * 6).toFixed(1)}px;animation-duration:${(2.5 + Math.random() * 3).toFixed(2)}s;animation-delay:-${(Math.random() * 5).toFixed(2)}s"></i>`).join(''); document.body.appendChild(d); } else if (!sn && el) el.remove(); }
         if (this.trollOn('emojis') && tn - (this.emojiT || 0) > 1.2) { this.emojiT = tn; this.domConfetti(true); } }
       const px = this.trollOn('pixel'); if (px !== !!this.pixelOn) { this.pixelOn = px; cv.style.imageRendering = px ? 'pixelated' : ''; this.onResize(); }
       this.updateTrollBadge(); }
@@ -2914,6 +2920,7 @@ export class Game {
       if (this.trollOn('upside')) roll += Math.PI;
       if (this.trollOn('spin')) roll += (tn * 2.4) % (Math.PI * 2);
       if (this.trollOn('drunk')) { roll += Math.sin(tn * 1.3) * 0.22; tp = Math.sin(tn * 0.9) * 0.06; }
+      if (this.trollOn('tilt')) roll += 0.42;
       cam.rotation.set(L.pitch + L.recoil + tp + (Math.random() - 0.5) * shake, L.yaw + (Math.random() - 0.5) * shake, roll);
       if (this.specTarget || this.vmKey?.endsWith('spec')) { this.vmKey = null; this.lastSpecObj = null; this.specIdx = 0; this.specSent = undefined; }
       this.specTarget = null;

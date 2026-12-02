@@ -823,6 +823,15 @@ function handleLobby(c, msg) {
       send(c.id, { type: 'profile', profile: accounts.publicProfile(u) });
       break;
     }
+    case 'redeemCode': { // code cadeau tapé dans la boutique (1.81)
+      const u = c.account && accounts.get(c.account); if (!u) { send(c.id, { type: 'error', text: 'Crée un compte pour utiliser un code cadeau.' }); break; }
+      const r3 = admin.redeemCode(u, msg.code);
+      if (r3.error) { send(c.id, { type: 'codeResult', error: r3.error }); break; }
+      accounts.save(); social.lbCache?.clear?.();
+      send(c.id, { type: 'codeResult', got: r3.got, code: r3.code });
+      send(c.id, { type: 'profile', profile: accounts.publicProfile(u) });
+      break;
+    }
     case 'passBuy': {
       const u = c.account && accounts.get(c.account); if (!u) { send(c.id, { type: 'error', text: 'Crée un compte pour avoir le pass de combat.' }); break; }
       const r2 = buyPremium(u, passId());
@@ -1057,7 +1066,7 @@ function handleLobby(c, msg) {
       break;
     }
     default:
-      if (typeof msg.type === 'string' && /^(party|clan|tour|gift$|endorse$|setProfile$|buyShop$|openBox$|pinFriend$|recent$|shop$|creatorSave$|creatorSupport$|creatorLookup$)/.test(msg.type) && !/^(clanChat|clanGet|tourList)$/.test(msg.type) && !socialLimit.take(c.id)) { send(c.id, { type: 'error', text: 'Doucement : attends un instant.' }); break; }
+      if (typeof msg.type === 'string' && /^(party|clan|tour|gift$|endorse$|setProfile$|buyShop$|openBox$|pinFriend$|recent$|shop$|creatorSave$|creatorSupport$|creatorLookup$|redeemCode$)/.test(msg.type) && !/^(clanChat|clanGet|tourList)$/.test(msg.type) && !socialLimit.take(c.id)) { send(c.id, { type: 'error', text: 'Doucement : attends un instant.' }); break; }
       if (typeof msg.type === 'string' && msg.type.startsWith('discord') && discordBot.handle(c, msg)) break;
       if (social.handle(c, msg)) break;
       if (/^creator/.test(msg.type) && creators.handle(c, msg)) break;

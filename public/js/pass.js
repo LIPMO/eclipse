@@ -36,6 +36,7 @@ export function openPass(guest) { P.guest = guest; P.scrolled = false; renderPas
 function rewardHTML(r, owned) {
   if (!r) return '';
   if (r.type === 'eclats') return `<div class="pr-ic gem-ic">◆</div><div class="pr-n">${fmt(r.amount)}</div><div class="pr-s">Éclats</div>`;
+  if (r.type === 'xp') return `<div class="pr-ic" style="color:#b98cff">★</div><div class="pr-n">+${fmt(r.amount)}</div><div class="pr-s">XP</div>`;
   const s = SKINS.find(x => x.id === r.id); if (!s) return '';
   const rar = RARITY[rarityOf(s)], url = skinSwatch(s.id);
   return `<div class="pr-sk" style="${url ? `background-image:url(${url})` : `background:linear-gradient(135deg,${s.body},${s.accent})`};--rc:${rar.color}"></div><div class="pr-n" title="${esc(s.name)}">${esc(s.name)}</div><div class="pr-s" style="color:${rar.color}">${esc(rar.name)}${s.animated ? ' · animé' : ''}${owned ? ' · ✓' : ''}</div>`;
@@ -91,7 +92,7 @@ export function showReveal(got, title = 'RÉCOMPENSES OBTENUES') {
   document.getElementById('pass-reveal')?.remove();
   const el = document.createElement('div'); el.id = 'pass-reveal'; el.className = 'pass-reveal';
   const items = got.filter(g => g.track !== 'bonus' || g.amount).slice(0, 12);
-  el.innerHTML = `<div class="rv-in"><div class="rv-t">${esc(title)}</div><div class="rv-cards">${items.map((g, i) => `<div class="rv-card ${g.track === 'prem' ? 'prem' : ''}" style="animation-delay:${i * 0.12}s"><div class="rv-tier">${g.track === 'xmas' ? esc(String(g.tier).toUpperCase()) : `NIVEAU ${g.tier}`}${g.track === 'prem' ? ' ★' : ''}</div>${rewardHTML(g.type === 'skin' ? { type: 'skin', id: g.id } : { type: 'eclats', amount: g.amount })}${g.dupe ? `<div class="pr-s">déjà possédé : +${g.dupe} Éclats</div>` : ''}</div>`).join('')}</div>
+  el.innerHTML = `<div class="rv-in"><div class="rv-t">${esc(title)}</div><div class="rv-cards">${items.map((g, i) => `<div class="rv-card ${g.track === 'prem' ? 'prem' : ''}" style="animation-delay:${i * 0.12}s"><div class="rv-tier">${typeof g.tier === 'string' ? esc(g.tier.toUpperCase()) : `NIVEAU ${g.tier}`}${g.track === 'prem' ? ' ★' : ''}</div>${rewardHTML(g.type === 'skin' ? { type: 'skin', id: g.id } : { type: g.type === 'xp' ? 'xp' : 'eclats', amount: g.amount })}${g.dupe ? `<div class="pr-s">déjà possédé : +${g.dupe} Éclats</div>` : ''}</div>`).join('')}</div>
     ${got.length > items.length ? `<div class="muted small">… et ${got.length - items.length} autre(s)</div>` : ''}<button class="btn primary rv-ok">SUPER !</button></div>`;
   document.body.appendChild(el);
   const close = () => { el.classList.add('out'); setTimeout(() => el.remove(), 300); };

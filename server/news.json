@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.81.0",
+    "date": "2026-12-02",
+    "title": "Codes cadeaux et 10 nouvelles blagues",
+    "items": [
+      "Nouveau : les codes cadeaux. L’équipe ECLIPSE peut donner des codes (sur Discord, en live, pendant les événements) : tape-le dans la BOUTIQUE, rubrique « Code cadeau », pour recevoir des Éclats, de l’XP ou un skin.",
+      "Un lien eclipseee.online/?code=… ouvre directement la boutique avec le code déjà rempli.",
+      "Chaque code ne s’utilise qu’une fois par compte, et certains sont réservés aux premiers joueurs : sois rapide !",
+      "Dix nouvelles blagues pour l’administrateur (film d’époque, écran penché, tempête de neige, tirs « pouet pouet », crêpe…). Comme toujours, une pastille indique que c’est une blague, et jamais en tournoi ni en classé."
+    ]
+  },
+  {
     "version": "1.80.0",
     "date": "2026-12-02",
     "title": "Le chalet de Noël et un pass lié à ton niveau",
