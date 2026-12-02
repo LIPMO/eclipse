@@ -559,7 +559,7 @@ net.on('pass', m => {
   if (m.bought) toast('★ Pass premium débloqué ! Tes récompenses premium sont à réclamer.', 5000);
 });
 addEventListener('eclipse:openpass', () => { if (state.game) { try { state.game.leave(); } catch { /* */ } } setTimeout(() => showTab('pass'), 600); });
-net.on('seasonal', m => { applySeasonal(m); lobby.sig = null; try { renderLobby(); } catch { /* salon pas encore prêt */ } setTimeout(() => playSeasonIntro(false), 900); });
+net.on('seasonal', m => { applySeasonal(m); if (!state.guest) net.send('passGet'); lobby.sig = null; try { renderLobby(); } catch { /* salon pas encore prêt */ } setTimeout(() => playSeasonIntro(false), 900); });
 window.__showLoading = showLoading; // aperçu de l'écran de chargement (captures de test)
 addEventListener('eclipse:intro', e => playSeasonIntro(!!e.detail?.force));
 // enregistrement de l'intro en vidéo (outil interne) : rendu image par image

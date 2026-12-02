@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.80.0",
+    "date": "2026-12-02",
+    "title": "Le chalet de Noël et un pass lié à ton niveau",
+    "items": [
+      "Nouveau : le pass de Noël. Pendant l’événement Noël, l’onglet PASS 🎄 ouvre le chalet : un cadeau à ouvrir chaque jour sous le sapin (Éclats et skins d’hiver). Tu as raté un jour ? Le cadeau t’attend toujours.",
+      "Trois gros cadeaux de Noël en plus quand tu gagnes 2, 5 et 10 niveaux pendant l’événement.",
+      "Le pass de combat avance avec ton niveau : chaque niveau gagné par ton compte (celui affiché au-dessus de ta tête au salon) fait monter le pass d’un niveau.",
+      "Le pass de combat repart de zéro à chaque nouvelle saison. Les récompenses déjà réclamées restent à toi.",
+      "Fin de partie : le panneau du pass affiche les niveaux gagnés pendant la partie."
+    ]
+  },
+  {
     "version": "1.79.0",
     "date": "2026-12-01",
     "title": "Pass de combat : réclame tes récompenses",

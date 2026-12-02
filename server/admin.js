@@ -157,6 +157,8 @@ export class Admin {
     };
     // 1.77 : chapitre, thème, accroche et nouveautés de la saison (intro animée)
     Object.assign(this.state.season, { chapter: 1, theme: 'eclipse', tagline: '', features: [], introId: '', ...this.state.season });
+    // 1.80 : saison renommée « Saison 2 » sans changer de numéro → le numéro suit le nom (le pass repart bien de zéro)
+    { const m = /^saison\s*(\d+)$/i.exec(String(this.state.season.name || '').trim()); if (m && Number(m[1]) > this.state.season.n) { this.state.season.n = Number(m[1]); this.state.season.introId ||= `c${this.state.season.chapter}s${this.state.season.n}`; this.seasonFixed = true; setTimeout(() => { this.log('admin', `Saison : numéro corrigé d'après le nom (${this.state.season.name}) : le pass de combat repart de zéro`); this.save(); }, 0); } }
     setInterval(() => this.checkSeasonal(), 60000).unref();
     this.clientErrors = []; this.slowSamples = 0; this.lastPerfAlert = 0; this.pendingRestart = null;
     this.logs = []; this.chat = []; this.seq = 1; this.errors = []; this.errCount = 0; this.chatStrikes = new Map();
@@ -1440,9 +1442,10 @@ const ACTIONS = {
     return { season: this.state.season, history: this.state.seasonsHistory, distribution: dist, ranks: RANKS };
   } },
   seasonal: { level: 2, fn() {
-    const pid = `c${this.state.season.chapter || 1}s${this.state.season.n}`, pl = Object.values(this.users()).filter(u => u?.pass?.id === pid && u.pass.xp > 0);
-    const tierOf = u => Math.min(50, Math.floor(u.pass.xp / 800));
-    const passStats = { id: pid, players: pl.length, premium: pl.filter(u => u.pass.premium).length, avgTier: pl.length ? Math.round(pl.reduce((a, u) => a + tierOf(u), 0) / pl.length * 10) / 10 : 0, done: pl.filter(u => tierOf(u) >= 50).length, top: pl.sort((a, b) => b.pass.xp - a.pass.xp).slice(0, 5).map(u => ({ name: u.name, tier: tierOf(u), premium: !!u.pass.premium })) };
+    const ss = this.state.season, pid = `c${ss.chapter || 1}s${ss.n}${ss.passGen ? 'g' + ss.passGen : ''}`;
+    const tierOf = u => Math.min(50, Math.max(0, (u.prestige || 0) * 100 + levelOf(u.xp || 0) - (u.pass.start ?? 0)));
+    const pl = Object.values(this.users()).filter(u => u?.pass?.id === pid && u.pass.start != null && tierOf(u) > 0);
+    const passStats = { id: pid, players: pl.length, premium: pl.filter(u => u.pass.premium).length, avgTier: pl.length ? Math.round(pl.reduce((a, u) => a + tierOf(u), 0) / pl.length * 10) / 10 : 0, done: pl.filter(u => tierOf(u) >= 50).length, top: pl.sort((a, b) => tierOf(b) - tierOf(a)).slice(0, 5).map(u => ({ name: u.name, tier: tierOf(u), premium: !!u.pass.premium })) };
     return { ...this.seasonalInfo(), passStats, overrides: this.state.seasonEvents || {}, force: this.state.forceEvent || '', themes: Object.fromEntries(Object.entries(SEASON_THEMES).map(([k, t]) => [k, t.name])),
       defs: EVENT_ORDER.map(id => { const d = EVENTS[id]; return { id, name: d.name, emoji: d.emoji, start: d.start || null, end: d.end || null, easter: d.easter || null, xp: d.xp, eclats: d.eclats, custom: !!d.custom, greet: d.greet }; }) };
   } },
@@ -1467,6 +1470,10 @@ const ACTIONS = {
     const s = this.state.season;
     if (body.chapter != null) s.chapter = int(body.chapter, 1, 99);
     if (body.name) s.name = str(body.name, 40);
+    // le numéro de saison suit un nom du type « Saison 3 », ou se règle directement : le pass de combat repart de zéro
+    const nm = /^saison\s*(\d+)$/i.exec(String(s.name || '').trim()); if (nm && body.n == null && Number(nm[1]) !== s.n) body.n = Number(nm[1]);
+    if (body.n != null && int(body.n, 1, 999) !== s.n) { s.n = int(body.n, 1, 999); s.passGen = 0; s.introId = `c${s.chapter}s${s.n}`; }
+    if (body.passReset) s.passGen = (s.passGen || 0) + 1;
     if (SEASON_THEMES[body.theme]) s.theme = body.theme;
     if (body.tagline != null) s.tagline = str(body.tagline, 120);
     if (Array.isArray(body.features)) s.features = body.features.map(f => str(f, 90)).filter(Boolean).slice(0, 6);

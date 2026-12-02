@@ -1668,3 +1668,43 @@ body.ev-on .season-badge { border-color: var(--ev1); color: var(--ev1); }
 .pe-actions { display: flex; gap: 10px; margin-top: 10px; justify-content: flex-end; }
 .pe-claim { background: linear-gradient(90deg, #ffd166, #ff9f1c) !important; color: #1a1205 !important; font-weight: 800; }
 .pe.done .pe-claim:not([disabled]) { animation: prGlow 1.6s ease-in-out infinite; }
+/* 1.80 : pass de Noël — le chalet (bois, feu de cheminée, sapin, cadeaux) */
+.pass-subtabs { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+.pass-subtabs button { padding: 9px 18px; border-radius: 999px; border: 1px solid rgba(255,255,255,.18); background: rgba(10,12,24,.7); color: #d8dcef; font-family: var(--head); font-weight: 700; letter-spacing: .1em; font-size: 13px; cursor: pointer; }
+.pass-subtabs button.on { background: linear-gradient(90deg, #c1121f, #e85d04); border-color: #ffd166; color: #fff; box-shadow: 0 0 18px rgba(232,93,4,.35); }
+.pass-subtabs button b { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 4px; border-radius: 9px; background: #ffd166; color: #2a1405; font-size: 11px; }
+.xm { --wood1: #5a3420; --wood2: #3d2214; color: #fff3e0; }
+.xm-scene { position: relative; overflow: hidden; min-height: 210px; border-radius: 10px; padding: 26px 28px 22px 300px; border: 1px solid rgba(255,209,102,.35);
+  background: radial-gradient(ellipse at 18% 100%, rgba(255,140,40,.45), transparent 55%), repeating-linear-gradient(90deg, var(--wood1) 0 46px, var(--wood2) 46px 49px), var(--wood1); box-shadow: inset 0 -40px 60px rgba(0,0,0,.45), inset 0 20px 40px rgba(0,0,0,.35); }
+.xm-lights { position: absolute; left: 0; right: 0; top: 6px; height: 14px; background: radial-gradient(circle, #ff4d4d 3px, transparent 4px) 0 0 / 60px 14px, radial-gradient(circle, #ffd166 3px, transparent 4px) 20px 0 / 60px 14px, radial-gradient(circle, #4dd4ff 3px, transparent 4px) 40px 0 / 60px 14px; animation: xmBlink 1.6s steps(2) infinite; filter: drop-shadow(0 0 4px rgba(255,220,150,.9)); }
+@keyframes xmBlink { 50% { opacity: .55; } }
+.xm-window { position: absolute; right: 26px; top: 30px; width: 120px; height: 100px; border: 6px solid #2a170c; border-radius: 6px 6px 2px 2px; background: linear-gradient(180deg, #0b1a3a, #24406e); overflow: hidden; box-shadow: 0 0 0 3px #6b4226; }
+.xm-window::before, .xm-window::after { content: ''; position: absolute; background: #2a170c; } .xm-window::before { left: 50%; top: 0; bottom: 0; width: 5px; transform: translateX(-50%); } .xm-window::after { top: 50%; left: 0; right: 0; height: 5px; transform: translateY(-50%); }
+.xm-window i { position: absolute; inset: -40px 0 0; background: radial-gradient(circle, #fff 1.4px, transparent 2px) 0 0 / 22px 22px, radial-gradient(circle, rgba(255,255,255,.7) 1px, transparent 1.6px) 11px 7px / 18px 18px; animation: xmSnow 6s linear infinite; }
+@keyframes xmSnow { to { transform: translateY(40px); } }
+.xm-fire { position: absolute; left: 20px; bottom: 0; width: 120px; height: 120px; border-radius: 60px 60px 0 0; background: #1b0f08; box-shadow: 0 0 0 10px #4a2c1a, 0 0 0 14px #2a170c; }
+.xm-fire i { position: absolute; left: 50%; bottom: 8px; width: 46px; height: 62px; margin-left: -23px; border-radius: 50% 50% 40% 40% / 60% 60% 40% 40%; background: radial-gradient(ellipse at 50% 80%, #fff3b0, #ffb703 35%, #e85d04 60%, transparent 72%); filter: blur(1px); animation: xmFire .9s ease-in-out infinite alternate; transform-origin: 50% 100%; }
+@keyframes xmFire { from { transform: scale(1, 1) skewX(-3deg); } to { transform: scale(1.08, 1.16) skewX(4deg); } }
+.xm-tree { position: absolute; left: 165px; bottom: 0; width: 110px; height: 170px; }
+.xm-tree i { position: absolute; left: 50%; transform: translateX(-50%); border-left: solid transparent; border-right: solid transparent; border-bottom: solid #1f7a3d; filter: drop-shadow(0 2px 0 #0f4d25); }
+.xm-tree .t1 { bottom: 18px; border-width: 0 55px 70px; } .xm-tree .t2 { bottom: 62px; border-width: 0 44px 60px; } .xm-tree .t3 { bottom: 104px; border-width: 0 32px 50px; }
+.xm-tree::before { content: ''; position: absolute; left: 50%; bottom: 0; width: 16px; height: 20px; margin-left: -8px; background: #5a3420; }
+.xm-tree::after { content: ''; position: absolute; left: 8px; right: 8px; bottom: 20px; height: 130px; background: radial-gradient(circle, #ff4d4d 3px, transparent 4px) 6px 10px / 26px 30px, radial-gradient(circle, #ffd166 3px, transparent 4px) 18px 24px / 30px 28px; clip-path: polygon(50% 0, 100% 100%, 0 100%); animation: xmBlink 2.2s steps(2) infinite; }
+.xm-tree b { position: absolute; left: 50%; top: -6px; transform: translateX(-50%); color: #ffd166; font-size: 26px; text-shadow: 0 0 12px #ffd166; }
+.xm-txt { position: relative; max-width: 560px; } .xm-k { font-family: var(--head); letter-spacing: .25em; font-size: 12px; color: #ffd166; }
+.xm-txt h2 { margin: 4px 0 6px; font-family: var(--head); font-size: 34px; letter-spacing: .12em; color: #fff; text-shadow: 0 2px 0 #7a1010, 0 0 24px rgba(255,140,40,.5); }
+.xm-txt p { margin: 0 0 10px; line-height: 1.45; color: #ffe8cc; } .xm-stat { display: inline-block; padding: 6px 12px; border-radius: 6px; background: rgba(0,0,0,.35); font-size: 13px; } .xm-stat .gold { color: #ffd166; }
+.xm-h { margin: 18px 0 8px; font-family: var(--head); letter-spacing: .14em; font-size: 15px; color: #ffd8a8; }
+.xm-gifts { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; } .xm-gifts.lvl { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+.xg { position: relative; min-height: 160px; padding: 8px; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; background: linear-gradient(180deg, rgba(90,52,32,.55), rgba(30,16,8,.75)); border: 1px solid rgba(255,209,102,.18); }
+.xg.can { border-color: #ffd166; box-shadow: 0 0 16px rgba(255,209,102,.35); animation: xgPulse 1.8s ease-in-out infinite; } @keyframes xgPulse { 50% { box-shadow: 0 0 26px rgba(255,209,102,.6); } }
+.xg.locked { opacity: .55; filter: saturate(.6); } .xg.opened { background: linear-gradient(180deg, rgba(42,157,143,.25), rgba(20,30,28,.75)); border-color: rgba(42,157,143,.5); }
+.xg-day { font-family: var(--head); letter-spacing: .12em; font-size: 12px; color: #ffd8a8; } .xg-foot { font-size: 11px; color: #e9d6c0; text-align: center; min-height: 24px; display: flex; align-items: center; }
+.xg-rw { display: flex; flex-direction: column; align-items: center; } .xg-rw .pr-sk { width: 64px; height: 44px; }
+.xg-box { position: relative; width: 62px; height: 52px; margin-top: 14px; background: var(--w); border-radius: 4px; box-shadow: inset 0 -8px 0 rgba(0,0,0,.18); } .xg-box.big { width: 84px; height: 66px; }
+.xg-lid { position: absolute; left: -5px; right: -5px; top: -12px; height: 14px; background: var(--w); border-radius: 3px; filter: brightness(1.12); box-shadow: 0 2px 0 rgba(0,0,0,.2); transition: transform .5s cubic-bezier(.3,1.6,.5,1); }
+.xg-rib { position: absolute; left: 50%; top: -12px; bottom: 0; width: 10px; margin-left: -5px; background: #ffd166; } .xg-bow { position: absolute; left: 50%; top: -24px; width: 26px; height: 14px; margin-left: -13px; border-radius: 50%; border: 5px solid #ffd166; border-bottom-color: transparent; }
+.xg.can .xg-box { animation: xgWiggle 2.4s ease-in-out infinite; } @keyframes xgWiggle { 0%, 80%, 100% { transform: rotate(0); } 85% { transform: rotate(-6deg); } 90% { transform: rotate(6deg); } 95% { transform: rotate(-3deg); } }
+.xg.opening .xg-lid, .xg.opening .xg-bow { transform: translateY(-26px) rotate(-18deg); } .xg.opening .xg-box { animation: xgPop .65s ease-out; } @keyframes xgPop { 40% { transform: scale(1.15); } 100% { transform: scale(.9); opacity: .4; } }
+.xg-open { padding: 5px 14px; border: 0; border-radius: 4px; background: linear-gradient(90deg, #ffd166, #ff9f1c); color: #2a1405; font-family: var(--head); font-weight: 800; font-size: 12px; letter-spacing: .1em; cursor: pointer; } .xg-open:hover { filter: brightness(1.1); }
+@media (max-width: 760px) { .xm-scene { padding: 150px 16px 16px; } .xm-fire { width: 90px; height: 90px; } .xm-tree { left: 120px; transform: scale(.8); transform-origin: bottom; } .xm-window { width: 90px; height: 76px; top: 26px; right: 14px; } .xm-txt h2 { font-size: 26px; } }

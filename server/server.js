@@ -27,8 +27,10 @@ import { MAP_ORDER, mapsForMode } from '../shared/maps.js';
 import { Creators } from './creators.js';
 import { createBotApi } from './botapi.js';
 import { DiscordBot } from './discord.js';
-import { addPassXp, buyPremium, passView, claim as passClaim, claimAll as passClaimAll } from './pass.js';
-const passId = () => `c${admin.state.season.chapter || 1}s${admin.state.season.n}`; // pass de combat de la saison en cours (1.77)
+import { passAfterMatch, buyPremium, passView, claim as passClaim, claimAll as passClaimAll, xmasView, xmasOpen } from './pass.js';
+// pass de combat de la saison en cours (1.77) ; « g » : remise à zéro manuelle depuis l'administration (1.80)
+const passId = () => { const s = admin.state.season; return `c${s.chapter || 1}s${s.n}${s.passGen ? 'g' + s.passGen : ''}`; };
+const noelEvent = () => admin.seasonalEvents().find(e => e.id === 'noel') || null; // pass de Noël (1.80)
 import { publicCard } from './progression.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -488,8 +490,9 @@ function startMatch(r) {
         const u = res.account && accounts.get(res.account);
         if (!u) { if (c) send(c.id, { type: 'matchSummary', guest: true }); continue; }
         const sum = accounts.applyResult(u, res, { mul, eloDelta: eloDeltas[res.id] ?? null });
-        const pr = addPassXp(u, passId(), (sum.xp || 0) + (sum.questXp || 0)); accounts.save();
-        if (c) send(c.id, { type: 'pass', pass: passView(u, passId()), got: pr.got, gained: (sum.xp || 0) + (sum.questXp || 0), xpBefore: pr.xpBefore, newTiers: pr.newTiers, afterMatch: true });
+        const gainedXp = (sum.xp || 0) + (sum.questXp || 0), pr = passAfterMatch(u, passId(), gainedXp); accounts.save();
+        if (c) send(c.id, { type: 'pass', pass: passView(u, passId()), got: pr.got, gained: gainedXp, before: pr.before, frac0: pr.frac0, newTiers: pr.newTiers, afterMatch: true });
+        if (c && pr.newTiers.length && noelEvent()) send(c.id, { type: 'xmas', xmas: xmasView(u, noelEvent()) });
         clans.onMatch(u, (sum.xp || 0) + (sum.questXp || 0), res);
         if (c) c.lastMatch = { t: Date.now(), accounts: new Set(res.others || []), done: new Set() };
         admin.economy('earn', sum.eclatsTotal);
@@ -807,7 +810,18 @@ function handleLobby(c, msg) {
     }
     case 'passGet': { // pass de combat (1.77)
       const u = c.account && accounts.get(c.account); if (!u) { send(c.id, { type: 'pass', pass: null }); break; }
-      send(c.id, { type: 'pass', pass: passView(u, passId()), got: [] }); break;
+      send(c.id, { type: 'pass', pass: passView(u, passId()), got: [] });
+      send(c.id, { type: 'xmas', xmas: xmasView(u, noelEvent()) }); break;
+    }
+    case 'xmasOpen': { // pass de Noël : ouvrir un cadeau (1.80)
+      const u = c.account && accounts.get(c.account); if (!u) { send(c.id, { type: 'error', text: 'Crée un compte pour ouvrir les cadeaux du chalet.' }); break; }
+      const r2 = xmasOpen(u, noelEvent(), msg.kind === 'level' ? 'level' : 'day', msg.idx);
+      if (r2.error) { send(c.id, { type: 'error', text: r2.error }); break; }
+      accounts.save();
+      const earned = r2.got.reduce((a, g) => a + (g.type === 'eclats' ? g.amount : g.dupe || 0), 0); if (earned) admin.economy('earn', earned);
+      send(c.id, { type: 'xmas', xmas: xmasView(u, noelEvent()), got: r2.got, opened: true });
+      send(c.id, { type: 'profile', profile: accounts.publicProfile(u) });
+      break;
     }
     case 'passBuy': {
       const u = c.account && accounts.get(c.account); if (!u) { send(c.id, { type: 'error', text: 'Crée un compte pour avoir le pass de combat.' }); break; }

@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-02T11:44:18.466Z",
+ "generated": "2026-12-02T12:20:34.472Z",
  "files": {
   "node_modules/three/build/three.module.js": "ce1fa418de16a19495a9f72495580e3015d7745c296d3ce0485897f902ddedfb",
   "node_modules/three/examples/jsm/math/SimplexNoise.js": "9b8d541b77b0ddc79afaa6a1de8941452c191b8b9006f04e7b8fc422e2b263f7",
@@ -27,7 +27,7 @@
   "public/css/creator.css": "14d642479b1aacae87f5e7db28dae01cc090e49b03edb217fce6e032fb0c9208",
   "public/css/fonts.css": "acdef6069913a87b7871d3a906f95cb3527b7ed247bfd1875cdc1a96f8cc36fc",
   "public/css/legal.css": "b75152de09c3db453393481d2458ab6799e56d55e8b8ec7767330bd823c33219",
-  "public/css/style.css": "252cb3ec673f124448bf4ca0c2959d4f55ec0279ec55ef649e1d4bfdc694a69d",
+  "public/css/style.css": "cc841123a830267a9d946f770de3e92222f2889bec66bd770d825dd3e9150393",
   "public/favicon.svg": "0aa105fb1a26438db6f11363385c79dd15ed5c77a50322f3cde8c8fb6883c0c0",
   "public/fonts/LICENCE-OFL.txt": "8f32c96ea465c5916489845361238b31b365414228bc2e4e45e3ae98ba1d311a",
   "public/fonts/chakra-petch-latin-400-normal.woff2": "7d75be85dd1627e27ec151e9a3701e661bc4f8c2a93611bdd92f3a05d6bbd942",
@@ -44,7 +44,7 @@
   "public/img/logo-512.png": "d4c707080b9c2a9235308356f34ceceae9041717c15d33a130d771fa78496e77",
   "public/img/og-image.png": "b6a1d70cb9decebc4029b6cceba08f459ab4b443f1823420b0d95288d3708599",
   "public/index.html": "0be4e27b5fa92ac6d928c585050ddba9d995bba589175d3acdbae827c89bdc8f",
-  "public/js/admin.js": "b29eb276c2a7343f4c15420d95789f8fc3e75eaaa908aac7ae5aa1d31ab31994",
+  "public/js/admin.js": "0e2646555bfd49f7c4d7c6effbdf1809a9fe3c5ac2ee611ac2b039956a821282",
   "public/js/audio.js": "8852c52869140f3b329e66e279737a3b03c7aeb4bdc97a1f77d482c1769f970b",
   "public/js/buildings.js": "9baec372c0ba4ec52bbe51bd620d0b2517d3a0d5ae7136c3af7fa48038d23d46",
   "public/js/clans.js": "dfae1f1c35736a3e05adce0488c507b85fe84fb58125ed3a81734dfb6e598d84",
@@ -57,10 +57,10 @@
   "public/js/hub.js": "9b90e7ae4bc854bb6b128d4a93585a6531bb06edf4e5dd0741706340500e3c40",
   "public/js/i18n.js": "0c0cb63bd280bfc9318a8185a77b688635ae070acbad588ca818603096fb4511",
   "public/js/intro.js": "e96bf2fdb8d92428382dbea337eb96dfd48a91021f4670c65443dd6b3bdd19c2",
-  "public/js/main.js": "7b1107360c5aad997a6db01d2cefa00a6658807574f4828c23c29a1e1f5f7e16",
+  "public/js/main.js": "90d4910dc06f2df1b41d04e09e94d161bd0a0dcbf081eadaf23ea1cde27fc30c",
   "public/js/models.js": "6e8dcd51186a0655e9d7fd04db5fad6d12889196e4841df1a1531f66ac647ceb",
   "public/js/net.js": "c15e62ff164f84e8f7e792a2598ad61a5a003b78eb1e5873de2861e259375c49",
-  "public/js/pass.js": "070ddb78256a8adc13fabb5759ea0d5b1e461e4b7e7fea116fa44a8b015630e2",
+  "public/js/pass.js": "c4d5c4e176a46eb94c51241bd4e3f39225e6e8e6f687e31acabca511b7e2280e",
   "public/js/seasonal.js": "8e084bcc58a5c2ad44053a3de9f33151c184a722c3a270e64a0519e6b85aad40",
   "public/js/settings.js": "cf37f7b113c008fcb969489ba7beae514187c0d9921d1f2c878c15284ebbb0cc",
   "public/js/store.js": "80c55a997a6c6dd347d8ca5c8044fd8d06afa231b5c417caebd678bc53a0435d",
@@ -73,6 +73,7 @@
   "shared/pass.js": "cd1cc11e1d9917a45bb55dc37265978b354b4af843ba968084a4c2fab6109a26",
   "shared/physics.js": "57dd3baca7ec919a958805620a7d37043d5de1358e6622b935b18cb9dafdcfee",
   "shared/progress.js": "af206b8ea1ec805cf0616ad033601ecb6d57a76dc63c5ffe703641049e66bb99",
-  "shared/seasons.js": "45c984092d1119d050125776b25c1a3c21367bc530bc60608f3ae63bcb995ba3"
+  "shared/seasons.js": "45c984092d1119d050125776b25c1a3c21367bc530bc60608f3ae63bcb995ba3",
+  "shared/xmas.js": "683026314ce5e48520cddc7f2735de4af6235f8123af5637b025fdd88307574b"
  }
 }

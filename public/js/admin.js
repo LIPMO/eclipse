@@ -799,11 +799,12 @@ const VIEWS = {
       return `<div class="grid cols-2">
         <div class="card"><h3>Saison en cours</h3>
           <p class="muted small">Affichée dans le menu, sur l'écran de chargement et dans l'intro animée. Le changement de saison classée (récompenses de rang) se fait dans « Progression & saisons ».</p>
-          <div class="row"><div class="field"><label>Chapitre</label><input type="number" id="se-ch" min="1" max="99" value="${s.chapter}" style="width:90px"></div><div class="field"><label>Saison</label><input value="${s.n}" disabled style="width:70px"></div><div class="field grow"><label>Nom</label><input id="se-name" maxlength="40" value="${h(s.name)}"></div></div>
+          <div class="row"><div class="field"><label>Chapitre</label><input type="number" id="se-ch" min="1" max="99" value="${s.chapter}" style="width:90px"></div><div class="field"><label>Saison n°</label><input type="number" id="se-n" min="1" max="999" value="${s.n}" style="width:80px" title="Changer le numéro remet le pass de combat de tout le monde à zéro"></div><div class="field grow"><label>Nom</label><input id="se-name" maxlength="40" value="${h(s.name)}"></div></div>
           <div class="row"><div class="field"><label>Thème visuel</label><select id="se-theme">${Object.entries(o.themes).map(([k, n]) => `<option value="${k}" ${s.theme === k ? 'selected' : ''}>${h(n)}</option>`).join('')}</select></div><div class="field"><label>Fin prévue (facultatif)</label><input type="date" id="se-end" value="${s.endsAt ? new Date(s.endsAt).toISOString().slice(0, 10) : ''}"></div></div>
           <div class="field"><label>Accroche</label><input id="se-tag" maxlength="120" value="${h(s.tagline)}" placeholder="ex. La nuit tombe sur Bellevue…"></div>
           <div class="field"><label>Nouveautés montrées dans l'intro (une par ligne, 4 maximum)</label><textarea id="se-feat" rows="4" placeholder="Vide = les dernières notes de mise à jour">${h((s.features || []).join('\n'))}</textarea></div>
-          <div class="row"><button class="btn primary" data-act="seSave">Enregistrer</button><button class="btn" data-act="seIntro">Rejouer l'intro pour tout le monde</button></div></div>
+          <div class="row"><button class="btn primary" data-act="seSave">Enregistrer</button><button class="btn" data-act="seIntro">Rejouer l'intro pour tout le monde</button><button class="btn danger" data-act="passReset">Remettre le pass à zéro</button></div>
+          <p class="muted small">Le pass de combat repart de zéro pour tout le monde quand le numéro de saison change (un nom « Saison 3 » règle le numéro tout seul). Les récompenses déjà réclamées restent acquises.</p></div>
         <div class="card"><h3>Événements saisonniers</h3>
           <p>En cours : ${act}</p><p class="muted small">Prochains : ${up}</p>
           <div class="field"><label>Tester un événement maintenant (forcé pour tout le monde)</label><select id="ev-force"><option value="">— aucun (calendrier normal) —</option>${o.defs.map(d => `<option value="${d.id}" ${o.force === d.id ? 'selected' : ''}>${h(d.emoji)} ${h(d.name)}</option>`).join('')}</select></div>
@@ -1186,9 +1187,12 @@ const ACT = {
   lbKind: d => { S.lbKind = d.v; refresh(); },
   async seSave(_, __, replayIntro = false) {
     const end = $('se-end').value;
-    const r = await act('season/edit', { chapter: Number($('se-ch').value), name: $('se-name').value, theme: $('se-theme').value, tagline: $('se-tag').value, features: $('se-feat').value.split('\n').map(x => x.trim()).filter(Boolean), endsAt: end ? new Date(end + 'T23:00:00').getTime() : 0, replayIntro }, replayIntro ? 'Intro rejouée pour tout le monde' : 'Saison enregistrée');
+    const n = Number($('se-n').value), cur = S.sea?.season?.n;
+    if (n && cur && n !== cur && !await confirmBox(`Passer à la saison ${n} ? Le pass de combat de tous les joueurs repart du niveau 0 (les récompenses déjà réclamées restent).`, { ok: 'Changer de saison' })) return;
+    const r = await act('season/edit', { n, chapter: Number($('se-ch').value), name: $('se-name').value, theme: $('se-theme').value, tagline: $('se-tag').value, features: $('se-feat').value.split('\n').map(x => x.trim()).filter(Boolean), endsAt: end ? new Date(end + 'T23:00:00').getTime() : 0, replayIntro }, replayIntro ? 'Intro rejouée pour tout le monde' : 'Saison enregistrée');
     if (r) { S.sea = { ...S.sea, ...r }; render(); }
   },
+  async passReset() { if (await confirmBox('Remettre le pass de combat à zéro pour TOUS les joueurs ? Tout le monde repart du niveau 0 (les récompenses déjà réclamées restent acquises).', { ok: 'Remettre à zéro' })) { const r = await act('season/edit', { passReset: true }, 'Pass de combat remis à zéro'); if (r) { S.sea = await api('seasonal'); render(); } } },
   async seIntro() { if (await confirmBox('Rejouer l\'intro de la saison pour tous les joueurs (à leur prochaine visite du menu) ?', { ok: 'Rejouer', danger: false })) ACT.seSave(null, null, true); },
   async evSave() {
     const events = {};
