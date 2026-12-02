@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-02T12:30:40.628Z",
+ "generated": "2026-12-02T12:55:58.639Z",
  "files": {
   "node_modules/three/build/three.module.js": "ce1fa418de16a19495a9f72495580e3015d7745c296d3ce0485897f902ddedfb",
   "node_modules/three/examples/jsm/math/SimplexNoise.js": "9b8d541b77b0ddc79afaa6a1de8941452c191b8b9006f04e7b8fc422e2b263f7",
@@ -27,7 +27,7 @@
   "public/css/creator.css": "14d642479b1aacae87f5e7db28dae01cc090e49b03edb217fce6e032fb0c9208",
   "public/css/fonts.css": "acdef6069913a87b7871d3a906f95cb3527b7ed247bfd1875cdc1a96f8cc36fc",
   "public/css/legal.css": "b75152de09c3db453393481d2458ab6799e56d55e8b8ec7767330bd823c33219",
-  "public/css/style.css": "0f45910a507f06a0bf0fd7bc9ba3bf1707b5c78ac4a293907ddcca750c3986ad",
+  "public/css/style.css": "67aa533f34aa0dac01c8c44a16814d4f8f2bfcf202c66f459313ac1aafec97af",
   "public/favicon.svg": "0aa105fb1a26438db6f11363385c79dd15ed5c77a50322f3cde8c8fb6883c0c0",
   "public/fonts/LICENCE-OFL.txt": "8f32c96ea465c5916489845361238b31b365414228bc2e4e45e3ae98ba1d311a",
   "public/fonts/chakra-petch-latin-400-normal.woff2": "7d75be85dd1627e27ec151e9a3701e661bc4f8c2a93611bdd92f3a05d6bbd942",
@@ -57,8 +57,8 @@
   "public/js/hub.js": "9b90e7ae4bc854bb6b128d4a93585a6531bb06edf4e5dd0741706340500e3c40",
   "public/js/i18n.js": "0c0cb63bd280bfc9318a8185a77b688635ae070acbad588ca818603096fb4511",
   "public/js/intro.js": "e96bf2fdb8d92428382dbea337eb96dfd48a91021f4670c65443dd6b3bdd19c2",
-  "public/js/main.js": "453508814db6f2449da6def1afe1e9327f2af37cb748b7b236b0dd9ef20f2611",
-  "public/js/models.js": "6e8dcd51186a0655e9d7fd04db5fad6d12889196e4841df1a1531f66ac647ceb",
+  "public/js/main.js": "d9cbc01c28a2e669c071d7fbdedfb0bf7436be68495152c5c4f56807a5c1b3e4",
+  "public/js/models.js": "a4ac4a37e4c2dbc6c1274a3c5db01a82ec4c522e5f757ecf1fc5bd44b0dd2d1a",
   "public/js/net.js": "c15e62ff164f84e8f7e792a2598ad61a5a003b78eb1e5873de2861e259375c49",
   "public/js/pass.js": "89ce9d30c466c908b3fc5f0333cb9bad6c0a184248a98e30b026140ec33fa179",
   "public/js/seasonal.js": "8e084bcc58a5c2ad44053a3de9f33151c184a722c3a270e64a0519e6b85aad40",
@@ -68,11 +68,11 @@
   "public/js/tournaments.js": "d68964a94f024baf72df9affecdea40fc17af2c4d2cce1a26093ee36b4d370a7",
   "public/mentions-legales.html": "4235787e732c23eb6f4d836ceab5c900883819dbd85e0d1e4afadd85e672e58a",
   "public/robots.txt": "46a7b87c779cefa66d2db8782ca3445a1ae4d0867563f4faaae95d8d83107e00",
-  "shared/data.js": "9c9d3b2e0afa15f69c995e00ebff4853fc3817a00129bb98d830a16b3db7b4d6",
+  "shared/data.js": "1bc15f36a95d1366edf04d93b75ddb12038f6a6d2ba8929c814f88e34e7a1e34",
   "shared/maps.js": "376a2f9ffea45f9595e9bd3370cbdb5db96e13b22281c4a33fb11d7f32e56512",
-  "shared/pass.js": "cd1cc11e1d9917a45bb55dc37265978b354b4af843ba968084a4c2fab6109a26",
+  "shared/pass.js": "cb468e36a70951b3ecffc22deb315896933c67b602e689f04a4f754a173ff40b",
   "shared/physics.js": "57dd3baca7ec919a958805620a7d37043d5de1358e6622b935b18cb9dafdcfee",
-  "shared/progress.js": "af206b8ea1ec805cf0616ad033601ecb6d57a76dc63c5ffe703641049e66bb99",
+  "shared/progress.js": "a851d9bf6fc286ecde002b6027af14cb4972ce75cc925a5c86d56f77d5f4a8b6",
   "shared/seasons.js": "45c984092d1119d050125776b25c1a3c21367bc530bc60608f3ae63bcb995ba3",
   "shared/xmas.js": "683026314ce5e48520cddc7f2735de4af6235f8123af5637b025fdd88307574b"
  }

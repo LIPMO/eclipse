@@ -1213,7 +1213,7 @@ function shopTile(i, big) {
   return `<div class="sh-tile ${big ? 'big' : ''} ${owned ? 'owned' : ''}" style="--rc:${rar.color};--b1:${s.body};--b2:${s.accent}">
     <div class="sh-art" style="${swatchCss(s)}"></div>
     ${i.isNew && !owned ? '<span class="sh-new">NOUVEAU</span>' : ''}<span class="sh-off">-${i.off} %</span>
-    <div class="sh-info"><div class="sh-name">${esc(i.name)}</div><div class="sh-rar">${rar.name}${s.animated ? ' · animé' : ''}${s.set ? ` · ${esc(s.set)}` : ''}</div>
+    <div class="sh-info"><div class="sh-name">${esc(i.name)}</div><div class="sh-rar">${rar.name}${s.animated ? ` · ✨ ${ANIM_NAMES[s.animated] || 'animé'}` : ''}${s.set ? ` · ${esc(s.set)}` : ''}</div>
       <div class="sh-buy">${owned ? '<span class="badge-ok">POSSÉDÉ</span>' : `<span class="sh-price"><s>${i.old}</s> <span class="gem small"></span> <b>${i.price}</b></span>`}
         <span class="sh-btns"><button class="btn small ghost" data-shp="preview" data-id="${esc(i.id)}">APERÇU</button>${owned ? '' : state.guest ? '' : `<button class="btn small primary" data-shp="buy" data-id="${esc(i.id)}">ACHETER</button>`}</span></div></div></div>`;
 }
@@ -1394,25 +1394,27 @@ function renderCollection() {
   const RORDER = ['common', 'rare', 'epic', 'legendary', 'exclusive'];
   const sets = [...new Set(SKINS.map(s => s.set).filter(Boolean))];
   const favs = new Set(profile.settings.favSkins || []);
-  const list = SKINS.filter(s => (f === 'all' || (f === 'fav' ? favs.has(s.id) : f === 'owned' ? profile.owned.includes(s.id) || s.id === 'default' : f === 'buy' ? !profile.owned.includes(s.id) && !s.level && s.price > 0 : rarityOf(s) === f))
+  const list = SKINS.filter(s => (f === 'all' || (f === 'fav' ? favs.has(s.id) : f === 'owned' ? profile.owned.includes(s.id) || s.id === 'default' : f === 'anim' ? !!s.animated : f === 'buy' ? !profile.owned.includes(s.id) && !s.level && s.price > 0 : rarityOf(s) === f))
     && (!state.collSet || (state.collSet === 'classic' ? !s.set : s.set === state.collSet)));
   if (state.collSort === 'price') list.sort((a, b) => (a.level ? 1e6 + a.level : a.price) - (b.level ? 1e6 + b.level : b.price));
   else if (state.collSort === 'rarity') list.sort((a, b) => RORDER.indexOf(rarityOf(b)) - RORDER.indexOf(rarityOf(a)) || b.price - a.price);
   const ownedN = SKINS.filter(s => s.id === 'default' || profile.owned.includes(s.id)).length;
-  $('coll-filters').innerHTML = `<div class="seg small">${[['all', 'TOUS'], ['fav', `★ FAVORIS${favs.size ? ` (${favs.size})` : ''}`], ['owned', 'POSSÉDÉS'], ['buy', 'À ACHETER'], ...RORDER.map(r => [r, RARITY[r].name.toUpperCase()])].map(([k, l]) => `<button data-cf="${k}" class="${f === k ? 'active' : ''}">${l}</button>`).join('')}</div>
+  $('coll-filters').innerHTML = `<div class="seg small">${[['all', 'TOUS'], ['fav', `★ FAVORIS${favs.size ? ` (${favs.size})` : ''}`], ['owned', 'POSSÉDÉS'], ['buy', 'À ACHETER'], ['anim', '✨ ANIMÉS'], ...RORDER.map(r => [r, RARITY[r].name.toUpperCase()])].map(([k, l]) => `<button data-cf="${k}" class="${f === k ? 'active' : ''}">${l}</button>`).join('')}</div>
     <select id="coll-set" title="Collection"><option value="">Toutes les collections</option><option value="classic" ${state.collSet === 'classic' ? 'selected' : ''}>Classiques</option>${sets.map(x => `<option value="${esc(x)}" ${state.collSet === x ? 'selected' : ''}>${esc(x)} (${SKINS.filter(s => s.set === x && profile.owned.includes(s.id)).length}/${SKINS.filter(s => s.set === x).length})</option>`).join('')}</select>
     <span class="grow"></span><span class="muted small">${ownedN}/${SKINS.length} possédés</span>
     ${state.collSet && state.collSet !== 'classic' ? (() => { const all = SKINS.filter(s => s.set === state.collSet), have = all.filter(s => profile.owned.includes(s.id)).length, t = TITLES['set_' + setKey(state.collSet)];
       return `<div class="set-goal ${have === all.length ? 'done' : ''}">${have === all.length ? `✔ COLLECTION ${esc(state.collSet.toUpperCase())} TERMINÉE · titre « ${esc(t)} »` : `🎁 COLLECTION ${esc(state.collSet.toUpperCase())} : ${have}/${all.length} · termine-la pour gagner <b>800 Éclats</b> et le titre « ${esc(t)} »`}<div class="set-bar"><i style="width:${have / all.length * 100}%"></i></div></div>`; })() : ''}
     <select id="coll-sort" title="Trier"><option value="">Ordre d'origine</option><option value="price" ${state.collSort === 'price' ? 'selected' : ''}>Prix croissant</option><option value="rarity" ${state.collSort === 'rarity' ? 'selected' : ''}>Rareté</option></select>`;
+  let lazyIdx = 0;
   $('coll-skins').innerHTML = list.map(s => {
     const owned = profile.owned.includes(s.id);
     const eq = profile.equipped[state.collWeapon] === s.id;
     const rar = RARITY[rarityOf(s)];
-    const sw = `${swatchCss(s)}${s.glow ? `;box-shadow:0 0 14px -2px ${s.accent}` : ''}`;
+    const sw = `${lazyIdx++ < 40 ? swatchCss(s) : swatchFallback(s)}${s.glow ? `;box-shadow:0 0 14px -2px ${s.accent}` : ''}`;
     const label = eq ? '<div class="sp eq">ÉQUIPÉ</div>' : owned ? '<div class="sp owned">Possédé — cliquer pour équiper</div>' : s.level ? `<div class="sp lock">🔒 Niveau ${s.level}</div>` : `<div class="sp"><span class="gem small"></span>${s.price}</div>`;
-    return `<div class="skin-card ${s.id === sel ? 'selected' : ''}" data-s="${s.id}" style="border-top-color:${rar.color}"><button class="skin-fav ${favs.has(s.id) ? 'on' : ''}" data-sfav="${s.id}" title="${favs.has(s.id) ? 'Retirer des favoris' : 'Ajouter aux favoris'}">${favs.has(s.id) ? '★' : '☆'}</button><div class="sw" style="${sw}"></div><div class="sn">${s.name}</div>${s.id !== 'default' ? `<div class="rar small" style="color:${rar.color}">${rar.name}${s.animated ? ' · animé' : ''}${s.set ? `<span class="muted"> · ${esc(s.set)}</span>` : ''}</div>` : ''}${label}</div>`;
+    return `<div class="skin-card ${s.id === sel ? 'selected' : ''}" data-s="${s.id}" style="border-top-color:${rar.color}"><button class="skin-fav ${favs.has(s.id) ? 'on' : ''}" data-sfav="${s.id}" title="${favs.has(s.id) ? 'Retirer des favoris' : 'Ajouter aux favoris'}">${favs.has(s.id) ? '★' : '☆'}</button><div class="sw${s.animated ? ` an-${s.animated}` : ''}" style="${sw}"${lazyIdx > 40 ? ` data-swl="${s.id}"` : ''}></div><div class="sn">${s.name}</div>${s.id !== 'default' ? `<div class="rar small" style="color:${rar.color}">${rar.name}${s.animated ? ` · ✨ ${ANIM_NAMES[s.animated] || 'animé'}` : ''}${s.set ? `<span class="muted"> · ${esc(s.set)}</span>` : ''}</div>` : ''}${label}</div>`;
   }).join('') || `<p class="muted">${f === 'fav' ? 'Aucun favori : clique sur l\'étoile ☆ d\'un skin pour l\'ajouter.' : 'Aucun skin dans cette catégorie.'}</p>`;
+  lazySwatches($('coll-skins'));
   $('coll-title').textContent = `${WEAPONS[state.collWeapon].name.toUpperCase()} · ${SKINS.find(s => s.id === sel).name}`;
   if (!previews.coll) previews.coll = new Preview($('coll-canvas'));
   // couteau : choix du modèle (1.49)
@@ -1441,6 +1443,18 @@ function renderCollection() {
   previews.coll.set(holder, [0, size * 0.28, size * 1.05], [0, 0, 0]);
 }
 // vignette du motif (image générée), sinon dégradé des deux couleurs
+// 1.82 : noms des animations de skin, et vignettes dessinées seulement quand elles apparaissent à l'écran (1 140 skins)
+const ANIM_NAMES = { hue: 'arc-en-ciel', flow: 'motif qui défile', pulse: 'respire', wave: 'vague de couleurs', flicker: 'clignote', rise: 'flammes', rain: 'pluie', spin: 'tourne', tide: 'marée', glitch: 'glitch', heartbeat: 'battement de cœur', sparkle: 'scintille', neon: 'néon', prism: 'prisme' };
+const swatchFallback = s => `background:linear-gradient(135deg, ${s.body} 0 55%, ${s.accent} 55%)`;
+let swObs = null;
+function lazySwatches(root) {
+  const els = root.querySelectorAll('[data-swl]'); if (!els.length) return;
+  const fill = el => { const sk = SKINS.find(x => x.id === el.dataset.swl); el.removeAttribute('data-swl'); if (!sk) return; const url = skinSwatch(sk.id); if (url) el.style.background = `url(${url}) center/cover`; };
+  if (!('IntersectionObserver' in window)) { els.forEach(fill); return; }
+  swObs?.disconnect();
+  swObs = new IntersectionObserver(ents => { for (const e of ents) if (e.isIntersecting) { swObs.unobserve(e.target); fill(e.target); } }, { rootMargin: '300px' });
+  els.forEach(el => swObs.observe(el));
+}
 function swatchCss(s) {
   if (!s) return '';
   const url = skinSwatch(s.id);

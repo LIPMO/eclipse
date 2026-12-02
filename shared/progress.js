@@ -138,6 +138,21 @@ export const TITLES = {
   set_tempete: 'Maître de l\'orage', set_jardinzen: 'Sage du jardin', set_mecanique: 'Ingénieur en chef', set_confiserie: 'Roi des bonbons', set_mythes: 'Héros des légendes', set_gothique: 'Seigneur de la nuit', set_tropical: 'Roi des îles', set_cristaux: 'Joaillier', set_militaire: 'Commandant', set_aube: 'Gardien de l\'aube',
   // 1.29
   set_pirates: 'Capitaine des mers', set_samourai: 'Ronin', set_egypte: 'Pharaon', set_vikings: 'Jarl', set_steampunk: 'Inventeur', set_bonbonsacides: 'Roi acide', set_abysses: 'Seigneur des profondeurs', set_desertdesel: 'Errant du sel', set_neonretro: 'Icône néon', set_fantasy: 'Archimage', set_espaceprofond: 'Explorateur stellaire', set_junglesauvage: 'Prédateur', set_glaceeternelle: 'Souverain du froid', set_urbain: 'Roi de la rue', set_fruits: 'Gourmet', set_heraldique: 'Chevalier', set_rouages: 'Horloger', set_volcanssousmarins: 'Forgeron des abysses', set_opera: 'Maestro', set_electrique: 'Maître des volts',
+  // 1.82 : titres des collections (anciennes sans titre + 50 nouvelles)
+  set_hologramme: "Être de lumière", set_lavevivante: "Cœur de magma", set_aurores: "Danseur boréal", set_arcade: "Roi de l'arcade", set_tempeteelectrique: "Seigneur de la foudre",
+  set_abysseslumineux: "Lueur des profondeurs", set_nebuleuse: "Enfant des étoiles", set_cyberpunk: "Mercenaire du futur", set_espritglace: "Âme de glace", set_jardinenchante: "Fée des jardins",
+  set_dragon: "Dompteur de dragons", set_ombre: "Maître des ombres", set_orliquide: "Midas", set_synthwave: "Pilote de la nuit", set_toxique: "Irradié",
+  set_cosmique: "Entité cosmique", set_prisme: "Prismatique", set_esprits: "Chuchoteur d'esprits", set_mecha: "Pilote de mécha", set_royaumeceleste: "Séraphin céleste",
+  set_feuxdartifice: "Artificier", set_forge: "Maître forgeron", set_pixel8bits: "Héros 8 bits", set_perlesnacre: "Perle rare", set_codesource: "Hacker légendaire",
+  set_plumage: "Paon royal", set_runesanciennes: "Gardien des runes", set_mosaique: "Mosaïste", set_curs: "Bourreau des cœurs", set_ebeneerable: "Ébéniste",
+  set_sucredorge: "Lutin gourmand", set_biolab: "Biologiste fou", set_rayonsdesoleil: "Enfant du soleil", set_nuitdhalloween: "Roi des citrouilles", set_cieldereve: "Rêveur des nuages",
+  set_lowpoly: "Polygone d'or", set_recifcorallien: "Gardien du récif", set_sousboisluminescent: "Druide", set_papillons: "Charmeur de papillons", set_reptiles: "Charmeur de serpents",
+  set_graffiti: "Artiste de rue", set_rocknroll: "Rock star", set_disco: "Roi de la piste", set_echiquier: "Grand maître", set_artdeco: "Magnat",
+  set_templedejade: "Gardien de jade", set_ruche: "Reine des abeilles", set_eclipsetotale: "Porteur d'éclipse", set_averse: "Danseur sous la pluie", set_joyauxdelacouronne: "Collectionneur de gemmes",
+  set_stationorbitale: "Commandant de bord", set_savanedoree: "Roi de la savane", set_cafe: "Barista", set_origami: "Plieur de papier", set_vitrail: "Maître verrier",
+  set_encredechine: "Calligraphe", set_fluo: "Roi de la rave", set_trounoir: "Dévoreur d'étoiles", set_pulldenoel: "Roi du pull moche", set_fetedeslanternes: "Porteur de lumière",
+  set_lasers: "As du laser", set_forcesspeciales: "Opérateur d'élite", set_palaisdemarbre: "Mécène", set_toutmignon: "Trop mignon", set_popart: "Icône pop",
+  set_terresdesolees: "Survivant", set_carnaval: "Arlequin", set_phenix: "Phénix renaissant", set_porcelaine: "Porcelaine fine", set_grandprix: "Pilote de légende",
 };
 // titres attribuables uniquement par l'équipe
 export const STAFF_TITLES = ['fondateur', 'champion', 'testeur'];

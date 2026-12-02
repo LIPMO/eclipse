@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.82.0",
+    "date": "2026-12-02",
+    "title": "500 nouveaux skins en 50 collections",
+    "items": [
+      "500 nouveaux skins d’armes répartis dans 50 nouvelles collections : Feux d’artifice, Forge, Pixel 8 bits, Code source, Pull de Noël, Trou noir, Phénix, Joyaux de la couronne, Nuit d’Halloween, Disco, Origami, Vitrail, Grand prix… Il y a maintenant 1 140 skins.",
+      "23 nouveaux motifs : galaxie, lave, aurore, pixels, holographique, éclairs, plumes, runes, pluie de code, mosaïque, cœurs, bois, sucre d’orge, cellules, rayons de soleil, crânes, losanges, fumée, nuages, facettes, tricot, trame de BD, feux d’artifice.",
+      "Près de 400 des nouveaux skins sont animés, avec 9 nouvelles animations : flammes qui montent, pluie qui tombe, rotation, glitch, battement de cœur, scintillement, marée, néon qui grésille et prisme arc-en-ciel.",
+      "Collection : nouveau filtre « ✨ ANIMÉS », le nom de l’animation sur chaque skin et un aperçu animé au survol. Les vignettes se chargent au fil du défilement : la page reste fluide.",
+      "Chaque collection terminée rapporte 800 Éclats et un titre (Artificier, Hacker légendaire, Roi du pull moche…). Les 20 collections qui n’avaient pas encore de titre en ont un aussi."
+    ]
+  },
+  {
     "version": "1.81.0",
     "date": "2026-12-02",
     "title": "Codes cadeaux et 10 nouvelles blagues",

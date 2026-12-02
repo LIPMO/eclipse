@@ -167,10 +167,9 @@ export function envTexture(kind, accent = '#00e5ff') {
 
 // ---------- skins d'armes ----------
 const patternCache = {};
-function patternTex(skin, emissive) {
-  const key = skin.id + (emissive ? 'e' : '');
-  if (patternCache[key]) return patternCache[key];
-  const t = canvasTex(256, (g, s) => {
+const hexA = (c, a) => /^#[0-9a-f]{6}$/i.test(c) ? c + Math.round(a * 255).toString(16).padStart(2, '0') : c;
+function drawPattern(g, s, skin, emissive) {
+  {
     g.fillStyle = emissive ? '#000' : skin.body; g.fillRect(0, 0, s, s);
     const A = skin.accent;
     switch (skin.pattern) {
@@ -344,16 +343,174 @@ function patternTex(skin, emissive) {
         for (let r = 14; r < s * 1.2; r += 16) { g.beginPath(); for (let k = 0; k <= 14; k++) { const a = k / 14 * Math.PI * 2; g.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); } g.stroke(); }
         break;
       }
+      // ---- motifs ajoutés en 1.82 ----
+      case 'galaxy': { // spirale de galaxie, nébuleuse et étoiles
+        const B = skin.alt || A, cx = s * 0.5, cy = s * 0.5;
+        if (!emissive) { const bg = g.createRadialGradient(cx, cy, 0, cx, cy, s * 0.75); bg.addColorStop(0, shade(skin.body, 0.35)); bg.addColorStop(1, shade(skin.body, 0.12)); g.fillStyle = bg; g.fillRect(0, 0, s, s); }
+        if (!emissive) for (let i = 0; i < 16; i++) { const x = rnd(0, s), y = rnd(0, s), r = rnd(30, 90), gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, hexA(i % 2 ? A : B, 0.3)); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }
+        for (let arm = 0; arm < 3; arm++) for (let k = 0; k < 170; k++) { const a = arm * 2.094 + k * 0.045, r = k * 0.8 + rnd(-6, 6); g.globalAlpha = Math.max(0.15, 1 - k / 190); g.fillStyle = k % 3 ? A : B; g.fillRect(cx + Math.cos(a) * r, cy + Math.sin(a) * r * 0.8, 2.4, 2.4); }
+        g.globalAlpha = 1; g.fillStyle = '#ffffff'; for (let i = 0; i < 90; i++) g.fillRect(rnd(0, s), rnd(0, s), rnd(1, 2.4), rnd(1, 2.4));
+        break;
+      }
+      case 'lava': { // coulées de lave sous une croûte sombre
+        const B = skin.alt || '#ffcc33';
+        for (let i = 0; i < 26; i++) { const x = rnd(0, s), y = rnd(0, s), r = rnd(18, 50), gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, B); gr.addColorStop(0.45, A); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }
+        g.fillStyle = emissive ? '#000' : shade(skin.body, 0.9);
+        for (let i = 0; i < 70; i++) { const x = rnd(0, s), y = rnd(0, s), r = rnd(10, 26); g.beginPath(); for (let k = 0; k < 7; k++) { const a = k / 7 * 6.283 + rnd(-0.3, 0.3), rr = r * rnd(0.6, 1); g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } g.fill(); }
+        break;
+      }
+      case 'aurora': { // rideaux d'aurore boréale
+        const B = skin.alt || A;
+        for (let i = 0; i < 7; i++) { const y0 = rnd(10, s - 60), gr = g.createLinearGradient(0, y0 - 20, 0, y0 + 70); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(0.45, i % 2 ? A : B); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.globalAlpha = 0.6;
+          g.beginPath(); g.moveTo(0, y0); for (let x = 0; x <= s; x += 8) g.lineTo(x, y0 + Math.sin(x / 30 + i) * 18); for (let x = s; x >= 0; x -= 8) g.lineTo(x, y0 + 50 + Math.sin(x / 26 + i * 2) * 14); g.fill(); }
+        g.globalAlpha = 1; if (!emissive) { g.fillStyle = 'rgba(255,255,255,.8)'; for (let i = 0; i < 40; i++) g.fillRect(rnd(0, s), rnd(0, s), 1.5, 1.5); }
+        break;
+      }
+      case 'pixel': { // grands pixels façon 8 bits
+        const q = 16, B = skin.alt || shade(A, 0.7);
+        for (let y = 0; y < s; y += q) for (let x = 0; x < s; x += q) { const v = Math.random(); if (emissive && v > 0.3) continue; g.fillStyle = v < 0.18 ? A : v < 0.3 ? B : v < 0.6 ? shade(skin.body, 1.4) : skin.body; g.fillRect(x, y, q, q); }
+        if (!emissive) { g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 1; for (let i = 0; i <= s; i += q) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, s); g.moveTo(0, i); g.lineTo(s, i); g.stroke(); } }
+        break;
+      }
+      case 'holo': { // reflets holographiques arc-en-ciel
+        if (!emissive) { const gr = g.createLinearGradient(0, 0, s, s); for (let k = 0; k <= 6; k++) gr.addColorStop(k / 6, `hsl(${(k * 60 + 200) % 360},85%,${k % 2 ? 72 : 60}%)`); g.globalAlpha = 0.7; g.fillStyle = gr; g.fillRect(0, 0, s, s); g.globalAlpha = 1; }
+        g.strokeStyle = emissive ? A : 'rgba(255,255,255,.55)'; g.lineWidth = 1.5;
+        for (let x = -s; x < s; x += 9) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x + s, s); g.stroke(); }
+        break;
+      }
+      case 'lightning': { // éclairs ramifiés
+        g.strokeStyle = A; g.lineCap = 'round'; g.shadowColor = A; g.shadowBlur = emissive ? 0 : 8;
+        const bolt = (x, y, len, w) => { g.lineWidth = w; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < len; k++) { x += rnd(-14, 14); y += rnd(8, 18); g.lineTo(x, y); if (w > 1.5 && Math.random() < 0.18) { g.stroke(); bolt(x, y, len / 2, w * 0.55); g.lineWidth = w; g.beginPath(); g.moveTo(x, y); } } g.stroke(); };
+        for (let i = 0; i < 6; i++) bolt(rnd(0, s), rnd(-20, s * 0.3), 14, 3.2);
+        g.shadowBlur = 0; g.lineCap = 'butt'; break;
+      }
+      case 'feathers': { // plumes qui se chevauchent
+        const B = skin.alt || shade(A, 0.7);
+        for (let i = 0; i < 34; i++) { g.save(); g.translate(rnd(0, s), rnd(0, s)); g.rotate(rnd(-0.6, 0.6) + Math.PI / 4);
+          if (!emissive) { g.fillStyle = i % 2 ? A : B; g.beginPath(); g.ellipse(0, 0, 9, 28, 0, 0, 7); g.fill(); g.fillStyle = shade(skin.body, 1.3); g.beginPath(); g.ellipse(0, -8, 4, 8, 0, 0, 7); g.fill(); }
+          g.strokeStyle = emissive ? A : 'rgba(255,255,255,.6)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(0, -28); g.lineTo(0, 28);
+          for (let k = -22; k < 26; k += 5) { g.moveTo(0, k); g.lineTo(-8, k - 5); g.moveTo(0, k); g.lineTo(8, k - 5); }
+          g.stroke(); g.restore(); }
+        break;
+      }
+      case 'runes': { // runes gravées dans une grille
+        g.strokeStyle = A; g.lineWidth = 2.4; g.lineCap = 'round'; const q = 32;
+        for (let y = 4; y < s; y += q) for (let x = 4; x < s; x += q) { if (Math.random() < 0.25) continue; const ox = x + 6, oy = y + 4, w = 18, h = 22; g.beginPath(); g.moveTo(ox + w / 2, oy); g.lineTo(ox + w / 2, oy + h);
+          for (let k = 0; k < 2; k++) { const y1 = oy + rnd(0, h * 0.6), sg = Math.random() < 0.5 ? -1 : 1; g.moveTo(ox + w / 2, y1); g.lineTo(ox + w / 2 + sg * w / 2, y1 + rnd(4, 9)); } g.stroke(); }
+        if (!emissive) { g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 1; for (let i = 0; i < 10; i++) { g.beginPath(); let x = rnd(0, s), y = rnd(0, s); g.moveTo(x, y); for (let k = 0; k < 4; k++) { x += rnd(-25, 25); y += rnd(-25, 25); g.lineTo(x, y); } g.stroke(); } }
+        g.lineCap = 'butt'; break;
+      }
+      case 'matrix': { // pluie de caractères verticale
+        const q = 10;
+        for (let x = 0; x < s; x += q) { const y = rnd(0, s), len = Math.floor(rnd(6, 20)); for (let k = 0; k < len; k++) { g.globalAlpha = 1 - k / len; g.fillStyle = k === 0 ? '#ffffff' : A; const yy = ((y - k * q) % s + s) % s; g.fillRect(x + 2, yy + 1, rnd(3, 7), q - 3); } }
+        g.globalAlpha = 1; break;
+      }
+      case 'mosaic': { // petits carreaux irréguliers et leurs joints
+        const B = skin.alt || shade(A, 0.7), P = [A, B, shade(skin.body, 1.5), shade(skin.body, 1.15)], q = 16;
+        if (!emissive) { g.fillStyle = shade(skin.body, 0.5); g.fillRect(0, 0, s, s); }
+        for (let y = 0; y < s; y += q) for (let x = 0; x < s; x += q) { const c = P[(Math.random() * P.length) | 0]; if (emissive && c !== A && c !== B) continue; g.fillStyle = c; g.globalAlpha = emissive ? rnd(0.4, 1) : 1;
+          const j = () => rnd(1.5, 3.5); g.beginPath(); g.moveTo(x + j(), y + j()); g.lineTo(x + q - j(), y + j()); g.lineTo(x + q - j(), y + q - j()); g.lineTo(x + j(), y + q - j()); g.fill(); }
+        g.globalAlpha = 1; break;
+      }
+      case 'hearts': { // cœurs
+        const heart = (x, y, r) => { g.beginPath(); g.moveTo(x, y + r * 0.35); g.bezierCurveTo(x, y - r * 0.3, x - r, y - r * 0.3, x - r, y + r * 0.2); g.bezierCurveTo(x - r, y + r * 0.7, x, y + r, x, y + r * 1.25); g.bezierCurveTo(x, y + r, x + r, y + r * 0.7, x + r, y + r * 0.2); g.bezierCurveTo(x + r, y - r * 0.3, x, y - r * 0.3, x, y + r * 0.35); };
+        for (let i = 0; i < 32; i++) { heart(rnd(0, s), rnd(-8, s), rnd(6, 16)); g.fillStyle = i % 3 === 0 && !emissive ? (skin.alt || '#ffffff') : A; g.fill(); }
+        break;
+      }
+      case 'wood': { // veinage du bois avec filets incrustés
+        if (emissive) break;
+        for (let y = 0; y < s; y += 2) { const v = Math.sin(y * 0.09 + Math.sin(y * 0.021) * 4) * 0.5 + 0.5; g.fillStyle = shade(skin.body, 0.8 + v * 0.45); g.fillRect(0, y, s, 2); }
+        g.strokeStyle = shade(skin.body, 0.6); g.lineWidth = 1.2;
+        for (let i = 0; i < 24; i++) { const y = rnd(0, s); g.beginPath(); for (let x = 0; x <= s; x += 6) g.lineTo(x, y + Math.sin(x / 40 + i) * 5 + Math.sin(x / 11) * 1.5); g.stroke(); }
+        for (let i = 0; i < 3; i++) { const x = rnd(20, s - 20), y = rnd(20, s - 20); for (let r = 3; r < 16; r += 3) { g.beginPath(); g.ellipse(x, y, r * 2.2, r, 0, 0, 7); g.stroke(); } }
+        g.fillStyle = A; g.globalAlpha = 0.85; for (let x = 0; x < s; x += 64) g.fillRect(x, 0, 3, s); g.globalAlpha = 1;
+        break;
+      }
+      case 'candy': { // sucre d'orge : rayures arrondies à 3 couleurs
+        g.save(); g.translate(s / 2, s / 2); g.rotate(-Math.PI / 5); const cols = [A, '#ffffff', skin.alt || A];
+        for (let x = -s, k = 0; x < s; x += 18, k++) { if (emissive && k % 3 === 1) continue; g.fillStyle = cols[k % 3]; g.fillRect(x, -s, 12, s * 2); }
+        g.restore(); if (!emissive) { g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(0, s * 0.1, s, 10); g.fillRect(0, s * 0.6, s, 6); }
+        break;
+      }
+      case 'voronoi': { // cellules (diagramme de Voronoï, sans couture)
+        const n = 24, pts = Array.from({ length: n }, () => [rnd(0, s), rnd(0, s)]), q = 2, cols = pts.map((_, i) => shade(skin.body, 0.8 + (i % 5) * 0.12));
+        for (let y = 0; y < s; y += q) for (let x = 0; x < s; x += q) { let d1 = 1e9, d2 = 1e9, i1 = 0;
+          for (let i = 0; i < n; i++) { let dx = Math.abs(x - pts[i][0]), dy = Math.abs(y - pts[i][1]); if (dx > s / 2) dx = s - dx; if (dy > s / 2) dy = s - dy; const d = dx * dx + dy * dy; if (d < d1) { d2 = d1; d1 = d; i1 = i; } else if (d < d2) d2 = d; }
+          if (Math.sqrt(d2) - Math.sqrt(d1) < 3) { g.fillStyle = A; g.fillRect(x, y, q, q); } else if (!emissive) { g.fillStyle = cols[i1]; g.fillRect(x, y, q, q); } }
+        if (skin.alt) { g.fillStyle = skin.alt; for (const [x, y] of pts) { g.beginPath(); g.arc(x, y, 2.5, 0, 7); g.fill(); } }
+        break;
+      }
+      case 'sunburst': { // rayons de soleil
+        const cx = s * 0.5, cy = s * 0.5, n = 24; g.fillStyle = A;
+        for (let k = 0; k < n; k += 2) { const a0 = k / n * 6.283, a1 = (k + 1) / n * 6.283; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a0) * s, cy + Math.sin(a0) * s); g.lineTo(cx + Math.cos(a1) * s, cy + Math.sin(a1) * s); g.fill(); }
+        if (skin.alt) { g.fillStyle = skin.alt; g.beginPath(); g.arc(cx, cy, s * 0.16, 0, 7); g.fill(); }
+        break;
+      }
+      case 'skulls': { // petits crânes
+        for (let i = 0; i < 26; i++) { const x = rnd(0, s), y = rnd(0, s), r = rnd(7, 12);
+          g.fillStyle = A; g.beginPath(); g.arc(x, y, r, Math.PI, 0); g.lineTo(x + r * 0.7, y + r * 0.9); g.lineTo(x - r * 0.7, y + r * 0.9); g.closePath(); g.fill();
+          g.fillStyle = emissive ? '#000' : skin.body; for (const e of [-1, 1]) { g.beginPath(); g.arc(x + e * r * 0.38, y + r * 0.05, r * 0.24, 0, 7); g.fill(); } g.fillRect(x - r * 0.08, y + r * 0.35, r * 0.16, r * 0.25); }
+        break;
+      }
+      case 'diamonds': { // losanges d'arlequin
+        const w = 32, h = 48, cols = [A, skin.alt || shade(A, 0.6), shade(skin.body, 1.2)];
+        for (let y = -h, r = 0; y < s + h; y += h / 2, r++) for (let x = (r % 2) * w / 2 - w, k = 0; x < s + w; x += w, k++) { const c = cols[(k + r) % 3]; if (emissive && c !== cols[0]) continue; g.fillStyle = c; g.beginPath(); g.moveTo(x, y - h / 2); g.lineTo(x + w / 2, y); g.lineTo(x, y + h / 2); g.lineTo(x - w / 2, y); g.fill(); }
+        break;
+      }
+      case 'smoke': { // volutes de fumée
+        g.lineWidth = 1.6;
+        for (let i = 0; i < 26; i++) { g.strokeStyle = i % 3 ? A : (skin.alt || A); g.globalAlpha = emissive ? rnd(0.3, 0.8) : rnd(0.2, 0.6); let x = rnd(0, s), y = rnd(0, s); g.beginPath(); g.moveTo(x, y);
+          for (let k = 0; k < 5; k++) { const cx = x + rnd(-40, 40), cy = y + rnd(-40, 40); x += rnd(-50, 50); y += rnd(-50, 50); g.quadraticCurveTo(cx, cy, x, y); } g.stroke(); }
+        g.globalAlpha = 1; break;
+      }
+      case 'clouds': { // nuages cotonneux
+        for (let i = 0; i < 16; i++) { const x = rnd(0, s), y = rnd(0, s); for (let k = 0; k < 6; k++) { const r = rnd(10, 22); g.beginPath(); g.arc(x + rnd(-26, 26), y + rnd(-8, 8), r, 0, 7);
+          if (!emissive) { g.fillStyle = k % 2 ? '#ffffff' : (skin.alt || A); g.globalAlpha = 0.85; g.fill(); } else { g.strokeStyle = A; g.lineWidth = 1.5; g.globalAlpha = 0.7; g.stroke(); } } }
+        g.globalAlpha = 1; break;
+      }
+      case 'triangles': { // facettes « low poly »
+        const q = 32, P = [];
+        for (let y = 0; y <= s; y += q) { const row = []; for (let x = 0; x <= s; x += q) row.push([x + (x > 0 && x < s ? rnd(-9, 9) : 0), y + (y > 0 && y < s ? rnd(-9, 9) : 0)]); P.push(row); }
+        const tri = (a, b, c) => { const v = Math.random(); if (emissive && v >= 0.25) return; const col = v < 0.15 ? A : v < 0.25 ? (skin.alt || A) : shade(skin.body, 0.7 + v * 0.7); g.fillStyle = col; g.strokeStyle = col; g.lineWidth = 0.6; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.lineTo(c[0], c[1]); g.closePath(); g.fill(); g.stroke(); };
+        for (let r = 0; r < P.length - 1; r++) for (let c = 0; c < P[r].length - 1; c++) { tri(P[r][c], P[r][c + 1], P[r + 1][c]); tri(P[r][c + 1], P[r + 1][c + 1], P[r + 1][c]); }
+        break;
+      }
+      case 'knit': { // tricot de pull : mailles en V, frises de croix et de zigzags
+        if (emissive) break;
+        const q = 8, B = skin.alt || '#ffffff';
+        for (let y = 0; y < s; y += q) for (let x = 0; x < s; x += q) { const row = y / q, col = x / q; let c = skin.body;
+          if (row % 16 === 4 || row % 16 === 9) c = B;
+          else if (row % 16 >= 5 && row % 16 <= 8) { const lx = col % 4, ly = row % 16 - 5; if (lx === ly || lx + ly === 3) c = A; }
+          else if (row % 16 >= 12 && row % 16 <= 14) { const k = col % 6, r2 = row % 16 - 12; if (k === r2 || k === 5 - r2) c = B; }
+          g.fillStyle = c; g.fillRect(x, y, q, q); g.strokeStyle = 'rgba(0,0,0,.22)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x, y); g.lineTo(x + q / 2, y + q); g.lineTo(x + q, y); g.stroke(); }
+        break;
+      }
+      case 'halftone': { // trame de points façon bande dessinée
+        const q = 10; g.fillStyle = A;
+        for (let y = 0; y < s; y += q) for (let x = 0; x < s; x += q) { const k = 0.5 + 0.5 * Math.sin((x + y) / 40) * Math.cos((x - y) / 55); g.beginPath(); g.arc(x + ((y / q) % 2) * q / 2, y, 1 + k * 4, 0, 7); g.fill(); }
+        break;
+      }
+      case 'fireworks': { // gerbes de feux d'artifice
+        for (let i = 0; i < 9; i++) { const cx = rnd(0, s), cy = rnd(0, s), n = 16 + (i % 3) * 6, R = rnd(22, 44), c = [A, skin.alt || A, '#ffffff'][i % 3];
+          g.strokeStyle = c; g.fillStyle = c; g.lineWidth = 1.4;
+          for (let k = 0; k < n; k++) { const a = k / n * 6.283, r0 = R * 0.25; g.beginPath(); g.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); g.lineTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); g.stroke(); g.fillRect(cx + Math.cos(a) * (R + 4) - 1, cy + Math.sin(a) * (R + 4) - 1, 2.4, 2.4); } }
+        break;
+      }
       default:
         if (!emissive) noise(g, s, 0.05, 1500);
     }
-  });
+  }
+}
+function patternTex(skin, emissive) {
+  const key = skin.id + (emissive ? 'e' : '');
+  if (patternCache[key]) return patternCache[key];
+  const t = canvasTex(256, (g, s) => drawPattern(g, s, skin, emissive));
   patternCache[key] = t;
   return t;
 }
 
 // motifs sans version lumineuse (le skin brille alors seulement par ses pièces d'accent)
-const NO_GLOW_PATTERNS = new Set(['carbon', 'camo', 'petals', 'digital', 'checker', 'dots', 'fade', 'tiger', 'splatter', 'marble', 'plaid']);
+const NO_GLOW_PATTERNS = new Set(['carbon', 'camo', 'petals', 'digital', 'checker', 'dots', 'fade', 'tiger', 'splatter', 'marble', 'plaid', 'wood', 'knit']);
 export const animatedMaterials = new Set();
 export function skinMaterials(skinId) {
   const skin = SKINS.find(s => s.id === skinId) || SKINS[0];
@@ -365,14 +522,25 @@ export function skinMaterials(skinId) {
   const dark = new THREE.MeshStandardMaterial({ color: '#16181d', metalness: 0.3, roughness: 0.7 });
   if (skin.animated === 'hue') { body.userData.hue = true; accent.userData.hue = true; animatedMaterials.add(body); animatedMaterials.add(accent); }
   else if (skin.animated) { // 1.61 : flow (motif qui défile), pulse (respiration lumineuse), wave (vague entre 2 couleurs), flicker (scintillement)
+    // 1.82 : rise (monte comme des flammes), rain (pluie qui tombe), spin (tourne), glitch, heartbeat (battement), sparkle (scintille), tide (marée), neon (néon qui grésille), prism (arc-en-ciel qui défile)
     const a = new THREE.Color(skin.accent), b = new THREE.Color(skin.alt || skin.accent);
-    for (const m of [body, accent]) { m.userData.anim = skin.animated; m.userData.ca = a; m.userData.cb = b; m.userData.ei = m.emissiveIntensity || 0.8; if (!m.emissive || m.emissive.getHex() === 0) m.emissive = a.clone(); animatedMaterials.add(m); }
+    let sd = 0; for (const ch of skin.id) sd = (sd * 31 + ch.charCodeAt(0)) % 997; sd /= 99.7; // décalage propre à chaque skin
+    for (const m of [body, accent]) { m.userData.anim = skin.animated; m.userData.ca = a; m.userData.cb = b; m.userData.sd = sd; m.userData.ei = m.emissiveIntensity || 0.8; if (!m.emissive || m.emissive.getHex() === 0) m.emissive = a.clone(); animatedMaterials.add(m); }
+    // 1.82 : sur les nouveaux skins dont le motif ne brille pas (bois, tricot…), la lueur suit le motif au lieu de recouvrir l'arme d'une couleur unie
+    if (skin.v >= 182 && !body.emissiveMap) { if (body.map) body.emissiveMap = body.map; body.userData.ei = body.map ? 0.45 : 0.3; body.emissiveIntensity = body.userData.ei; }
     if (skin.animated === 'flow') for (const t of [body.map, body.emissiveMap]) if (t) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; }
   }
   return { body, accent, dark };
 }
 // petite vignette (image) du motif d'un skin, pour la collection et la boutique
 const swatchCache = {};
+let scratchC = null;
+function scratchPattern(skin, emissive) { // le motif est dessiné dans un canevas réutilisé (aucune texture gardée en mémoire)
+  if (!scratchC) { scratchC = document.createElement('canvas'); scratchC.width = scratchC.height = 256; }
+  const g = scratchC.getContext('2d');
+  g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.shadowBlur = 0; g.shadowColor = 'rgba(0,0,0,0)'; g.lineCap = 'butt'; g.lineJoin = 'miter'; g.lineWidth = 1; g.setLineDash?.([]);
+  g.clearRect(0, 0, 256, 256); drawPattern(g, 256, skin, emissive); return scratchC;
+}
 export function skinSwatch(skinId) {
   if (swatchCache[skinId]) return swatchCache[skinId];
   const skin = SKINS.find(s => s.id === skinId) || SKINS[0];
@@ -380,9 +548,9 @@ export function skinSwatch(skinId) {
   try {
     const c = document.createElement('canvas'); c.width = 128; c.height = 64;
     const g = c.getContext('2d');
-    if (skin.pattern) g.drawImage(patternTex(skin, false).image, 0, 0, 256, 128, 0, 0, 128, 64);
+    if (skin.pattern) g.drawImage(scratchPattern(skin, false), 0, 0, 256, 128, 0, 0, 128, 64);
     else { const gr = g.createLinearGradient(0, 0, 128, 64); gr.addColorStop(0, skin.body); gr.addColorStop(0.55, skin.body); gr.addColorStop(0.56, skin.accent); gr.addColorStop(1, skin.accent); g.fillStyle = gr; g.fillRect(0, 0, 128, 64); }
-    if (skin.glow && skin.pattern && !NO_GLOW_PATTERNS.has(skin.pattern)) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.55; g.drawImage(patternTex(skin, true).image, 0, 0, 256, 128, 0, 0, 128, 64); }
+    if (skin.glow && skin.pattern && !NO_GLOW_PATTERNS.has(skin.pattern)) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.55; g.drawImage(scratchPattern(skin, true), 0, 0, 256, 128, 0, 0, 128, 64); }
     url = c.toDataURL('image/png');
   } catch { /* canvas indisponible : dégradé CSS */ }
   return (swatchCache[skinId] = url);
@@ -395,6 +563,14 @@ export function animateSkins(t) {
       else if (u.anim === 'pulse') { const k = 0.5 + 0.5 * Math.sin(t * 3.2); m.emissiveIntensity = u.ei * (0.25 + 1.4 * k * k); }
       else if (u.anim === 'wave') { const k = 0.5 + 0.5 * Math.sin(t * 1.6); m.emissive.copy(u.ca).lerp(u.cb, k); }
       else if (u.anim === 'flicker') { const n = Math.sin(t * 23) * Math.sin(t * 7.3) * Math.sin(t * 2.1); m.emissiveIntensity = u.ei * (n > 0.35 ? 2.2 : 0.7 + 0.3 * Math.sin(t * 5)); m.emissive.copy(n > 0.35 ? u.cb : u.ca); }
+      else if (u.anim === 'rise' || u.anim === 'rain') { const up = u.anim === 'rise'; for (const tx of [m.map, m.emissiveMap]) if (tx) tx.offset.y = ((up ? -0.22 : 0.55) * t) % 1; const n = Math.sin(t * 13 + u.sd) * Math.sin(t * 5.7 + u.sd); m.emissiveIntensity = u.ei * (up ? 0.95 + 0.5 * n : 0.85 + 0.25 * Math.sin(t * 4)); if (up) m.emissive.copy(u.ca).lerp(u.cb, 0.5 + 0.5 * n); }
+      else if (u.anim === 'spin') { for (const tx of [m.map, m.emissiveMap]) if (tx) { tx.center.set(0.5, 0.5); tx.rotation = t * 0.45; } m.emissive.copy(u.ca).lerp(u.cb, 0.5 + 0.5 * Math.sin(t * 0.9)); }
+      else if (u.anim === 'tide') { const k = Math.sin(t * 0.9 + u.sd); for (const tx of [m.map, m.emissiveMap]) if (tx) tx.offset.x = k * 0.18; m.emissive.copy(u.ca).lerp(u.cb, 0.5 + 0.5 * k); }
+      else if (u.anim === 'glitch') { if (t - (u.gt || 0) > 0.09 || t < (u.gt || 0)) { u.gt = t; const on = Math.random() < 0.18; for (const tx of [m.map, m.emissiveMap]) if (tx) { tx.offset.x = on ? Math.random() * 0.3 : 0; tx.offset.y = on ? (Math.random() - 0.5) * 0.06 : 0; } m.emissive.copy(on ? u.cb : u.ca); m.emissiveIntensity = u.ei * (on ? 2 : 1); } }
+      else if (u.anim === 'heartbeat') { const ph = (t + u.sd) % 1.3, k = Math.exp(-(((ph - 0.12) / 0.06) ** 2)) + 0.75 * Math.exp(-(((ph - 0.36) / 0.07) ** 2)); m.emissiveIntensity = u.ei * (0.3 + 2 * k); }
+      else if (u.anim === 'sparkle') { const k = Math.max(0, Math.sin(t * 9.1 + u.sd) * Math.sin(t * 3.3 + u.sd * 2)); m.emissiveIntensity = u.ei * (0.55 + 1.8 * k * k); m.emissive.copy(u.ca).lerp(u.cb, k); }
+      else if (u.anim === 'neon') { const ph = (t + u.sd) % 6, on = ph > 0.9 || Math.sin(ph * 47) > 0.3; m.emissiveIntensity = u.ei * (on ? 1.7 : 0.08); }
+      else if (u.anim === 'prism') { m.emissive.setHSL((t * 0.12 + u.sd * 0.1) % 1, 0.9, 0.55); m.emissiveIntensity = u.ei * 1.2; for (const tx of [m.map, m.emissiveMap]) if (tx) tx.offset.x = (t * 0.06) % 1; }
       continue;
     }
     const c = new THREE.Color().setHSL((t * 0.15) % 1, 0.9, 0.6);

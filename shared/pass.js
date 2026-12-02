@@ -11,7 +11,9 @@ const cache = {};
 export function passRewards(seasonId) {
   if (cache[seasonId]) return cache[seasonId];
   const rnd = seeded('pass:' + seasonId), taken = new Set();
-  const buyable = SKINS.filter(s => s.id !== 'default' && !s.level);
+  // les skins de la 1.82 n'entrent dans le pass qu'à partir de la saison 3 : les récompenses des saisons 1 et 2 ne changent pas
+  const legacy = /^c1s[12](g\d+)?$/.test(String(seasonId));
+  const buyable = SKINS.filter(s => s.id !== 'default' && !s.level && !(legacy && s.v >= 182));
   const by = r => buyable.filter(s => rarityOf(s) === r);
   const freeSkins = pick([...by('rare'), ...by('common')], 10, rnd, taken);
   const epic = pick(by('epic'), 6, rnd, taken), legend = pick(by('legendary'), 5, rnd, taken);
