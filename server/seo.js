@@ -196,7 +196,7 @@ ${os.available ? `<a class="cta" href="${esc(os.url)}">⬇ ECLIPSE OS ${esc(os.v
 <h3>Au démarrage</h3>
 <ul><li>Avec un câble réseau, le jeu se lance tout seul au bout de quelques secondes. Sans câble : choisis <b>Se connecter au Wi-Fi</b> dans le menu.</li>
 <li>Le menu propose aussi : clavier (AZERTY par défaut), volume, infos sur l'ordinateur, éteindre, redémarrer.</li>
-<li>Dans le jeu, le bouton <b>⏻</b> (en haut à droite) ramène au menu. Sur un petit PC, les graphismes « PC faible » sont activés tout seuls.</li></ul>
+<li>Dans le jeu, le bouton <b>Quitter</b> (icône d'arrêt, en haut à droite) ramène au menu. Sur un petit PC, les graphismes « PC faible » sont activés tout seuls.</li></ul>
 <p class="muted">Il faut un processeur 64 bits et 2 Go de mémoire (4 Go conseillés). L'ordinateur refuse la clé ? Désactive <b>Secure Boot</b> dans le BIOS/UEFI. Écran noir ou figé : choisis <b>mode graphique de secours</b> dans le menu de démarrage. Le système tourne en mémoire : rien n'est enregistré, il faut se reconnecter au jeu à chaque démarrage.</p>
 ${os.available ? `<p class="muted">${os.sha256 ? `Empreinte SHA-256 : <code style="word-break:break-all">${esc(os.sha256)}</code>. ` : ''}Fabriqué par GitHub Actions à partir du code public du jeu (attestation : <code>gh attestation verify ${esc(os.name)} -R ${esc(os.repo || '')}</code>).</p>` : ''}`;
 }

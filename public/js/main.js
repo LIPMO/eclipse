@@ -1683,7 +1683,7 @@ document.getElementById('lb-emote-btn')?.addEventListener('click', () => openLob
 try {
   const qp = new URLSearchParams(location.search);
   if (qp.get('perf') === 'low' && !profile.settings.perfLowDone) { applyPreset('low'); profile.settings.perfLowDone = true; profile.settings.gfxSuggested = true; save(); setTimeout(() => toast('Petit PC détecté : graphismes « PC faible » activés (Paramètres > Vidéo pour changer).', 6000), 2500); }
-  // lancé par l'application SliTaz ou par ECLIPSE OS : pas de lien « Télécharger », et un bouton ⏻ pour quitter
+  // lancé par l'application SliTaz ou par ECLIPSE OS : pas de lien « Télécharger », et un bouton (icône d'arrêt) pour quitter
   if (['slitaz', 'eclipseos'].includes(qp.get('app'))) {
     document.body.classList.add('app-installed', 'app-' + qp.get('app'));
     const qb = document.getElementById('quit-btn');
