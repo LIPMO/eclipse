@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.85.0",
+    "date": "2026-12-05",
+    "title": "Armes réalistes et vraies mains",
+    "items": [
+      "Armes réalistes en main et dans la Collection : rails, fenêtres d'éjection, goupilles, cache-flammes, organes de visée, et de vrais matériaux (acier, aluminium, polymère granuleux, caoutchouc, verre traité).",
+      "Lancer redessiné en fusil d'assaut type SCAR : boîtier en aluminium à rail continu, levier d'armement à gauche, crosse pliante squelettée, teinte terre.",
+      "Brute redessiné en fusil à pompe tactique : bouclier thermique ajouré sur le canon, pompe nervurée, crosse squelettée, garnitures vert armée.",
+      "Longbow redessiné en fusil de précision lourd : boîtier ajouré, canon cannelé, frein de bouche à double chambre, bipied replié, monopode.",
+      "Vraies mains gantées à la première personne : doigts enroulés sur la poignée et le garde-main, index sur la détente, manche aux couleurs de ton agent.",
+      "Cartes plus détaillées : murs habillés (plinthes, pilastres, appliques lumineuses, LED sur les cartes de nuit) et herbe plus réaliste.",
+      "En graphismes « Bas », les modèles légers restent utilisés pour garder la fluidité."
+    ]
+  },
+  {
     "version": "1.84.2",
     "date": "2026-12-02",
     "title": "ECLIPSE OS 1.1",

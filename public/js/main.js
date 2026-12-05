@@ -1433,7 +1433,7 @@ function renderCollection() {
     fp.onclick = e => { const b = e.target.closest('[data-fin]'); if (!b) return; profile.equipped.fin = b.dataset.fin; save();
       if (session.account) net.send('equipSkin', { weapon: 'fin', skin: b.dataset.fin }); else net.send('setSkins', { skins: profile.equipped });
       toast(`Animation ${FINISHERS[b.dataset.fin].name} équipée.`); SFX.playUI?.('click'); renderCollection(); }; }
-  const w = buildWeapon(WEAPONS[state.collWeapon].model, sel, state.collWeapon === 'knife' ? profile.settings.knifeModel || 'tactique' : null);
+  const w = buildWeapon(WEAPONS[state.collWeapon].model, sel, state.collWeapon === 'knife' ? profile.settings.knifeModel || 'tactique' : null, { hd: true });
   const box = new THREE.Box3().setFromObject(w);
   const c = box.getCenter(new THREE.Vector3());
   w.position.sub(c);

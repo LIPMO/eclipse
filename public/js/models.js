@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { drawStructures } from './buildings.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { eventHat } from './seasonal.js';
+import { buildGunHD } from './guns-hd.js';
 import { SKINS, AGENTS, OUTFITS } from '/shared/data.js';
 
 // ---------- utilitaires canvas ----------
@@ -627,6 +628,126 @@ function addSight(g, type, baseY, z, mats) {
   return Object.assign(new THREE.Vector3(0, cy, z + len / 2), { dist: 0.15 });
 }
 
+// ---------- 1.85 : armes redessinées (profils latéraux extrudés, bords arrondis) ----------
+// Chaque pièce est dessinée de profil (avant, haut) puis extrudée en largeur avec un biseau : les arêtes accrochent la lumière.
+// Repère : l'arme pointe vers -Z, origine ≈ poignée. Points : [avant, haut] ou [avant, haut, ctrlAvant, ctrlHaut] (courbe).
+function prof(pts, width, mat, x = 0, bevel = 0.004, uv = 2.6) {
+  const s = new THREE.Shape();
+  pts.forEach((p, i) => { if (i === 0) s.moveTo(p[0], p[1]); else if (p.length === 4) s.quadraticCurveTo(p[2], p[3], p[0], p[1]); else s.lineTo(p[0], p[1]); });
+  const b = Math.min(bevel, width * 0.3), depth = Math.max(0.002, width - b * 2);
+  const geo = new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: true, bevelThickness: b, bevelSize: b * 0.8, bevelSegments: 2, curveSegments: 6 });
+  geo.translate(0, 0, -depth / 2); geo.rotateY(Math.PI / 2);
+  const uvA = geo.attributes.uv; for (let i = 0; i < uvA.count; i++) uvA.setXY(i, uvA.getX(i) * uv, uvA.getY(i) * uv);
+  const m = new THREE.Mesh(geo, mat); m.position.x = x; return m;
+}
+// boîte aux arêtes arrondies (w = largeur X, h = hauteur Y, d = longueur Z), centrée en (x, y, z)
+function rbox(w, h, d, mat, x = 0, y = 0, z = 0, r = 0.004) {
+  const rr = Math.min(r, h * 0.3, d * 0.3);
+  const m = prof([[-d / 2 + rr, -h / 2 + rr], [d / 2 - rr, -h / 2 + rr], [d / 2 - rr, h / 2 - rr], [-d / 2 + rr, h / 2 - rr]], w, mat, 0, rr);
+  m.position.set(x, y, z); return m;
+}
+// tube (le long de Z), centré en (x, y, z)
+function tube(r, len, mat, x = 0, y = 0, z = 0, seg = 14, r2 = r) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r2, r, len, seg), mat);
+  m.rotation.x = Math.PI / 2; m.position.set(x, y, z); return m;
+}
+let gunMetal = null, gunGlass = null;
+function buildGun(g, model, { body, accent, dark }) {
+  gunMetal ||= new THREE.MeshStandardMaterial({ color: '#8a919c', metalness: 0.95, roughness: 0.28 });
+  gunGlass ||= new THREE.MeshStandardMaterial({ color: '#2a4a6a', metalness: 0.9, roughness: 0.05, emissive: '#0a1a2a', emissiveIntensity: 0.6 });
+  const M = gunMetal;
+  const add = (...ms) => { ms.forEach(m => { m.castShadow = true; g.add(m); }); return ms[0]; };
+  const vents = (n, z0, step, y, hw, h = 0.02, len = 0.04) => { for (let i = 0; i < n; i++) for (const sx of [-1, 1]) add(rbox(0.004, h, len, dark, sx * hw, y, z0 - i * step, 0.0015)); };
+  const grip = (f0, y0, w = 0.044) => add(prof([[f0 - 0.03, y0], [f0 + 0.03, y0], [f0 + 0.004, y0 - 0.128], [f0 - 0.056, y0 - 0.135], [f0 - 0.066, y0 - 0.118]], w, dark, 0, 0.006));
+  switch (model) {
+    case 'pistol': { // pistolet : culasse striée, carcasse, poignée inclinée
+      add(prof([[-0.05, 0.035], [0.21, 0.035], [0.21, 0.083], [0.2, 0.09], [-0.035, 0.09], [-0.05, 0.078]], 0.05, body, 0, 0.004));
+      add(prof([[-0.04, 0.0], [0.19, 0.0], [0.19, 0.035], [-0.04, 0.035]], 0.044, dark, 0, 0.004));
+      grip(-0.01, 0.006, 0.042);
+      for (let i = 0; i < 5; i++) for (const sx of [-1, 1]) add(rbox(0.003, 0.03, 0.004, dark, sx * 0.0262, 0.062, 0.03 - i * 0.009, 0.001));
+      add(rbox(0.052, 0.006, 0.13, accent, 0, 0.068, -0.11, 0.002), rbox(0.03, 0.01, 0.012, dark, 0, 0.095, 0.035, 0.002), rbox(0.006, 0.01, 0.008, accent, 0, 0.095, -0.195, 0.002));
+      add(tube(0.009, 0.02, M, 0, 0.06, -0.205, 12));
+      return { muzzle: new THREE.Vector3(0, 0.06, -0.22) };
+    }
+    case 'heavypistol': { // revolver : carcasse, barillet, canon à bande ventilée, chien
+      add(prof([[-0.05, 0.0], [0.12, 0.0], [0.12, 0.03], [0.15, 0.03], [0.15, 0.1], [-0.02, 0.108], [-0.05, 0.092]], 0.05, body, 0, 0.005));
+      add(tube(0.034, 0.072, dark, 0, 0.062, -0.07, 12), tube(0.036, 0.006, M, 0, 0.062, -0.034, 12), tube(0.036, 0.006, M, 0, 0.062, -0.106, 12));
+      for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2, fl = rbox(0.006, 0.006, 0.06, M, Math.cos(a) * 0.033, 0.062 + Math.sin(a) * 0.033, -0.07, 0.002); add(fl); }
+      add(tube(0.017, 0.19, dark, 0, 0.065, -0.245, 14), rbox(0.024, 0.016, 0.19, body, 0, 0.09, -0.245, 0.004), rbox(0.028, 0.024, 0.15, body, 0, 0.042, -0.23, 0.005));
+      for (let i = 0; i < 4; i++) add(rbox(0.026, 0.004, 0.012, accent, 0, 0.099, -0.18 - i * 0.04, 0.0015));
+      add(rbox(0.008, 0.012, 0.01, accent, 0, 0.103, -0.325, 0.002), rbox(0.016, 0.02, 0.024, M, 0, 0.108, 0.04, 0.004));
+      const gr = grip(-0.012, 0.01, 0.046); gr.material = dark;
+      for (const sx of [-1, 1]) add(tube(0.01, 0.003, accent, sx * 0.025, -0.05, 0.03, 12)).rotation.set(0, 0, Math.PI / 2);
+      return { muzzle: new THREE.Vector3(0, 0.065, -0.34) };
+    }
+    case 'smg': { // pistolet-mitrailleur : boîtier, manchon ventilé, chargeur droit, crosse filaire
+      add(prof([[-0.07, 0.0], [0.28, 0.0], [0.28, 0.0975], [-0.05, 0.0975], [-0.07, 0.08]], 0.068, body, 0, 0.005));
+      add(tube(0.024, 0.12, dark, 0, 0.05, -0.34, 16), tube(0.012, 0.1, M, 0, 0.05, -0.41, 12));
+      for (const z of [-0.3, -0.34, -0.38]) add(tube(0.026, 0.008, M, 0, 0.05, z, 16));
+      add(prof([[0.06, 0.004], [0.11, 0.004], [0.125, -0.205], [0.072, -0.21]], 0.04, dark, 0, 0.004), rbox(0.046, 0.012, 0.06, accent, 0, -0.212, -0.1, 0.003));
+      grip(-0.005, 0.004);
+      for (const sx of [-1, 1]) for (const y of [0.07, 0.022]) add(tube(0.006, 0.26, M, sx * 0.022, y, 0.2, 8));
+      add(rbox(0.052, 0.12, 0.018, dark, 0, 0.035, 0.335, 0.006), rbox(0.07, 0.008, 0.2, accent, 0, 0.06, -0.09, 0.0025));
+      vents(3, -0.16, 0.04, 0.05, 0.0345, 0.016, 0.026);
+      return { muzzle: new THREE.Vector3(0, 0.05, -0.45), sight: ['reddot', 0.112, -0.05] };
+    }
+    case 'shotgun': { // fusil à pompe : boîtier, long canon à bande, tube magasin, pompe striée, crosse pleine
+      add(prof([[-0.07, 0.0], [0.24, 0.0], [0.24, 0.095], [-0.04, 0.095], [-0.07, 0.08]], 0.072, body, 0, 0.005));
+      add(tube(0.02, 0.54, dark, 0, 0.075, -0.51, 16), rbox(0.012, 0.008, 0.5, M, 0, 0.098, -0.51, 0.002), tube(0.019, 0.44, dark, 0, 0.03, -0.46, 14));
+      add(prof([[0.33, 0.006], [0.53, 0.006], [0.53, 0.054], [0.33, 0.054]], 0.062, accent, 0, 0.008));
+      for (let i = 0; i < 6; i++) add(rbox(0.066, 0.004, 0.006, dark, 0, 0.03, -0.35 - i * 0.03, 0.0015));
+      add(prof([[-0.07, 0.09], [-0.48, 0.075], [-0.49, -0.09], [-0.42, -0.095], [-0.13, -0.035], [-0.06, -0.04], [-0.05, 0.0]], 0.05, body, 0, 0.006));
+      add(rbox(0.054, 0.17, 0.022, dark, 0, -0.005, 0.485, 0.006), rbox(0.074, 0.01, 0.2, accent, 0, 0.1, -0.12, 0.003));
+      return { muzzle: new THREE.Vector3(0, 0.075, -0.78), sight: ['reddot', 0.112, -0.16] };
+    }
+    case 'dmr': { // fusil de précision semi-auto : long garde-main ventilé, chargeur droit, crosse avec appui-joue
+      add(prof([[-0.13, 0.02], [0.3, 0.02], [0.3, 0.1], [-0.09, 0.1], [-0.13, 0.083]], 0.07, body, 0, 0.005));
+      add(prof([[-0.1, -0.02], [0.2, -0.02], [0.21, 0.025], [-0.1, 0.025]], 0.064, body, 0, 0.004));
+      add(prof([[0.3, 0.015], [0.68, 0.02], [0.68, 0.094], [0.3, 0.096]], 0.064, body, 0, 0.005));
+      vents(4, -0.38, 0.075, 0.058, 0.0335, 0.022, 0.045);
+      add(prof([[0.09, -0.015], [0.16, -0.015], [0.165, -0.17], [0.095, -0.17]], 0.04, dark, 0, 0.004), tube(0.015, 0.1, dark, 0, 0.065, -0.73, 14));
+      grip(-0.035, -0.015);
+      add(prof([[-0.13, 0.09], [-0.46, 0.1], [-0.47, -0.07], [-0.42, -0.075], [-0.3, -0.02], [-0.13, 0.0]], 0.05, body, 0, 0.006));
+      add(rbox(0.052, 0.028, 0.14, accent, 0, 0.112, 0.32, 0.008), rbox(0.054, 0.18, 0.02, dark, 0, 0.012, 0.465, 0.006), rbox(0.058, 0.01, 0.3, accent, 0, 0.103, -0.12, 0.003));
+      return { muzzle: new THREE.Vector3(0, 0.065, -0.78), sight: ['acog', 0.108, -0.1] };
+    }
+    case 'rifle': { // fusil d'assaut : boîtier supérieur et inférieur, garde-main ventilé, chargeur courbe, crosse réglable
+      add(prof([[-0.12, 0.025], [0.3, 0.025], [0.3, 0.105], [-0.08, 0.105], [-0.12, 0.088]], 0.072, body, 0, 0.005));
+      add(prof([[-0.1, -0.02], [0.09, -0.02], [0.09, -0.04], [0.18, -0.04], [0.2, 0.025], [-0.1, 0.025]], 0.066, body, 0, 0.004));
+      add(prof([[0.3, 0.018], [0.63, 0.022], [0.63, 0.098], [0.3, 0.1]], 0.066, body, 0, 0.005));
+      vents(3, -0.38, 0.08, 0.06, 0.0345, 0.022, 0.05);
+      add(rbox(0.03, 0.05, 0.025, dark, 0, 0.1, -0.6, 0.004), rbox(0.006, 0.026, 0.006, accent, 0, 0.135, -0.6, 0.002), tube(0.015, 0.12, dark, 0, 0.07, -0.69, 14));
+      add(prof([[0.1, -0.015], [0.165, -0.015], [0.235, -0.215, 0.19, -0.12], [0.17, -0.228], [0.098, -0.03, 0.125, -0.13]], 0.04, dark, 0, 0.004));
+      const base = add(rbox(0.046, 0.012, 0.07, accent, 0, -0.226, -0.2, 0.003)); base.rotation.x = 0.42;
+      grip(-0.03, -0.018);
+      add(tube(0.016, 0.18, dark, 0, 0.07, 0.21, 14));
+      add(prof([[-0.2, 0.095], [-0.43, 0.1], [-0.44, -0.055], [-0.4, -0.06], [-0.27, 0.03], [-0.2, 0.04]], 0.05, body, 0, 0.006));
+      add(rbox(0.054, 0.165, 0.02, dark, 0, 0.02, 0.44, 0.006), rbox(0.06, 0.01, 0.3, accent, 0, 0.108, -0.1, 0.003), rbox(0.068, 0.006, 0.22, accent, 0, 0.04, -0.47, 0.002));
+      return { muzzle: new THREE.Vector3(0, 0.07, -0.74), sight: ['holo', 0.123, -0.1] };
+    }
+    case 'sniper': { // fusil de précision à verrou : canon lourd, frein de bouche, levier, grosse lunette à tourelles
+      add(prof([[-0.1, 0.02], [0.3, 0.02], [0.3, 0.105], [-0.08, 0.105], [-0.1, 0.09]], 0.076, body, 0, 0.005));
+      add(tube(0.02, 0.66, dark, 0, 0.065, -0.63, 16));
+      for (const z of [-0.45, -0.6, -0.75]) add(tube(0.022, 0.012, M, 0, 0.065, z, 16));
+      add(rbox(0.05, 0.036, 0.07, dark, 0, 0.065, -0.99, 0.006));
+      for (const sx of [-1, 1]) for (const z of [-0.975, -1.0]) add(rbox(0.004, 0.02, 0.01, accent, sx * 0.026, 0.065, z, 0.0015));
+      add(prof([[0.3, 0.0], [0.62, 0.01], [0.62, 0.045], [0.3, 0.045]], 0.06, body, 0, 0.006), prof([[0.06, 0.004], [0.14, 0.004], [0.14, -0.06], [0.06, -0.06]], 0.04, dark, 0, 0.004));
+      add(prof([[-0.1, 0.09], [-0.5, 0.095], [-0.52, -0.08], [-0.44, -0.085], [-0.34, -0.02], [-0.2, -0.02], [-0.13, -0.12], [-0.07, -0.12], [-0.05, 0.0]], 0.054, body, 0, 0.006));
+      add(rbox(0.056, 0.18, 0.022, dark, 0, 0.005, 0.515, 0.006));
+      const bolt = add(tube(0.006, 0.05, M, 0.06, 0.08, 0.02, 8)); bolt.rotation.set(0, 0, Math.PI / 2);
+      add(new THREE.Mesh(new THREE.SphereGeometry(0.012, 12, 8), M)).position.set(0.088, 0.08, 0.02);
+      for (const z of [-0.2, -0.04]) add(rbox(0.03, 0.05, 0.022, dark, 0, 0.13, z, 0.004));
+      add(tube(0.022, 0.34, dark, 0, 0.16, -0.12, 20), tube(0.022, 0.06, dark, 0, 0.16, -0.32, 20, 0.04), tube(0.042, 0.016, accent, 0, 0.16, -0.358, 20), tube(0.022, 0.05, dark, 0, 0.16, 0.07, 20, 0.032));
+      const lens = new THREE.Mesh(new THREE.CircleGeometry(0.037, 24), gunGlass); lens.position.set(0, 0.16, -0.367); lens.rotation.y = Math.PI; add(lens);
+      add(new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.03, 14), accent)).position.set(0, 0.195, -0.11);
+      const side = add(new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.03, 14), accent)); side.position.set(0.035, 0.16, -0.11); side.rotation.z = Math.PI / 2;
+      add(rbox(0.084, 0.012, 0.36, accent, 0, 0.108, -0.1, 0.003));
+      return { muzzle: new THREE.Vector3(0, 0.065, -1.02) };
+    }
+  }
+  return null;
+}
+
 // L'arme pointe vers -Z. Origine ≈ poignée.
 // 1.49 : modèles de couteau (cosmétiques), chacun avec son animation d'inspection
 export const KNIVES = {
@@ -703,7 +824,7 @@ function buildKnifeVariant(g, v, { body, accent, dark }) {
     }
   }
 }
-export function buildWeapon(model, skinId, knifeVariant = null) {
+export function buildWeapon(model, skinId, knifeVariant = null, opts = {}) {
   const g = new THREE.Group();
   const { body, accent, dark } = skinMaterials(skinId);
   const add = (...ms) => ms.forEach(m => { m.castShadow = true; g.add(m); });
@@ -719,50 +840,13 @@ export function buildWeapon(model, skinId, knifeVariant = null) {
       muzzle.set(0, 0.03, -0.35);
       break;
     }
-    case 'pistol':
-      add(box(0.05, 0.06, 0.26, body, 0, 0.06, -0.08), box(0.045, 0.04, 0.22, dark, 0, 0.015, -0.07),
-        box(0.042, 0.13, 0.065, dark, 0, -0.05, 0.02), box(0.052, 0.012, 0.2, accent, 0, 0.095, -0.08), box(0.02, 0.02, 0.02, accent, 0, 0.1, 0.03));
-      g.children[2].rotation.x = 0.22; muzzle.set(0, 0.06, -0.22);
-      break;
-    case 'heavypistol':
-      add(box(0.06, 0.075, 0.3, body, 0, 0.065, -0.1), cyl(0.022, 0.08, accent, 0, 0.065, -0.29), box(0.05, 0.045, 0.24, dark, 0, 0.01, -0.08),
-        box(0.05, 0.14, 0.075, dark, 0, -0.06, 0.03), box(0.064, 0.012, 0.18, accent, 0, 0.108, -0.1));
-      g.children[3].rotation.x = 0.2; muzzle.set(0, 0.065, -0.34);
-      break;
-    case 'smg':
-      add(box(0.07, 0.1, 0.38, body, 0, 0.04, -0.12), cyl(0.018, 0.14, dark, 0, 0.05, -0.37), box(0.045, 0.2, 0.05, dark, 0, -0.1, -0.12),
-        box(0.045, 0.12, 0.06, dark, 0, -0.07, 0.04), box(0.03, 0.05, 0.22, body, 0, 0.03, 0.18), box(0.074, 0.015, 0.3, accent, 0, 0.098, -0.12));
-      g.children[3].rotation.x = 0.2; muzzle.set(0, 0.05, -0.45);
-      g.userData.sight = addSight(g, 'reddot', 0.112, -0.05, { dark, accent });
-      break;
-    case 'shotgun':
-      add(box(0.075, 0.09, 0.55, body, 0, 0.05, -0.2), cyl(0.024, 0.32, dark, 0, 0.075, -0.6), cyl(0.026, 0.28, accent, 0, 0.02, -0.5),
-        box(0.045, 0.12, 0.06, dark, 0, -0.06, 0.05), box(0.06, 0.1, 0.28, body, 0, 0.02, 0.2), box(0.078, 0.012, 0.4, accent, 0, 0.1, -0.2));
-      g.children[3].rotation.x = 0.25; muzzle.set(0, 0.075, -0.78);
-      g.userData.sight = addSight(g, 'reddot', 0.112, -0.16, { dark, accent });
-      break;
-    case 'dmr':
-      add(box(0.07, 0.1, 0.5, body, 0, 0.05, -0.15), cyl(0.017, 0.38, dark, 0, 0.065, -0.58), box(0.06, 0.07, 0.26, accent, 0, 0.04, -0.42),
-        box(0.045, 0.15, 0.06, dark, 0, -0.08, -0.1), box(0.045, 0.12, 0.06, dark, 0, -0.07, 0.06), box(0.05, 0.09, 0.3, body, 0, 0.03, 0.26),
-        box(0.074, 0.012, 0.4, accent, 0, 0.102, -0.1));
-      g.children[4].rotation.x = 0.2; muzzle.set(0, 0.065, -0.78);
-      g.userData.sight = addSight(g, 'acog', 0.108, -0.1, { dark, accent });
-      break;
-    case 'rifle':
-      add(box(0.075, 0.11, 0.48, body, 0, 0.05, -0.14), cyl(0.018, 0.34, dark, 0, 0.07, -0.56), box(0.07, 0.085, 0.24, accent, 0, 0.05, -0.42),
-        box(0.05, 0.19, 0.075, dark, 0, -0.1, -0.12), box(0.045, 0.12, 0.06, dark, 0, -0.07, 0.06), box(0.055, 0.1, 0.3, body, 0, 0.03, 0.26),
-        box(0.079, 0.014, 0.36, accent, 0, 0.11, -0.12), box(0.012, 0.03, 0.012, accent, 0, 0.1, -0.68));
-      g.children[3].rotation.x = -0.18; g.children[4].rotation.x = 0.2; muzzle.set(0, 0.07, -0.74);
-      g.userData.sight = addSight(g, 'holo', 0.123, -0.1, { dark, accent });
-      break;
-    case 'sniper':
-      add(box(0.08, 0.11, 0.55, body, 0, 0.05, -0.12), cyl(0.02, 0.6, dark, 0, 0.065, -0.68), cyl(0.032, 0.12, accent, 0, 0.065, -0.96),
-        box(0.045, 0.12, 0.06, dark, 0, -0.07, 0.06), box(0.06, 0.12, 0.36, body, 0, 0.02, 0.3), cyl(0.04, 0.32, dark, 0, 0.16, -0.12, 14),
-        cyl(0.046, 0.04, accent, 0, 0.16, -0.29, 14), cyl(0.046, 0.04, accent, 0, 0.16, 0.05, 14), box(0.05, 0.11, 0.06, dark, 0, -0.08, -0.14), box(0.084, 0.014, 0.4, accent, 0, 0.108, -0.1));
-      g.children[3].rotation.x = 0.2; muzzle.set(0, 0.065, -1.02);
-      break;
+    default: { // 1.85 : armes redessinées (buildGun) ; version réaliste détaillée pour l'arme en main et la Collection (opts.hd)
+      const r = (opts.hd && buildGunHD(g, model, { body, accent, dark, skin: skinId })) || buildGun(g, model, { body, accent, dark });
+      if (opts.hd) { g.userData.hd = true; if (r?.hands) g.userData.hands = r.hands; }
+      if (r) { muzzle = r.muzzle; if (r.sight) g.userData.sight = addSight(g, r.sight[0], r.sight[1], r.sight[2], { dark, accent }); }
+    }
   }
-  if (model !== 'knife') detailWeapon(g, model, muzzle, { body, accent, dark });
+  if (model !== 'knife' && !g.userData.hd) detailWeapon(g, model, muzzle, { body, accent, dark });
   g.userData.muzzle = muzzle;
   g.userData.materials = { body, accent, dark };
   return g;

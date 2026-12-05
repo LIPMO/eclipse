@@ -188,17 +188,25 @@ export function buildGround(S, m, { density = 1 } = {}) {
   // touffe : 3 brins croisés, plus clairs en haut
   const g = new THREE.BufferGeometry(), pos = [], col = [], hgt = [];
   const base = kind === 'grass' ? new THREE.Color(m.theme.hemiGround).multiplyScalar(0.8) : new THREE.Color('#8a6a40'), tip = kind === 'grass' ? new THREE.Color('#9fd06a') : new THREE.Color('#d9b878');
-  for (let k = 0; k < 3; k++) { const a = k / 3 * Math.PI, c = Math.cos(a) * 0.09, sn = Math.sin(a) * 0.09, h = kind === 'grass' ? 0.24 : 0.16;
-    pos.push(-c, 0, -sn, c, 0, sn, 0, h, 0); for (const [cc, hh] of [[base, 0], [base, 0], [tip, 1]]) { col.push(cc.r, cc.g, cc.b); hgt.push(hh); } }
+  // 1.85 : 6 brins fins, effilés et légèrement courbés vers l'extérieur (au lieu de 3 triangles qui ressemblaient à des piques)
+  const nb = kind === 'grass' ? 6 : 4;
+  for (let k = 0; k < nb; k++) {
+    const a = (k / nb) * Math.PI * 2 + (k % 2) * 0.4, ca = Math.cos(a), sa = Math.sin(a), r0 = 0.025 + (k % 3) * 0.012;
+    const h = (kind === 'grass' ? 0.2 : 0.13) * (0.75 + ((k * 37) % 10) / 20), lean = 0.06 + (k % 3) * 0.025, w = kind === 'grass' ? 0.016 : 0.012;
+    const px = -sa * w, pz = ca * w; // largeur perpendiculaire au brin
+    const bx = ca * r0, bz = sa * r0, mx = ca * (r0 + lean * 0.45), mz = sa * (r0 + lean * 0.45), tx = ca * (r0 + lean), tz = sa * (r0 + lean);
+    const v = [[bx - px, 0, bz - pz, 0], [bx + px, 0, bz + pz, 0], [mx + px * 0.6, h * 0.55, mz + pz * 0.6, 0.55], [mx - px * 0.6, h * 0.55, mz - pz * 0.6, 0.55], [tx, h, tz, 1]];
+    for (const tri of [[0, 1, 2], [0, 2, 3], [3, 2, 4]]) for (const t of tri) { const q = v[t]; pos.push(q[0], q[1], q[2]); const cc = base.clone().lerp(tip, q[3]); col.push(cc.r, cc.g, cc.b); hgt.push(q[3]); }
+  }
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('hgt', new THREE.Float32BufferAttribute(hgt, 1)); g.computeVertexNormals();
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 1 });
   const uT = { value: 0 };
   mat.onBeforeCompile = sh => { sh.uniforms.uT = uT; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float hgt; uniform float uT;').replace('#include <begin_vertex>', `#include <begin_vertex>
       vec4 wp0 = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0); float sw = sin(uT * 1.7 + wp0.x * 0.35 + wp0.z * 0.27) * 0.06 + sin(uT * 3.1 + wp0.x * 0.9) * 0.02; transformed.x += sw * hgt; transformed.z += sw * 0.6 * hgt;`); };
   const pts = [];
-  const per = (kind === 'grass' ? 1.6 : 0.5) * density;
+  const per = (kind === 'grass' ? 0.95 : 0.4) * density; // 1.85 : touffes plus fournies, donc un peu moins nombreuses
   for (const [i, j] of m.floor) { const n = Math.floor(per * 16 * (0.6 + R() * 0.8)); for (let k = 0; k < n; k++) { const x = (i + R()) * 4, z = (j + R()) * 4; if (!blocked(x, z)) pts.push([x, z]); } }
-  const N = Math.min(pts.length, 60000), mesh = new THREE.InstancedMesh(g, mat, N), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), SC = new THREE.Vector3();
+  const N = Math.min(pts.length, 30000), mesh = new THREE.InstancedMesh(g, mat, N), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), SC = new THREE.Vector3();
   for (let k = 0; k < N; k++) { const [x, z] = pts[k]; Q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), R() * 6.28); const s = 0.7 + R() * 0.8; SC.set(s, s * (0.7 + R() * 0.6), s); M4.compose(V.set(x, 0, z), Q, SC); mesh.setMatrixAt(k, M4); }
   mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.userData.noAO = true; S.add(mesh);
   // cailloux sur le sable

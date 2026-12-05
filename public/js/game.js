@@ -14,6 +14,8 @@ import * as SFX from './audio.js';
 import { Fx, themeOf } from './fx.js';
 import { buildStructures } from './buildings.js';
 import { buildDecor, buildGround } from './decor.js';
+import { dressWalls } from './dress.js';
+import { addHands } from './hands.js';
 import { TouchControls, isTouchDevice } from './touch.js';
 import { pad } from './gamepad.js';
 import { emojify, isFriendName, openFeedback } from './hub.js';
@@ -222,7 +224,7 @@ export class Game {
       for (const [x, y, z, w, h, c] of [[0, 6, 0, 8, 8, '#ffffff'], [6, 1, -2, 1.2, 6, '#dfe8ff'], [-6, 1.5, 2, 1.2, 5, '#ffe6d0'], [0, -6, 0, 10, 10, '#15131c']]) {
         const pl = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide })); pl.position.set(x, y, z); pl.lookAt(0, 0, 0); env.add(pl);
       }
-      this.vmScene.environment = pm.fromScene(env, 0.04).texture; this.vmScene.environmentIntensity = 0.6; pm.dispose();
+      this.vmScene.environment = pm.fromScene(env, 0.04).texture; this.vmScene.environmentIntensity = 0.75; pm.dispose();
     } catch (e) { console.warn('Reflets indisponibles', e); }
     this.muzzleLight = new THREE.PointLight('#ffcc88', 0, 8, 2);
     this.scene.add(this.muzzleLight);
@@ -467,6 +469,7 @@ export class Game {
       ? new THREE.MeshStandardMaterial({ color: th.accent, emissive: th.accent, emissiveIntensity: 1.5 })
       : new THREE.MeshStandardMaterial({ color: new THREE.Color(th.hemiGround).multiplyScalar(1.2), roughness: 0.9 });
     S.add(new THREE.Mesh(mergeGeometries(trimGeos), trimMat));
+    try { dressWalls(S, m, { low: ST().gfxPreset === 'low' || ST().quality === 'low', shadows: ST().gfxPreset !== 'low' }); } catch (e) { console.warn('habillage des murs', e); } // 1.85
     if (m.structures) buildStructures(S, m, { shadows: true });
 
     // sol
@@ -628,7 +631,7 @@ export class Game {
     this.vmWeaponId = wid;
     while (this.vm.children.length) this.vm.remove(this.vm.children[0]);
     const def = WEAPONS[wid];
-    const w = buildWeapon(def.model, skin, kv);
+    const w = buildWeapon(def.model, skin, kv, { hd: ST().gfxPreset !== 'low' && ST().quality !== 'low' }); // 1.85 : arme réaliste en main
     this.vm.add(w); this.vmKnife = kv ? w : null;
     const agent = AGENTS[this.roster.get(this.myId)?.agent || 'ignis'];
     const glove = new THREE.MeshStandardMaterial({ color: '#23262e', roughness: 0.8 });
@@ -641,6 +644,7 @@ export class Game {
       return g;
     };
     if (def.model === 'knife') this.vm.add(arm(0, 0.0, 0.07, 0.25, 0));
+    else if (w.userData.hands) addHands(this.vm, w.userData.hands, agent.color); // 1.85 : mains gantées réalistes (doigts enroulés, index sur la détente)
     else {
       this.vm.add(arm(0, -0.03, 0.04, 0.5, 0.05));
       const front = def.model.includes('pistol') ? [-0.03, -0.04, 0.0] : [-0.02, 0.0, -0.3];
