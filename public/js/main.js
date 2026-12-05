@@ -7,7 +7,7 @@ import { profile, save, session, setToken, applyServerProfile } from './store.js
 import { FINISHERS, AGENTS, AGENT_ORDER, SKINS, SKINNABLE, WEAPONS, isFfa, RARITY, rarityOf, ROLES, ABILITY_ICONS, OUTFITS, BOXES, boxPool, CUSTOM_RULES, CUSTOM_FLAGS, cleanCustomOpts, customSummary } from '/shared/data.js';
 import { parseMap, MAP_INFO, mapsForMode } from '/shared/maps.js';
 import { masteryOf, BANNERS, TITLES, setKey } from '/shared/progress.js';
-import { buildWeapon, buildCharacter, KNIVES, agentIconHTML, drawMapPreview, animateSkins, skinSwatch } from './models.js';
+import { buildWeapon, buildCharacter, setRealCharacters, KNIVES, agentIconHTML, drawMapPreview, animateSkins, skinSwatch } from './models.js';
 import * as SFX from './audio.js';
 import { applySeasonal, seasonal, seasonInfo, currentEvent, seasonLabel } from './seasonal.js';
 import { createIntro, paintThemeBg } from './intro.js';
@@ -754,6 +754,7 @@ function buildLobbyStage(members) {
     const holder = new THREE.Group(); holder.position.set(...LB_POS[i]);
     let ch;
     if (m) {
+      setRealCharacters(profile.settings.gfxPreset !== 'low' && profile.settings.quality !== 'low');
       ch = buildCharacter(m.agent || 'ignis', '#19e3c4', m.outfit);
       const w = buildWeapon('rifle', m.skin || 'default'); w.scale.setScalar(1.1); ch.hand.add(w);
     } else {
@@ -1166,6 +1167,7 @@ function renderAgents() {
   const ofView = state.agentOutfit ?? (profile.progress?.outfits?.[a.id] || 'base');
   if (state.agentBuilt !== a.id + (profile.equipped.lancer || '') + ofView) {
     state.agentBuilt = a.id + (profile.equipped.lancer || '') + ofView;
+    setRealCharacters(profile.settings.gfxPreset !== 'low' && profile.settings.quality !== 'low');
     const ch = buildCharacter(a.id, '#19e3c4', ofView);
     const w = buildWeapon('rifle', profile.equipped.lancer || 'default'); w.scale.setScalar(1.1); ch.hand.add(w);
     ch.root.rotation.y = Math.PI; // face à la caméra

@@ -344,6 +344,10 @@ export const OUTFITS = {
   givre: { name: 'Givre', mastery: 6, armor: '#a8d8f0', suit: '#5a7d93', glow: '#e8fdff' },
   or: { name: 'Or', mastery: 8, armor: '#c9a04a', suit: '#3a2a10', glow: '#fff1a8' },
   eclipse: { name: 'Éclipse', mastery: 10, armor: '#08080c', suit: '#0d0d14', glow: '#ffb84d' },
+  // 1.86 : tenues réalistes (vêtements de tous les jours, visage visible ; armor/suit/glow servent aux modèles légers et aux pastilles)
+  asphalte: { name: 'Asphalte', mastery: 1, real: 'street', armor: '#77724f', suit: '#77724f', glow: '#d5d8dd' },
+  urbain: { name: 'Urbain', mastery: 3, real: 'urban', armor: '#4a4e57', suit: '#3a5680', glow: '#e8e8e8' },
+  commando: { name: 'Commando', mastery: 5, real: 'commando', armor: '#6e6049', suit: '#a3916c', glow: '#5d6a45' },
 };
 
 export const SKINS = [

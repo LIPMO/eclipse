@@ -3,19 +3,20 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { parseMap, CELL, MAP_INFO } from '/shared/maps.js';
 const MAP_NAMES = Object.fromEntries(Object.entries(MAP_INFO).map(([id, i]) => [id, i.name]));
-import { FINISHERS, SKINS, WEAPONS, AGENTS, MOVE, PLAYER, ARMOR, ROUND, isFfa, isLastStand, BR, GUN_LADDER, KIT, WEAPON_RULES, customSummary, lossBonus, knifePower, recoilX, RECOIL_PATTERNS, INTERP_DELAY, reloadTime, partialShells, BASH, SCOPE_LEVELS } from '/shared/data.js';
+import { FINISHERS, SKINS, OUTFITS, WEAPONS, AGENTS, MOVE, PLAYER, ARMOR, ROUND, isFfa, isLastStand, BR, GUN_LADDER, KIT, WEAPON_RULES, customSummary, lossBonus, knifePower, recoilX, RECOIL_PATTERNS, INTERP_DELAY, reloadTime, partialShells, BASH, SCOPE_LEVELS } from '/shared/data.js';
 import { tr } from './i18n.js';
 import { indexBoxes, collideMove, overlaps, depenetrate, raycastBoxes, rayAABB, raySphere, hitboxes, dirFromAngles, norm, groundHeight } from '/shared/physics.js';
 import { buildEventDeco } from './eventdeco.js';
 import { passEndPanel } from './pass.js';
 import { currentEvent } from './seasonal.js';
-import { mergeByMaterial, setTextureQuality, envTexture, normalMapFor, buildWeapon, buildCharacter, setCharacterOpacity, animateSkins, agentIconHTML, drawMapPreview } from './models.js';
+import { mergeByMaterial, setTextureQuality, setRealCharacters, envTexture, normalMapFor, buildWeapon, buildCharacter, setCharacterOpacity, animateSkins, agentIconHTML, drawMapPreview } from './models.js';
 import * as SFX from './audio.js';
 import { Fx, themeOf } from './fx.js';
 import { buildStructures } from './buildings.js';
 import { buildDecor, buildGround } from './decor.js';
 import { dressWalls } from './dress.js';
-import { addHands } from './hands.js';
+import { addHands, knifeHands } from './hands.js';
+import { skinTone } from './human.js';
 import { TouchControls, isTouchDevice } from './touch.js';
 import { pad } from './gamepad.js';
 import { emojify, isFriendName, openFeedback } from './hub.js';
@@ -173,6 +174,7 @@ export class Game {
 
     this.initRenderer();
     setTextureQuality(ST().gfxPreset !== 'low' && ST().quality !== 'low', ST().gfxPreset === 'extreme' || !!ST().ultraTex);
+    setRealCharacters(ST().gfxPreset !== 'low' && ST().quality !== 'low'); // 1.86 : personnages réalistes
     this.buildMap();
     this.fx = new Fx(this); this.fx.build(); // effets visuels (1.34)
     try { this.decor = buildDecor(this.scene, this.map, { quality: ST().gfxPreset === 'low' || ST().quality === 'low' ? 'low' : 'high', softTex: this.softTex }); } catch (e) { console.warn('décor', e); } // 1.64
@@ -622,16 +624,24 @@ export class Game {
     this.vmWeaponId = null;
   }
 
-  setViewmodel(wid, skinOverride = null) {
+  // 1.86 : apparence des mains en vue 1re personne (peau de l'agent, manches de la tenue, couleur d'équipe)
+  handLook(id) {
+    const r = this.roster.get(id), agentId = r?.agent || this.pendingAgent || 'ignis', ag = AGENTS[agentId] || AGENTS.ignis;
+    const of = r?.of && r.of !== 'base' ? OUTFITS[r.of] : null;
+    return { style: of?.real || 'agent', tone: skinTone(agentId), suit: of?.suit || '#4b5366', armor: of?.armor || '#' + new THREE.Color(ag.color).multiplyScalar(0.85).getHexString(), glow: of?.glow || ag.color, team: ALLY, key: '|' + agentId + '|' + (r?.of || '') + '|' + ALLY };
+  }
+
+  setViewmodel(wid, skinOverride = null, who = null) {
     const skin = skinOverride || profile.equipped[wid] || 'default';
     const kv = wid === 'knife' ? (ST().knifeModel || 'tactique') : null;
-    const key = wid + skin + (kv || '');
+    const look = this.handLook(who || this.myId), hd = ST().gfxPreset !== 'low' && ST().quality !== 'low';
+    const key = wid + skin + (kv || '') + look.key;
     if (this.vmKey === key) return;
     this.vmKey = key;
     this.vmWeaponId = wid;
     while (this.vm.children.length) this.vm.remove(this.vm.children[0]);
     const def = WEAPONS[wid];
-    const w = buildWeapon(def.model, skin, kv, { hd: ST().gfxPreset !== 'low' && ST().quality !== 'low' }); // 1.85 : arme réaliste en main
+    const w = buildWeapon(def.model, skin, kv, { hd }); // 1.85 : arme réaliste en main
     this.vm.add(w); this.vmKnife = kv ? w : null;
     const agent = AGENTS[this.roster.get(this.myId)?.agent || 'ignis'];
     const glove = new THREE.MeshStandardMaterial({ color: '#23262e', roughness: 0.8 });
@@ -643,8 +653,11 @@ export class Game {
       g.position.set(x, y, z); g.rotation.set(rx, ry, 0);
       return g;
     };
-    if (def.model === 'knife') this.vm.add(arm(0, 0.0, 0.07, 0.25, 0));
-    else if (w.userData.hands) addHands(this.vm, w.userData.hands, agent.color); // 1.85 : mains gantées réalistes (doigts enroulés, index sur la détente)
+    if (def.model === 'knife') { // 1.86 : vraie main fermée sur le manche ; le couteau garde cette pose au repos (les gestes partent de là)
+      w.rotation.set(0.2, -0.25, -0.5); w.userData.baseRot = w.rotation.clone();
+      if (hd) addHands(this.vm, knifeHands(kv, w.rotation), look); else this.vm.add(arm(0, 0.0, 0.07, 0.25, 0));
+    }
+    else if (w.userData.hands) addHands(this.vm, w.userData.hands, look); // 1.86 : vraies mains (peau, ongles, articulations) et manches de la tenue
     else {
       this.vm.add(arm(0, -0.03, 0.04, 0.5, 0.05));
       const front = def.model.includes('pistol') ? [-0.03, -0.04, 0.0] : [-0.02, 0.0, -0.3];
@@ -652,7 +665,6 @@ export class Game {
     }
     this.vmFlash.position.copy(w.userData.muzzle);
     this.vm.add(this.vmFlash);
-    if (def.model === 'knife') { w.rotation.set(0.2, -0.25, -0.5); }
     this.vmBase = VM_OFFSET[def.model] || VM_OFFSET.rifle;
     this.vmSight = w.userData.sight || null; // centre de la fenêtre du viseur (visée)
     const sc = SIGHT_COLORS[ST().sightColor] || SIGHT_COLORS.red;
@@ -670,7 +682,7 @@ export class Game {
     for (const p of players) {
       ids.add(p.id);
       const prev = prevs.get(p.id);
-      if (p.id === this.myId) continue;
+      if (p.id === this.myId) { if (prev && (prev.agent !== p.agent || prev.of !== p.of) && this.vmWeaponId && !this.vmKey?.endsWith('spec')) this.setViewmodel(this.vmWeaponId); continue; } // mains de la nouvelle tenue
       let o = this.others.get(p.id);
       const needRebuild = !o || prev?.agent !== p.agent || prev?.team !== p.team || prev?.of !== p.of || o.enemy !== this.isEnemyId(p.id);
       if (needRebuild) {
@@ -2953,7 +2965,7 @@ export class Game {
         const st = target.cur;
         // 1.56 : on voit l'arme du joueur suivi, en main, avec son skin
         const tw = st.w || 'knife', tskin = this.roster.get(target.id)?.skins?.[tw] || 'default';
-        if (this.vmKey !== tw + tskin + 'spec') { this.vmKey = null; this.setViewmodel(tw, tskin); this.vmKey = tw + tskin + 'spec'; this.vmWeaponId = tw; }
+        if (this.vmKey !== tw + tskin + target.id + 'spec') { this.vmKey = null; this.setViewmodel(tw, tskin, target.id); this.vmKey = tw + tskin + target.id + 'spec'; this.vmWeaponId = tw; }
         cam.position.set(st.p[0], st.p[1] + (st.c ? PLAYER.eyeCrouch : PLAYER.eye), st.p[2]);
         cam.rotation.set(st.pt, st.y, 0);
         this.specTarget = target.id;
@@ -2999,8 +3011,9 @@ export class Game {
     if (this.vmKnife) {
       const u = this.vmKnife.userData, pk = this.inspectT > 0 ? Math.min(1, (1.8 - this.inspectT) / 1.8) : 0, e = pk ? Math.sin(pk * Math.PI) : 0;
       if (u.spin) u.spin.rotation.x = pk ? -pk * Math.PI * 6 : 0;
-      if (u.h1) { const o = pk ? Math.abs(Math.sin(pk * Math.PI * 4)) * Math.PI : 0; u.h1.rotation.z = -o * 0.0; u.h1.rotation.x = o; u.h2.rotation.x = -o; this.vmKnife.rotation.z = pk ? pk * Math.PI * 4 : 0; }
-      if (!u.spin && !u.h1) { this.vmKnife.rotation.x = pk ? -pk * Math.PI * 2 : 0; this.vmKnife.position.y = e * 0.08; }
+      const b0 = u.baseRot || { x: 0, z: 0 };
+      if (u.h1) { const o = pk ? Math.abs(Math.sin(pk * Math.PI * 4)) * Math.PI : 0; u.h1.rotation.z = -o * 0.0; u.h1.rotation.x = o; u.h2.rotation.x = -o; this.vmKnife.rotation.z = b0.z + (pk ? pk * Math.PI * 4 : 0); }
+      if (!u.spin && !u.h1) { this.vmKnife.rotation.x = b0.x + (pk ? -pk * Math.PI * 2 : 0); this.vmKnife.position.y = e * 0.08; }
       if (pk) insp *= 0.35; // le geste du couteau remplace l'inspection classique
     }
     if (this.knifeChargeT0) {

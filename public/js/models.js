@@ -4,6 +4,7 @@ import { drawStructures } from './buildings.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { eventHat } from './seasonal.js';
 import { buildGunHD } from './guns-hd.js';
+import { buildHuman } from './human.js';
 import { SKINS, AGENTS, OUTFITS } from '/shared/data.js';
 
 // ---------- utilitaires canvas ----------
@@ -888,6 +889,9 @@ function detailWeapon(g, model, muzzle, { accent, dark }) {
 }
 
 // ---------- personnages ----------
+// 1.86 : personnages réalistes (corps humain, visage, vêtements) sauf en graphismes « Bas » (anciens modèles légers)
+let realChars = true;
+export function setRealCharacters(v) { realChars = !!v; }
 export function buildCharacter(agentId, teamColor, outfitId = null, hatId) {
   const agent = AGENTS[agentId] || AGENTS.ignis;
   const col = new THREE.Color(agent.color);
@@ -902,11 +906,16 @@ export function buildCharacter(agentId, teamColor, outfitId = null, hatId) {
   };
   const all = Object.values(mats);
   const root = new THREE.Group();
-  const lower = new THREE.Group(); root.add(lower);
-  const upper = new THREE.Group(); upper.position.y = 0.9; root.add(upper);
   const mesh = (geo, mat, x, y, z, parent) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m; };
+  let lower, upper, legs, arms, head, chest, hd, hatHolder, skipAcc = false;
+  if (realChars) {
+    ({ lower, upper, legs, arms, head, chest, hd, hatHolder, skipAcc } = buildHuman({ agentId, agent, of, mats, all }));
+    root.add(lower, upper);
+  } else {
+  lower = new THREE.Group(); root.add(lower);
+  upper = new THREE.Group(); upper.position.y = 0.9; root.add(upper);
   // jambes (pivot à la hanche)
-  const legs = [-0.13, 0.13].map(x => {
+  legs = [-0.13, 0.13].map(x => {
     const pivot = new THREE.Group(); pivot.position.set(x, 0.88, 0); lower.add(pivot);
     mesh(new THREE.BoxGeometry(0.17, 0.48, 0.2), mats.suit, 0, -0.24, 0, pivot);
     mesh(new THREE.BoxGeometry(0.15, 0.42, 0.17), mats.suit, 0, -0.66, 0, pivot);
@@ -916,49 +925,50 @@ export function buildCharacter(agentId, teamColor, outfitId = null, hatId) {
   });
   // torse
   mesh(new THREE.BoxGeometry(0.44, 0.18, 0.26), mats.suit, 0, 0.05, 0, upper);
-  const chest = mesh(new THREE.BoxGeometry(0.5, 0.36, 0.3), mats.armor, 0, 0.32, 0, upper);
+  chest = mesh(new THREE.BoxGeometry(0.5, 0.36, 0.3), mats.armor, 0, 0.32, 0, upper);
   mesh(new THREE.BoxGeometry(0.3, 0.04, 0.02), mats.team, 0, 0.36, -0.16, upper);
   mesh(new THREE.BoxGeometry(0.34, 0.34, 0.14), mats.suit, 0, 0.3, 0.2, upper); // sac
   mesh(new THREE.BoxGeometry(0.06, 0.2, 0.02), mats.glow, 0.1, 0.3, 0.275, upper);
   // tête
-  const head = new THREE.Group(); head.position.set(0, 0.68, 0); upper.add(head);
+  head = new THREE.Group(); head.position.set(0, 0.68, 0); upper.add(head); hd = hatHolder = head;
   mesh(new THREE.SphereGeometry(0.16, 16, 12), mats.skin, 0, 0, 0, head);
   mesh(new THREE.BoxGeometry(0.26, 0.07, 0.08), mats.glow, 0, 0.01, -0.13, head);
   // bras
-  const arms = [-0.31, 0.31].map(x => {
+  arms = [-0.31, 0.31].map(x => {
     const pivot = new THREE.Group(); pivot.position.set(x, 0.46, 0); upper.add(pivot);
     mesh(new THREE.BoxGeometry(0.14, 0.32, 0.15), mats.armor, 0, -0.14, 0, pivot);
     mesh(new THREE.BoxGeometry(0.12, 0.3, 0.13), mats.suit, 0, -0.42, 0, pivot);
     return pivot;
   });
   arms[0].rotation.x = 1.2; arms[1].rotation.x = 1.35; // 1.47 : l'avant est vers -Z, les bras tournent donc dans le sens positif (avant : vers l'arrière) arms[0].rotation.z = -0.35; arms[1].rotation.z = 0.15;
+  }
   // accessoire signature
-  switch (agentId) {
-    case 'ignis': for (let i = 0; i < 4; i++) { const c = mesh(new THREE.ConeGeometry(0.045, 0.2, 6), mats.glow, -0.09 + i * 0.06, 0.18, 0.02 + (i % 2) * 0.04, head); c.rotation.x = 0.4; } break;
-    case 'nimbus': { const r = mesh(new THREE.TorusGeometry(0.17, 0.02, 8, 24), mats.glow, 0, 0.25, 0, head); r.rotation.x = Math.PI / 2; break; }
-    case 'oracle': mesh(new THREE.SphereGeometry(0.07, 12, 10), mats.glow, 0, 0.03, -0.14, head); mesh(new THREE.BoxGeometry(0.36, 0.03, 0.03), mats.armor, 0, 0.1, -0.05, head); break;
+  if (!skipAcc) switch (agentId) {
+    case 'ignis': for (let i = 0; i < 4; i++) { const c = mesh(new THREE.ConeGeometry(0.045, 0.2, 6), mats.glow, -0.09 + i * 0.06, 0.18, 0.02 + (i % 2) * 0.04, hd); c.rotation.x = 0.4; } break;
+    case 'nimbus': { const r = mesh(new THREE.TorusGeometry(0.17, 0.02, 8, 24), mats.glow, 0, 0.25, 0, hd); r.rotation.x = Math.PI / 2; break; }
+    case 'oracle': mesh(new THREE.SphereGeometry(0.07, 12, 10), mats.glow, 0, 0.03, -0.14, hd); mesh(new THREE.BoxGeometry(0.36, 0.03, 0.03), mats.armor, 0, 0.1, -0.05, hd); break;
     case 'bastion': mesh(new THREE.BoxGeometry(0.2, 0.1, 0.24), mats.armor, -0.34, 0.5, 0, upper); mesh(new THREE.BoxGeometry(0.2, 0.1, 0.24), mats.armor, 0.34, 0.5, 0, upper); mesh(new THREE.BoxGeometry(0.34, 0.08, 0.04), mats.glow, 0, 0.18, -0.165, upper); break;
-    case 'spectre': { const hood = mesh(new THREE.ConeGeometry(0.22, 0.42, 10, 1, true), mats.armor, 0, 0.05, 0.03, head); hood.material = hood.material.clone(); hood.material.side = THREE.DoubleSide; all.push(hood.material); break; }
-    case 'volta': [-0.1, 0.1].forEach(x => { mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.26), mats.suit, x, 0.24, 0.05, head); mesh(new THREE.SphereGeometry(0.03, 8, 6), mats.glow, x, 0.38, 0.05, head); }); break;
+    case 'spectre': { const hood = mesh(new THREE.ConeGeometry(0.22, 0.42, 10, 1, true), mats.armor, 0, 0.05, 0.03, hd); hood.material = hood.material.clone(); hood.material.side = THREE.DoubleSide; all.push(hood.material); break; }
+    case 'volta': [-0.1, 0.1].forEach(x => { mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.26), mats.suit, x, 0.24, 0.05, hd); mesh(new THREE.SphereGeometry(0.03, 8, 6), mats.glow, x, 0.38, 0.05, hd); }); break;
     // 1.17 : accessoires des autres agents
-    case 'kairo': { const v = mesh(new THREE.BoxGeometry(0.3, 0.05, 0.05), mats.glow, 0, 0.04, -0.15, head); v.rotation.z = 0.05; mesh(new THREE.ConeGeometry(0.03, 0.22, 6), mats.armor, 0.08, 0.2, 0.06, head).rotation.z = -0.5; break; }
+    case 'kairo': { const v = mesh(new THREE.BoxGeometry(0.3, 0.05, 0.05), mats.glow, 0, 0.04, -0.15, hd); v.rotation.z = 0.05; mesh(new THREE.ConeGeometry(0.03, 0.22, 6), mats.armor, 0.08, 0.2, 0.06, hd).rotation.z = -0.5; break; }
     case 'borea': [-0.3, 0.3].forEach(x => { for (let i = 0; i < 3; i++) { const c = mesh(new THREE.ConeGeometry(0.03, 0.16 + i * 0.04, 5), mats.glow, x + (x > 0 ? 1 : -1) * i * 0.035, 0.58, -0.04 + i * 0.04, upper); c.rotation.z = (x > 0 ? -1 : 1) * 0.25; } }); break;
-    case 'vesper': { mesh(new THREE.BoxGeometry(0.34, 0.06, 0.04), mats.glow, 0, 0.05, -0.15, head); [-0.13, 0.13].forEach(x => { const w = mesh(new THREE.ConeGeometry(0.04, 0.2, 4), mats.armor, x, 0.16, 0.02, head); w.rotation.z = x > 0 ? -0.6 : 0.6; }); break; }
+    case 'vesper': { mesh(new THREE.BoxGeometry(0.34, 0.06, 0.04), mats.glow, 0, 0.05, -0.15, hd); [-0.13, 0.13].forEach(x => { const w = mesh(new THREE.ConeGeometry(0.04, 0.2, 4), mats.armor, x, 0.16, 0.02, hd); w.rotation.z = x > 0 ? -0.6 : 0.6; }); break; }
     case 'aegis': { const sh = mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.04, 6), mats.armor, 0, 0.3, 0.2, upper); sh.rotation.x = Math.PI / 2; mesh(new THREE.TorusGeometry(0.2, 0.015, 6, 6), mats.glow, 0, 0.3, 0.225, upper); break; }
-    case 'sol': { const r = mesh(new THREE.TorusGeometry(0.2, 0.025, 8, 32), mats.glow, 0, 0.05, 0.12, head); for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; const s = mesh(new THREE.ConeGeometry(0.02, 0.08, 4), mats.glow, Math.cos(a) * 0.25, 0.05 + Math.sin(a) * 0.25, 0.12, head); s.rotation.z = a - Math.PI / 2; } r.rotation.y = 0; break; }
-    case 'nyx': { const c = mesh(new THREE.TorusGeometry(0.12, 0.025, 8, 24, Math.PI * 1.2), mats.glow, 0, 0.24, 0, head); c.rotation.z = -0.3; break; }
-    case 'helia': { mesh(new THREE.BoxGeometry(0.04, 0.12, 0.02), mats.glow, 0, 0.1, -0.16, head); mesh(new THREE.BoxGeometry(0.12, 0.04, 0.02), mats.glow, 0, 0.1, -0.16, head); break; }
-    case 'orion': for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2; mesh(new THREE.SphereGeometry(0.035, 8, 6), mats.glow, Math.cos(a) * 0.2, 0.28, Math.sin(a) * 0.2, head); } mesh(new THREE.TorusGeometry(0.2, 0.008, 6, 32), mats.glow, 0, 0.28, 0, head).rotation.x = Math.PI / 2; break;
-    case 'marea': { const fin = mesh(new THREE.TorusGeometry(0.16, 0.03, 8, 20, Math.PI), mats.glow, 0, 0.12, 0.02, head); fin.rotation.y = Math.PI / 2; break; }
-    case 'vanta': [-0.09, 0.09].forEach(x => { const h = mesh(new THREE.ConeGeometry(0.035, 0.24, 6), mats.glow, x, 0.2, 0.08, head); h.rotation.x = 0.7; h.rotation.z = x > 0 ? -0.3 : 0.3; }); break;
-    case 'kora': { mesh(new THREE.BoxGeometry(0.4, 0.12, 0.08), mats.armor, 0, 0.62, 0.17, upper); mesh(new THREE.BoxGeometry(0.3, 0.035, 0.03), mats.glow, 0, 0.62, 0.215, upper); mesh(new THREE.BoxGeometry(0.32, 0.05, 0.05), mats.glow, 0, 0.13, -0.13, head); break; }
+    case 'sol': { const r = mesh(new THREE.TorusGeometry(0.2, 0.025, 8, 32), mats.glow, 0, 0.05, 0.12, hd); for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; const s = mesh(new THREE.ConeGeometry(0.02, 0.08, 4), mats.glow, Math.cos(a) * 0.25, 0.05 + Math.sin(a) * 0.25, 0.12, hd); s.rotation.z = a - Math.PI / 2; } r.rotation.y = 0; break; }
+    case 'nyx': { const c = mesh(new THREE.TorusGeometry(0.12, 0.025, 8, 24, Math.PI * 1.2), mats.glow, 0, 0.24, 0, hd); c.rotation.z = -0.3; break; }
+    case 'helia': { mesh(new THREE.BoxGeometry(0.04, 0.12, 0.02), mats.glow, 0, 0.1, -0.16, hd); mesh(new THREE.BoxGeometry(0.12, 0.04, 0.02), mats.glow, 0, 0.1, -0.16, hd); break; }
+    case 'orion': for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2; mesh(new THREE.SphereGeometry(0.035, 8, 6), mats.glow, Math.cos(a) * 0.2, 0.28, Math.sin(a) * 0.2, hd); } mesh(new THREE.TorusGeometry(0.2, 0.008, 6, 32), mats.glow, 0, 0.28, 0, hd).rotation.x = Math.PI / 2; break;
+    case 'marea': { const fin = mesh(new THREE.TorusGeometry(0.16, 0.03, 8, 20, Math.PI), mats.glow, 0, 0.12, 0.02, hd); fin.rotation.y = Math.PI / 2; break; }
+    case 'vanta': [-0.09, 0.09].forEach(x => { const h = mesh(new THREE.ConeGeometry(0.035, 0.24, 6), mats.glow, x, 0.2, 0.08, hd); h.rotation.x = 0.7; h.rotation.z = x > 0 ? -0.3 : 0.3; }); break;
+    case 'kora': { mesh(new THREE.BoxGeometry(0.4, 0.12, 0.08), mats.armor, 0, 0.62, 0.17, upper); mesh(new THREE.BoxGeometry(0.3, 0.035, 0.03), mats.glow, 0, 0.62, 0.215, upper); mesh(new THREE.BoxGeometry(0.32, 0.05, 0.05), mats.glow, 0, 0.13, -0.13, hd); break; }
   }
   // 1.76 : les pièces qui bougent ensemble et partagent une matière sont fusionnées (≈ 28 → 15 appels de dessin par personnage,
   // animation et apparence identiques). Gros gain sur les PC modestes, surtout en Battle Royale.
   // 1.77 : chapeau de l'événement saisonnier (bonnet de Noël, chapeau de sorcière…)
   const hat = hatId !== undefined ? hatId : eventHat();
-  if (hat) addHat(hat, head, all);
-  for (const g of [...legs, upper, head, ...arms]) mergeByMaterial(g);
+  if (hat) addHat(hat, hatHolder, all);
+  { const groups = []; root.traverse(o => { if (o.isGroup) groups.push(o); }); for (const g of groups) mergeByMaterial(g); }
   // modèle simplifié pour les personnages lointains : tout le corps figé, un morceau par matière (≈ 5 appels au lieu de 18)
   root.updateMatrixWorld(true);
   const lod = new THREE.Group(), byMat = new Map();

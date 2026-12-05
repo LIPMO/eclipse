@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.86.0",
+    "date": "2026-12-05",
+    "title": "Vraies mains, personnages réalistes et nouvelles tenues",
+    "items": [
+      "Vraies mains à la première personne : peau avec pores, paume plus claire, jointures et articulations rougies, tendons et veines sur le dos de la main, ongles, pouce charnu, index sur la détente.",
+      "Bras beaucoup plus grands et musclés (avant-bras, os du poignet, veines), avec la manche de ta tenue : bras tatoués et bracelets, sweat retroussé, manche camouflage, ou combinaison avec brassard blindé lumineux.",
+      "Le couteau est maintenant tenu par une vraie main fermée sur le manche.",
+      "Personnages réalistes en partie et dans les menus : vrai corps (pectoraux, abdominaux, épaules, bras, mollets), visage sculpté (yeux, paupières, cils, nez, lèvres, sourcils, barbe de quelques jours), cheveux tressés ou courts, vêtements en vrai tissu.",
+      "Nouvelle tenue Asphalte (maîtrise 1) : torse nu tatoué, chaîne en argent avec médaillon éclipse, pantalon cargo, genouillères, tresses.",
+      "Nouvelles tenues Urbain (maîtrise 3 : sweat à capuche, jean, casquette) et Commando (maîtrise 5 : camouflage, porte-plaques, casque à rails).",
+      "En qualité basse, les anciens personnages restent utilisés pour garder de bonnes performances."
+    ]
+  },
+  {
     "version": "1.85.0",
     "date": "2026-12-05",
     "title": "Armes réalistes et vraies mains",
