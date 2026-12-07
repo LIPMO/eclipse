@@ -242,6 +242,8 @@ export function playPromote() { if (!ctx) return; const t = ctx.currentTime; ton
 export function playWhoosh() { if (!ctx) return; const t = ctx.currentTime; noise(C('ui'), t, 0.6, 900, 0.7, 'bandpass', 0.5); tone(C('ui'), t, 0.5, 200, 60, 'sine', 0.25); }
 export function playTick(last = false) { if (!ctx) return; tone(C('ui'), ctx.currentTime, 0.07, last ? 1400 : 1000, last ? 1400 : 1000, 'sine', 0.15); }
 // rebond d'une grenade (1.28)
+// 1.87 : graffiti : la bombe qu'on secoue puis le jet
+export function playSpray(pos) { if (!ctx) return; const t = ctx.currentTime; const o = out(pos, 25, 'abilities'); noise(o, t, 0.035, 2600, 5, 'bandpass', 0.25); noise(o, t + 0.1, 0.035, 2600, 5, 'bandpass', 0.22); noise(o, t + 0.22, 0.6, 5200, 0.7, 'highpass', 0.3); }
 export function playBounce(pos) { if (!ctx) return; const t = ctx.currentTime; const o = out(pos, 30, 'abilities'); noise(o, t, 0.06, 1800, 2, 'bandpass', 0.5); tone(o, t, 0.05, 900, 500, 'triangle', 0.12); }
 
 // ---------- sons de touche et d'élimination au choix (1.29) ----------

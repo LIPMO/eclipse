@@ -10,6 +10,7 @@ import { buildEventDeco } from './eventdeco.js';
 import { passEndPanel } from './pass.js';
 import { currentEvent } from './seasonal.js';
 import { mergeByMaterial, setTextureQuality, setRealCharacters, envTexture, normalMapFor, buildWeapon, buildCharacter, setCharacterOpacity, animateSkins, agentIconHTML, drawMapPreview } from './models.js';
+import { addCharm, swingCharm, buildChute, TrailFx, makeSprayDecal } from './cosmetics3d.js';
 import * as SFX from './audio.js';
 import { Fx, themeOf } from './fx.js';
 import { buildStructures } from './buildings.js';
@@ -230,6 +231,7 @@ export class Game {
     } catch (e) { console.warn('Reflets indisponibles', e); }
     this.muzzleLight = new THREE.PointLight('#ffcc88', 0, 8, 2);
     this.scene.add(this.muzzleLight);
+    this.trails = new TrailFx(this.scene); // 1.87 : traînées du casier
     this._onResize = () => this.onResize();
     window.addEventListener('resize', this._onResize);
   }
@@ -635,7 +637,8 @@ export class Game {
     const skin = skinOverride || profile.equipped[wid] || 'default';
     const kv = wid === 'knife' ? (ST().knifeModel || 'tactique') : null;
     const look = this.handLook(who || this.myId), hd = ST().gfxPreset !== 'low' && ST().quality !== 'low';
-    const key = wid + skin + (kv || '') + look.key;
+    const charm = this.charmOf(who, wid);
+    const key = wid + skin + (kv || '') + look.key + '|' + charm;
     if (this.vmKey === key) return;
     this.vmKey = key;
     this.vmWeaponId = wid;
@@ -643,6 +646,7 @@ export class Game {
     const def = WEAPONS[wid];
     const w = buildWeapon(def.model, skin, kv, { hd }); // 1.85 : arme réaliste en main
     this.vm.add(w); this.vmKnife = kv ? w : null;
+    this.vmCharm = charm ? addCharm(w, charm, { scale: 1.5, out: 0.75 }) : null; // 1.87 : breloque du casier accrochée à l'arme (un peu plus grande en vue 1re personne)
     const agent = AGENTS[this.roster.get(this.myId)?.agent || 'ignis'];
     const glove = new THREE.MeshStandardMaterial({ color: '#23262e', roughness: 0.8 });
     const sleeve = new THREE.MeshStandardMaterial({ color: new THREE.Color(agent.color).multiplyScalar(0.7), roughness: 0.6 });
@@ -672,6 +676,14 @@ export class Game {
     this.local.switchT = 0.35;
   }
 
+  // 1.87 : breloque du joueur regardé (spectateur) ou la sienne ; jamais sur le couteau
+  charmOf(who, wid) {
+    if (wid === 'knife') return '';
+    const r = this.roster.get(who || this.myId);
+    const id = r?.skins ? r.skins.charm : (who && who !== this.myId ? '' : profile.equipped?.charm);
+    return typeof id === 'string' ? id : '';
+  }
+
   // ======================= PERSONNAGES DISTANTS =======================
   applyRoster(players) {
     const ids = new Set();
@@ -682,14 +694,23 @@ export class Game {
     for (const p of players) {
       ids.add(p.id);
       const prev = prevs.get(p.id);
-      if (p.id === this.myId) { if (prev && (prev.agent !== p.agent || prev.of !== p.of) && this.vmWeaponId && !this.vmKey?.endsWith('spec')) this.setViewmodel(this.vmWeaponId); continue; } // mains de la nouvelle tenue
+      const cosDiff = k => (prev?.skins?.[k] || '') !== (p.skins?.[k] || '');
+      if (p.id === this.myId) {
+        if (prev && (prev.agent !== p.agent || prev.of !== p.of || cosDiff('charm')) && this.vmWeaponId && !this.vmKey?.endsWith('spec')) this.setViewmodel(this.vmWeaponId); // mains de la nouvelle tenue, breloque
+        if (prev && this.selfCh && (prev.agent !== p.agent || prev.of !== p.of || cosDiff('hat') || cosDiff('back'))) { this.scene.remove(this.selfCh.root); this.selfCh = null; }
+        if (prev && this.selfChute && cosDiff('chute')) { this.scene.remove(this.selfChute); this.selfChute = null; }
+        continue;
+      }
       let o = this.others.get(p.id);
-      const needRebuild = !o || prev?.agent !== p.agent || prev?.team !== p.team || prev?.of !== p.of || o.enemy !== this.isEnemyId(p.id);
+      const needRebuild = !o || prev?.agent !== p.agent || prev?.team !== p.team || prev?.of !== p.of || o.enemy !== this.isEnemyId(p.id) || cosDiff('hat') || cosDiff('back');
       if (needRebuild) {
         if (o) this.scene.remove(o.ch.root);
         o = this.createOther(p, o);
         this.others.set(p.id, o);
-      } else if (JSON.stringify(prev.skins) !== JSON.stringify(p.skins)) o.ch.weaponKey = null;
+      } else if (JSON.stringify(prev.skins) !== JSON.stringify(p.skins)) {
+        o.ch.weaponKey = null;
+        if (o.chute && cosDiff('chute')) { o.ch.root.remove(o.chute); o.chute = null; } // nouveau parachute : recréé au prochain vol
+      }
     }
     for (const [id, o] of this.others) if (!ids.has(id)) { this.scene.remove(o.ch.root); this.others.delete(id); }
     for (const id of [...this.roster.keys()]) if (!ids.has(id)) this.roster.delete(id);
@@ -757,7 +778,7 @@ export class Game {
 
   createOther(p, old) {
     const enemy = this.isEnemyId(p.id);
-    const ch = buildCharacter(p.agent, enemy ? ST().enemyColor : ALLY, p.of);
+    const ch = buildCharacter(p.agent, enemy ? ST().enemyColor : ALLY, p.of, p.skins?.hat || null, p.skins?.back || null); // 1.87 : couvre-chef et dos du casier
     if (enemy) ch.xmat.color.set(ST().enemyColor);
     this.scene.add(ch.root);
     ch.root.visible = false;
@@ -1272,6 +1293,14 @@ export class Game {
       case 'rebuy': this.rebuy(); break;
       case 'mark': if (this.me?.al && !this.ended) this.net.send('mark', { d: this.aimDir() }); break;
       case 'emote': this.toggleEmote(); break;
+      case 'spray': if (this.me?.al && !this.me?.ib && !this.ended && !this.spec) {
+        // 1.87 : un graffiti toutes les 10 s, sur une surface à 4,5 m au plus (le serveur vérifie aussi)
+        const left = 10 - (performance.now() - (this.sprayAt ?? -1e9)) / 1000;
+        if (left > 0) { this.centerMsg(`GRAFFITI DANS ${Math.ceil(left)} S`, 1); break; }
+        const d = this.aimDir();
+        if (!(raycastBoxes(this.eyePos(), d, 4.5, this.boxes).t < 4.5)) { this.centerMsg('APPROCHE-TOI D\'UN MUR POUR TAGUER', 1.2); break; }
+        this.net.send('spray', { d });
+      } break;
       case 'inspect': if (this.me?.al) this.inspectT = 1.8; break;
       case 'react': this.sendReaction(); break;
       case 'fire': if (!this.me?.al) this.specIdx++; break;
@@ -1981,6 +2010,7 @@ export class Game {
     on('trapGone', m => { const g = this.trapMeshes?.get(m.id); if (g) { this.scene.remove(g); this.trapMeshes.delete(m.id); } });
     on('killcam', m => this.startKillcam(m));
     on('emote', m => this.showEmote(m));
+    on('spray', m => this.placeSpray(m));
     on('emoteStop', m => { if (m.i === this.myId) this.selfEmote = null; else { const o = this.others.get(m.i); if (o) o.emote = null; } });
     on('leader', m => { this.leaderId = m.id; $('leader').textContent = m.id && isFfa(this.mode) ? `👑 MENEUR : ${this.nameOf(m.id)}${m.id === this.myId ? ' (toi !)' : ''}` : ''; });
     on('combat', m => { $('combat').innerHTML = `<b>${esc(this.nameOf([...this.roster.values()].find(r => r.name === m.killer)?.id) || m.killer)}</b> à ${m.dist} m · tu lui as infligé <b>${m.dealt}</b> dégâts · il lui restait <b>${m.hp}</b> PV${m.armor ? ` et ${m.armor} d'armure` : ''} · tu as reçu <b>${m.recv}</b> dégâts`; });
@@ -2329,6 +2359,7 @@ export class Game {
     this.updateOthers(dt, now);
     this.updateEffects(dt, now);
     this.updateCamera(dt, now);
+    this.updateTrails(dt);
     if (this.kc) this.updateKillcam(now);
     animateSkins(now);
 
@@ -2681,11 +2712,8 @@ export class Game {
       this.setOtherWeapon(o, st.w);
       if (this.mode === 'br') {
         const flying = st.p[1] > 3 && st.al;
-        if (flying && !o.chute) {
-          const g = new THREE.Group(), col = this.isEnemyId(o.id) ? ST().enemyColor : ALLY;
-          const canopy = new THREE.Mesh(new THREE.SphereGeometry(1.6, 16, 6, 0, Math.PI * 2, 0, Math.PI / 2.4), new THREE.MeshStandardMaterial({ color: col, side: THREE.DoubleSide, roughness: 0.7 }));
-          canopy.scale.y = 0.55; canopy.position.y = 3.6; g.add(canopy);
-          for (const [x, z] of [[-1.1, -0.6], [1.1, -0.6], [-1.1, 0.6], [1.1, 0.6]]) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 2.2, 3), new THREE.MeshBasicMaterial({ color: '#dddddd' })); l.position.set(x * 0.55, 2.6, z * 0.55); l.rotation.z = -x * 0.25; l.rotation.x = z * 0.25; g.add(l); }
+        if (flying && !o.chute) { // 1.87 : voile du casier, avec un liseré aux couleurs de l'équipe
+          const g = buildChute(this.roster.get(o.id)?.skins?.chute || 'p_equipe', this.isEnemyId(o.id) ? ST().enemyColor : ALLY);
           ch.root.add(g); o.chute = g;
         }
         if (o.chute) o.chute.visible = flying;
@@ -2909,7 +2937,7 @@ export class Game {
       this.specTarget = null;
     } else if (this.selfEmote && this.me?.al) {
       const E = this.selfEmote, tn = performance.now() / 1000, H = this.held;
-      if (!this.selfCh) { const r = this.roster.get(this.myId); this.selfCh = buildCharacter(r?.agent || 'ignis', ALLY, r?.of); this.scene.add(this.selfCh.root); }
+      if (!this.selfCh) { const r = this.roster.get(this.myId); this.selfCh = buildCharacter(r?.agent || 'ignis', ALLY, r?.of, r?.skins?.hat || null, r?.skins?.back || null); this.scene.add(this.selfCh.root); }
       const ch = this.selfCh; ch.root.visible = true;
       ch.root.position.set(L.pos[0], L.pos[1], L.pos[2]); ch.root.rotation.set(0, L.yaw, 0);
       const r = animateEmote(ch, E.a, tn - E.t0); ch.root.position.y += r.y; ch.root.rotation.y += r.ry;
@@ -2925,6 +2953,7 @@ export class Game {
       if (this.selfCh) this.selfCh.root.visible = false;
       const e = this.eyePos();
       cam.position.set(e[0], e[1], e[2]);
+      if (this.mode === 'br') this.updateSelfChute(L);
       const sliding = L.slideT > 0 && !ST().reduceMotion && ST().slideTilt !== false;
       L.slideRoll = (L.slideRoll || 0) + ((sliding ? 0.075 : 0) - (L.slideRoll || 0)) * Math.min(1, dt * 10);
       const kick = sliding && !this.scoped ? 1.07 : 1;
@@ -3034,6 +3063,56 @@ export class Game {
       this.vm.rotation.x += -pv * 0.05 * k;
     }
     if (this.bashT > 0) { this.bashT -= dt; const bk = Math.sin(Math.max(0, Math.min(1, 1 - this.bashT / 0.32)) * Math.PI); this.vm.position.z -= bk * 0.22; this.vm.position.x -= bk * 0.08; this.vm.rotation.z += bk * 0.9; this.vm.rotation.y += bk * 0.5; }
+    // 1.87 : la breloque pend vers le bas du monde (on tient compte du regard vers le haut ou le bas)
+    if (this.vmCharm) { (this._charmDown ||= new THREE.Vector3()).set(0, -Math.cos(L.pitch || 0), Math.sin(L.pitch || 0)); swingCharm(this.vmCharm, dt, this._charmDown); }
+  }
+
+  // 1.87 : sa propre voile, visible en levant la tête pendant la descente
+  updateSelfChute(L) {
+    const on = !!L.chute && !!this.me?.al;
+    if (on && !this.selfChute) { this.selfChute = buildChute(this.roster.get(this.myId)?.skins?.chute || profile.equipped?.chute || 'p_equipe', ALLY); this.scene.add(this.selfChute); }
+    if (!this.selfChute) return;
+    this.selfChute.visible = on;
+    if (on) { this.selfChute.position.set(L.pos[0], L.pos[1], L.pos[2]); this.selfChute.rotation.y = L.yaw; }
+  }
+
+  // 1.87 : traînées du casier (parachute et glissade), pour soi et pour les autres ; graffitis effacés au bout de 2 minutes
+  updateTrails(dt) {
+    const T = this.trails; if (!T) return;
+    const L = this.local, cp = this.camera.position;
+    if (L && this.me?.al && !this.spec) {
+      const id = this.roster.get(this.myId)?.skins?.trail;
+      if (id && (L.chute || L.slideT > 0)) { // un peu derrière soi : la traînée ne bouche pas la vue
+        const bx = L.pos[0] + Math.sin(L.yaw) * 0.7, bz = L.pos[2] + Math.cos(L.yaw) * 0.7;
+        T.emit(id, bx, L.pos[1] + (L.chute ? 0.9 : 0.3), bz, dt, L.chute ? 36 : 30, 0.25);
+      }
+    }
+    for (const o of this.others.values()) {
+      const st = o.cur; if (!st || !st.al || st.au || !o.ch.root.visible || !st.p) continue;
+      const id = this.roster.get(o.id)?.skins?.trail; if (!id) continue;
+      const flying = this.mode === 'br' && st.p[1] > 3, slid = !!st.sd;
+      if (!flying && !slid) continue;
+      if ((st.p[0] - cp.x) ** 2 + (st.p[2] - cp.z) ** 2 > 90 * 90) continue;
+      T.emit(id, st.p[0], st.p[1] + (flying ? 0.9 : 0.3), st.p[2], dt, flying ? 36 : 30, 0.25);
+    }
+    T.update(dt, this.camera, this.renderer.domElement.height);
+    if (this.sprays?.size) { const tn = performance.now(); for (const [k, s] of this.sprays) if (tn - s.t > 120000) this.removeSpray(k); }
+  }
+  // 1.87 : graffiti du casier : un seul par joueur, le nouveau remplace l'ancien
+  placeSpray(m) {
+    if (!m || !Array.isArray(m.p) || !Array.isArray(m.n) || m.p.length !== 3 || m.n.length !== 3 || ![...m.p, ...m.n].every(Number.isFinite)) return;
+    this.sprays ||= new Map();
+    this.removeSpray(m.i);
+    if (m.i === this.myId) this.sprayAt = performance.now(); // le délai démarre quand le serveur a accepté
+    const yaw = m.i === this.myId ? (this.local?.yaw || 0) : (this.others.get(m.i)?.cur?.y || 0);
+    const mesh = makeSprayDecal(typeof m.s === 'string' ? m.s : 'g_gg', m.p, m.n, yaw);
+    this.scene.add(mesh); this.sprays.set(m.i, { mesh, t: performance.now() });
+    SFX.playSpray?.(m.p);
+  }
+  removeSpray(k) {
+    const s = this.sprays?.get(k); if (!s) return;
+    this.scene.remove(s.mesh); s.mesh.geometry.dispose(); s.mesh.material.dispose();
+    this.sprays.delete(k);
   }
 
   // ======================= HUD (mise à jour) =======================
@@ -3847,6 +3926,8 @@ export class Game {
     $('minimap').classList.remove('big'); $('crosshair').classList.remove('on-enemy');
     if (this.spec) { this.spec.ghost && this.scene.remove(this.spec.ghost.root); document.body.classList.remove('spectating'); $('spec-panel')?.remove(); }
     if (document.pointerLockElement) { this.expectUnlock = true; document.exitPointerLock(); }
+    try { this.trails?.dispose(); } catch { /* */ }
+    for (const k of [...(this.sprays?.keys() || [])]) this.removeSpray(k);
     this.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); });
     this.renderer.dispose();
     $('game').classList.remove('active');

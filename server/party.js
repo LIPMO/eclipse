@@ -33,7 +33,7 @@ export class Parties {
         const c = this.ctx.clients.get(id); const s = st(id); const info = c && this.ctx.memberInfo ? this.ctx.memberInfo(c) : {};
         const u = c?.account && this.A.get(c.account);
         return { name: c?.name || '?', leader: id === p.leader, me: id === forId, status: s.status, roomName: s.roomName || null,
-          ready: id === p.leader || p.ready.has(id), busy: s.status === 'en partie', agent: c?.prefAgent || u?.agent || null, outfit: c?.outfits?.[c?.prefAgent || u?.agent] || null, skin: c?.skins?.lancer || 'default',
+          ready: id === p.leader || p.ready.has(id), busy: s.status === 'en partie', agent: c?.prefAgent || u?.agent || null, outfit: c?.outfits?.[c?.prefAgent || u?.agent] || null, skin: c?.skins?.lancer || 'default', hat: c?.skins?.hat || null, back: c?.skins?.back || null,
           level: info.level || 1, prestige: info.prestige || 0, presence: u ? presenceOf(u) : 'online', title: info.title || null, clan: info.clan || null,
           // carte de joueur (1.19) : bannière et rang
           banner: BANNERS[u?.banner]?.css || BANNERS.nuit.css, rank: u ? rankFor(u).name : null, rankColor: u ? rankFor(u).color : null };

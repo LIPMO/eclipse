@@ -1,5 +1,26 @@
 [
   {
+    "version": "1.87.0",
+    "date": "2026-12-07",
+    "title": "Le Casier : couvre-chefs, breloques, parachutes, graffitis et collections",
+    "items": [
+      "Nouvel onglet CASIER : tout ce que tu portes au même endroit, avec ton personnage en 3D au centre. Les emplacements sont rangés en 4 groupes : Personnage (agent, tenue, couvre-chef, dos), Armes (couteau, breloque), Effets (élimination, parachute, traînée, graffiti) et Profil (bannière, titre).",
+      "89 nouveaux objets : 21 couvre-chefs, 16 objets de dos, 12 parachutes, 12 traînées, 15 breloques et 13 graffitis. Ils ne changent rien au jeu, c'est juste du style.",
+      "Tout le monde les voit en partie : couvre-chef et dos sur ton personnage, ta voile et ta traînée pendant le saut en Battle Royale (la traînée aussi pendant les glissades).",
+      "Breloques : un petit objet accroché à ton arme, qui se balance quand tu bouges (vue à la première personne).",
+      "Graffitis : touche L en partie (modifiable dans les paramètres) pour taguer le mur ou le sol devant toi, un toutes les 10 secondes. Tout le monde le voit.",
+      "Tout s'obtient en jouant, jamais avec de l'argent réel : 6 objets offerts à tout le monde, 10 objets qui se débloquent avec ton niveau (du graffiti Pouce levé au niveau 2 jusqu'à la Couronne au niveau 50), et les autres s'achètent avec tes Éclats (de 300 à 1 600 selon la rareté).",
+      "Casier du jour : 4 objets à -25 % chaque jour, les mêmes pour tout le monde, aussi affichés dans la Boutique.",
+      "Album de collection : chaque skin d'arme que tu possèdes remplit l'album. 10 paliers, de 10 à 1 000 skins, avec des Éclats et un objet exclusif à chaque palier.",
+      "Collections : nouvelle vue avec ta progression dans chaque collection. Terminer une collection donne maintenant aussi son graffiti exclusif (110 graffitis à collectionner), en plus des 800 Éclats et du titre.",
+      "Préréglages : enregistre jusqu'à 6 tenues complètes (agent, objets du casier, skins d'armes) et change de look en un clic. Le bouton 🎲 Au hasard tire une tenue parmi tes objets débloqués.",
+      "Aperçu de chaque objet sur ton personnage avant de l'acheter, double-clic pour équiper, recherche, tri et filtres (débloqués, à obtenir, nouveaux, boutique).",
+      "3 nouveaux succès avec leur titre : Styliste (10 objets du casier), Icône de mode (30 objets) et Archiviste (5 paliers de l'album).",
+      "Invités : les objets offerts sont disponibles tout de suite ; crée un compte pour acheter des objets et enregistrer des préréglages.",
+      "Tout le casier est traduit en anglais."
+    ]
+  },
+  {
     "version": "1.86.0",
     "date": "2026-12-05",
     "title": "Vraies mains, personnages réalistes et nouvelles tenues",

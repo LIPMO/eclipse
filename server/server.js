@@ -32,6 +32,8 @@ import { passAfterMatch, buyPremium, passView, claim as passClaim, claimAll as p
 const passId = () => { const s = admin.state.season; return `c${s.chapter || 1}s${s.n}${s.passGen ? 'g' + s.passGen : ''}`; };
 const noelEvent = () => admin.seasonalEvents().find(e => e.id === 'noel') || null; // pass de Noël (1.80)
 import { publicCard } from './progression.js';
+import { cleanCos, buyCos, equipCos, claimAlbum, cleanPresets } from './locker.js';
+import { COS_ORDER } from '../shared/cosmetics.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PKG_VERSION = (() => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version; } catch { return '0.0.0'; } })();
@@ -272,8 +274,8 @@ const clean = (s, n) => String(s || '').replace(/[<>]/g, '').trim().slice(0, n);
 function send(id, obj) { sendRaw(id, JSON.stringify(obj)); }
 function sendRaw(id, str) { const c = clients.get(id); if (c && c.ws.readyState === 1) { c.ws.send(str); admin.countOut(str.length); } }
 // les skins de niveau ne s'équipent que s'ils sont possédés (jamais pour un invité)
-function cleanSkins(sk, owned = []) {
-  const out = {};
+function cleanSkins(sk, owned = [], u = null) {
+  const out = cleanCos(sk, u); // objets du casier (1.87) : couvre-chef, dos, parachute, traînée, breloque, graffiti
   if (sk && typeof sk === 'object') for (const w of SKINNABLE) {
     const skin = SKINS.find(s => s.id === sk[w]);
     if (skin && (!skin.level || owned.includes(skin.id))) out[w] = skin.id;
@@ -671,7 +673,7 @@ function handleLobby(c, msg) {
       c.account = accounts.key(res.user.name);
       c.token = res.token;
       c.name = res.user.name;
-      c.skins = cleanSkins(res.user.equipped, res.user.owned);
+      c.skins = cleanSkins(res.user.equipped, res.user.owned, res.user);
       c.prefAgent = res.user.agent; c.outfits = res.user.outfits || {};
       accounts.touch(res.user, c.ip);
       const bonus = admin.state.config.dailyBonus ? dailyLogin(res.user, admin.mul().eclats) : null;
@@ -712,6 +714,44 @@ function handleLobby(c, msg) {
       if (msg.type === 'buySkin' && !err) achNotify(c, u);
       send(c.id, { type: 'profile', profile: accounts.publicProfile(u) });
       if (msg.type === 'equipSkin') handleLobby(c, { type: 'setSkins', skins: u.equipped });
+      break;
+    }
+    // casier (1.87) : objets cosmétiques (achat, équipement groupé, album, préréglages)
+    case 'cosBuy': case 'cosEquip': case 'cosClaim': case 'cosPresets': {
+      const u = c.account && accounts.get(c.account);
+      if (!u) { send(c.id, { type: 'error', text: 'Crée un compte pour garder les objets de ton casier.' }); break; }
+      if (msg.type !== 'cosEquip' && !socialLimit.take(c.id)) { send(c.id, { type: 'error', text: 'Doucement : attends un instant.' }); break; }
+      if (msg.type === 'cosBuy') {
+        const res = buyCos(u, msg.id, new Date().toISOString().slice(0, 10));
+        if (res.error) { send(c.id, { type: 'error', text: res.error }); break; }
+        accounts.save(); admin.economy('spend', res.price);
+        creators.payout(u, res.price, res.item.name);
+        admin.log('economie', `${u.name} achète ${res.item.name} (casier, ${res.price} Éclats)`);
+        achNotify(c, u);
+        send(c.id, { type: 'profile', profile: accounts.publicProfile(u) });
+        send(c.id, { type: 'cosBought', id: msg.id, price: res.price });
+      } else if (msg.type === 'cosClaim') {
+        const res = claimAlbum(u, msg.idx);
+        if (res.error) { send(c.id, { type: 'error', text: res.error }); break; }
+        accounts.save(); admin.economy('earn', res.eclats);
+        achNotify(c, u);
+        send(c.id, { type: 'profile', profile: accounts.publicProfile(u) });
+        send(c.id, { type: 'cosClaimed', idx: Math.round(Number(msg.idx)), eclats: res.eclats, item: res.item });
+      } else if (msg.type === 'cosPresets') {
+        u.cos ||= {}; u.cos.presets = cleanPresets(msg.presets); accounts.save();
+        send(c.id, { type: 'profile', profile: accounts.publicProfile(u) });
+      } else {
+        // équipement groupé : objets du casier, animation d'élimination et skins d'armes (préréglages, « au hasard »)
+        const eq = msg.eq && typeof msg.eq === 'object' && !Array.isArray(msg.eq) ? msg.eq : {};
+        let err = null;
+        for (const slot of COS_ORDER) if (Object.prototype.hasOwnProperty.call(eq, slot)) err = equipCos(u, slot, typeof eq[slot] === 'string' ? eq[slot] : '') || err;
+        if (typeof eq.fin === 'string') err = accounts.equip(u, 'fin', eq.fin) || err;
+        if (eq.w && typeof eq.w === 'object' && !Array.isArray(eq.w)) for (const w of SKINNABLE) if (typeof eq.w[w] === 'string' && (eq.w[w] === 'default' || u.owned.includes(eq.w[w]))) accounts.equip(u, w, eq.w[w]);
+        accounts.save();
+        if (err) send(c.id, { type: 'error', text: err });
+        send(c.id, { type: 'profile', profile: accounts.publicProfile(u) });
+        handleLobby(c, { type: 'setSkins', skins: u.equipped });
+      }
       break;
     }
     case 'quickDuel': {
@@ -897,7 +937,7 @@ function handleLobby(c, msg) {
     }
     case 'setSkins': {
       if (!c.account) c.skins = cleanSkins(msg.skins);
-      else { const u = accounts.get(c.account); c.skins = cleanSkins(u?.equipped, u?.owned); }
+      else { const u = accounts.get(c.account); c.skins = cleanSkins(u?.equipped, u?.owned, u); }
       if (r) { const m = r.members.get(c.id); if (m) { m.skins = c.skins; if (r.match) r.match.updateMember(m); } }
       else parties.push(parties.partyOf(c));
       break;

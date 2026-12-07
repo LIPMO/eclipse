@@ -257,7 +257,7 @@ function lipGeo(upper) {
 }
 
 // ---------- assemblage ----------
-export function buildHuman({ agentId, of, mats, all }) {
+export function buildHuman({ agentId, of, mats, all, noPack = false }) {
   const style = of?.real || 'agent';
   const tone = skinTone(agentId), hairC = hairTone(agentId);
   const M = (o) => { const m = new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0, ...o }); all.push(m); return m; };
@@ -345,8 +345,10 @@ export function buildHuman({ agentId, of, mats, all }) {
       for (const y of [0.05, 0.12]) add(W.upper, surf({ r: torsoR, y0: y, y1: y + 0.055, n: 2, seg: 12, sx: torsoSX, sz: torsoSZ, off: 0.016, phi0: Math.PI - 0.75, phiL: 1.5 }), mats.armor);
       add(W.upper, surf({ r: torsoR, y0: 0.18, y1: 0.46, n: 8, seg: 16, sx: torsoSX, sz: torsoSZ, off: 0.02, phi0: -1.0, phiL: 2.0 }), mats.armor);
       const ts = new THREE.BoxGeometry(0.22, 0.03, 0.008); ts.translate(0, 0.37, frontZ(0.37, 0.03)); add(W.upper, ts, mats.team, false);
-      const pack = rbox(0.28, 0.3, 0.12, 0.03); pack.translate(0, 0.3, 0.2); add(W.upper, pack, top);
-      const gl = new THREE.BoxGeometry(0.05, 0.18, 0.01); gl.translate(0.08, 0.3, 0.262); add(W.upper, gl, mats.glow, false);
+      if (!noPack) { // sac (remplacé par l'objet de dos du casier, 1.87)
+        const pack = rbox(0.28, 0.3, 0.12, 0.03); pack.translate(0, 0.3, 0.2); add(W.upper, pack, top);
+        const gl = new THREE.BoxGeometry(0.05, 0.18, 0.01); gl.translate(0.08, 0.3, 0.262); add(W.upper, gl, mats.glow, false);
+      }
     }
   }
   add(W.upper, surf({ r: keys([[0.54, 0.057], [0.6, 0.05], [0.66, 0.047], [0.72, 0.045]]), y0: 0.54, y1: 0.72, n: 6, seg: 16, sz: () => 1.05, deform: v => { v.z += 0.012; } }), skin);
@@ -376,7 +378,9 @@ export function buildHuman({ agentId, of, mats, all }) {
     const back = new THREE.SphereGeometry(1, 22, 10, Math.PI * 1.5 + 1.0, TAU - 2.0, thetaFront, thetaBack - thetaFront); back.scale(0.08 * scale, 0.114 * scale, 0.102 * scale); back.translate(0, 0.004, 0.003); add(head, back, hairM);
   };
   let hd = head, hatHolder = new THREE.Group(), skipAcc = style !== 'agent';
-  hatHolder.scale.setScalar(style === 'agent' ? 0.8 : 0.72); hatHolder.position.y = style === 'agent' ? 0.0 : -0.005; head.add(hatHolder);
+  // 1.87 : les couvre-chefs sont dessinés pour une tête ronde de rayon 0,16 ; la vraie tête est plus étroite que haute
+  if (style === 'agent') hatHolder.scale.set(0.66, 0.84, 0.76); else hatHolder.scale.set(0.58, 0.78, 0.7);
+  hatHolder.position.y = style === 'agent' ? 0.0 : -0.005; head.add(hatHolder);
   if (style === 'street') { // tresses : calotte + mèches tressées qui tombent jusqu'aux épaules
     scalp(0.95, 1.85, 1.04);
     const bm = M({ color: hairC, roughness: 0.55, normalMap: hairTex('braid'), normalScale: new THREE.Vector2(1, 1) }); const R = rng(hash(agentId) + 3), geos = [];

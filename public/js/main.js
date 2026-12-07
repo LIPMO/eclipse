@@ -14,6 +14,7 @@ import { createIntro, paintThemeBg } from './intro.js';
 import { initPass, openPass, passGotText, showReveal } from './pass.js';
 import { mountSettings, keyName, sanitizeSettings, applyPreset, loadCustomSounds, detectGpu } from './settings.js';
 import { initClans, openClanTab } from './clans.js';
+import { initLocker, openLocker, lockerShopHTML } from './locker.js';
 import { initTournaments, openTournamentsTab } from './tournaments.js';
 import { initHub, renderLevel, renderQuests, renderProfile, renderFriends, renderLeaderboard, loadLeaderboard, renderEvent, notify, viewProfile, openReport, openInvitePicker, openGuide, maybeShowGuide, hub, emojify, renderPartyBar, startTour, openFeedback, openModal, closeModal, presTag } from './hub.js';
 
@@ -52,6 +53,7 @@ function showTab(name) {
   requestAnimationFrame(() => { const a = document.querySelector('#menu .nav button.active'), nav = a?.parentElement; if (a && nav) nav.scrollTo({ left: Math.max(0, a.offsetLeft - (nav.clientWidth - a.offsetWidth) / 2), behavior: 'smooth' }); });
   if (name === 'agents') renderAgents();
   if (name === 'collection') renderCollection();
+  if (name === 'locker') openLocker();
   if (name === 'shop') openShopTab();
   if (name === 'pass') openPass(!!state.guest);
   if (name === 'settings') mountSettings($('settings-root'));
@@ -61,7 +63,7 @@ function showTab(name) {
   if (name === 'friends') { net.send('friends'); renderFriends(); }
   if (name === 'clan') openClanTab();
   if (name === 'tournaments') openTournamentsTab();
-  previews.active = name === 'agents' ? 'agent' : name === 'collection' ? 'coll' : name === 'play' ? 'lobby' : null;
+  previews.active = name === 'agents' ? 'agent' : name === 'collection' ? 'coll' : name === 'play' ? 'lobby' : name === 'locker' ? 'locker' : null;
 }
 
 // raccourcis du menu : chiffres 1 à 9 pour les onglets, ? pour la liste des raccourcis
@@ -671,7 +673,7 @@ class Preview {
     this.renderer.render(this.scene, this.camera);
   }
 }
-const previews = { active: null, agent: null, coll: null, lobby: null };
+const previews = { active: null, agent: null, coll: null, lobby: null, locker: null };
 let lastT = performance.now();
 function previewLoop(t) {
   requestAnimationFrame(previewLoop);
@@ -709,7 +711,7 @@ function lobbyMembers() {
   const p = lobbyParty();
   if (p) return [...p.members.filter(m => m.me), ...p.members.filter(m => !m.me)];
   const pr = profile.progress;
-  return [{ name: profile.name || '—', me: true, leader: true, ready: true, agent: profile.agent, outfit: pr?.outfits?.[profile.agent] || null, skin: profile.equipped?.lancer || 'default', level: pr?.level || 1, prestige: pr?.prestige || 0, title: null, solo: true,
+  return [{ name: profile.name || '—', me: true, leader: true, ready: true, agent: profile.agent, outfit: pr?.outfits?.[profile.agent] || null, skin: profile.equipped?.lancer || 'default', hat: profile.equipped?.hat || null, back: profile.equipped?.back || null, level: pr?.level || 1, prestige: pr?.prestige || 0, title: null, solo: true,
     banner: BANNERS[pr?.banner]?.css || null, rank: pr?.ranked ? pr.rank : null, rankColor: pr?.rankColor }];
 }
 // décor de la scène (créé une seule fois) : sol lumineux, anneaux, colonnes au loin, particules
@@ -755,7 +757,7 @@ function buildLobbyStage(members) {
     let ch;
     if (m) {
       setRealCharacters(profile.settings.gfxPreset !== 'low' && profile.settings.quality !== 'low');
-      ch = buildCharacter(m.agent || 'ignis', '#19e3c4', m.outfit);
+      ch = buildCharacter(m.agent || 'ignis', '#19e3c4', m.outfit, m.hat || null, m.back || null); // 1.87 : objets du casier
       const w = buildWeapon('rifle', m.skin || 'default'); w.scale.setScalar(1.1); ch.hand.add(w);
     } else {
       // place libre : silhouette holographique
@@ -866,7 +868,7 @@ function renderLobby() {
   const p = lobbyParty(), cfg = lobbyCfgNow(), edit = lobbyCanEdit();
   const members = lobbyMembers();
   const me = members.find(m => m.me) || members[0];
-  const sig = members.map(m => [m.name, m.agent, m.outfit, m.skin, m.ready, m.leader].join(':')).join('|');
+  const sig = members.map(m => [m.name, m.agent, m.outfit, m.skin, m.ready, m.leader, m.hat, m.back].join(':')).join('|');
   if (sig !== lobby.sig) { lobby.sig = sig; try { buildLobbyStage(members); } catch (e) { console.warn('Salon : aperçu 3D indisponible', e); } }
   // pseudos (un par place, dans le même ordre que la scène)
   let html = '';
@@ -1165,10 +1167,11 @@ function renderAgents() {
     <button class="ag-pick ${mine ? 'on' : ''}" id="ag-pick">${mine ? '✔ TON AGENT' : 'CHOISIR CET AGENT'}</button>`;
   if (!previews.agent) { previews.agent = new Preview($('ag-canvas')); previews.agent.noSpin = true; }
   const ofView = state.agentOutfit ?? (profile.progress?.outfits?.[a.id] || 'base');
-  if (state.agentBuilt !== a.id + (profile.equipped.lancer || '') + ofView) {
-    state.agentBuilt = a.id + (profile.equipped.lancer || '') + ofView;
+  const cosK = (profile.equipped.hat || '') + '|' + (profile.equipped.back || '');
+  if (state.agentBuilt !== a.id + (profile.equipped.lancer || '') + ofView + cosK) {
+    state.agentBuilt = a.id + (profile.equipped.lancer || '') + ofView + cosK;
     setRealCharacters(profile.settings.gfxPreset !== 'low' && profile.settings.quality !== 'low');
-    const ch = buildCharacter(a.id, '#19e3c4', ofView);
+    const ch = buildCharacter(a.id, '#19e3c4', ofView, profile.equipped.hat || null, profile.equipped.back || null);
     const w = buildWeapon('rifle', profile.equipped.lancer || 'default'); w.scale.setScalar(1.1); ch.hand.add(w);
     ch.root.rotation.y = Math.PI; // face à la caméra
     previews.agent.set(ch.root, [0, 1.15, 4.6], [0, 1.0, 0]);
@@ -1243,6 +1246,7 @@ function renderShopTab() {
           <div class="muted small">Tu ne paies que les skins qui te manquent. Compléter la collection débloque aussi son succès (800 Éclats et un titre).</div></div></div>` : ''}
     </div></div>
     <div class="sh-sec"><h2>QUOTIDIEN <small>-${d.daily[0]?.off || 40} %</small></h2><div class="sh-grid">${d.daily.map(i => shopTile(i, false)).join('')}</div></div>
+    ${lockerShopHTML()}
     <p class="muted small">Un skin acheté est débloqué pour toutes les armes. La boutique change chaque jour à ${new Date(d.resetAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}.</p>`;
 }
 // ---- codes créateur (1.35) : soutenir un créateur, qui reçoit 50 % des Éclats dépensés ----
@@ -1546,6 +1550,8 @@ for (const [id, key] of [['lb-kind', 'kind'], ['lb-scope', 'scope']]) $(id).oncl
 initHub({ net, state, toast, showTab });
 initClans({ net, state, toast });
 initTournaments({ net, state, toast, showTab });
+// 1.87 : casier (l'aperçu 3D tourne dans la même boucle que les autres aperçus)
+initLocker({ net, state, toast, showTab, Preview, previews, onChange: () => { lobby.sig = ''; renderMeCard(); if (state.tab === 'agents') renderAgents(); } });
 
 document.querySelector('.nav').id = 'nav';
 $('nav').classList.add('locked');

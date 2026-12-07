@@ -51,10 +51,17 @@ function piece(core) {
   // ponctuation finale (« Texte : », « Texte ! », « Texte. »)
   const pm = core.match(/^(.*?)(\s?[:!?.…]+)$/);
   if (pm && pm[1]) { v = look(pm[1]); if (v !== undefined) return v + pm[2].trim(); }
-  // symbole ou émoji au début (« ✔ PRÊT », « ⚠ … »)
+  // symbole ou émoji au début (« ✔ PRÊT », « ⚠ … »), éventuellement avec une ponctuation finale (« 🎲 Texte ! »)
   const sm = core.match(/^([^A-Za-zÀ-ÿ0-9«“"(]+)(.+)$/);
-  if (sm) { v = look(sm[2]); if (v !== undefined) return sm[1] + v; }
-  return viaPattern(core);
+  if (sm) {
+    v = look(sm[2]); if (v !== undefined) return sm[1] + v;
+    const sp = sm[2].match(/^(.*?)(\s?[:!?.…]+)$/);
+    if (sp && sp[1]) { v = look(sp[1]); if (v !== undefined) return sm[1] + v + sp[2].trim(); }
+  }
+  v = viaPattern(core); if (v !== undefined) return v;
+  // modèle de phrase précédé d'un symbole (« 🔒 Termine la collection … »)
+  if (sm) { v = viaPattern(sm[2]); if (v !== undefined) return sm[1] + v; }
+  return undefined;
 }
 export function tr(s) {
   if (lang === 'fr' || !dict || typeof s !== 'string' || !LETTER.test(s)) return s;

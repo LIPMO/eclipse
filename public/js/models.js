@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { eventHat } from './seasonal.js';
 import { buildGunHD } from './guns-hd.js';
 import { buildHuman } from './human.js';
+import { addHat, addBack } from './cosmetics3d.js';
 import { SKINS, AGENTS, OUTFITS } from '/shared/data.js';
 
 // ---------- utilitaires canvas ----------
@@ -892,7 +893,8 @@ function detailWeapon(g, model, muzzle, { accent, dark }) {
 // 1.86 : personnages réalistes (corps humain, visage, vêtements) sauf en graphismes « Bas » (anciens modèles légers)
 let realChars = true;
 export function setRealCharacters(v) { realChars = !!v; }
-export function buildCharacter(agentId, teamColor, outfitId = null, hatId) {
+// 1.87 : couvre-chef et accessoire de dos du casier (hatId vide : chapeau de l'événement en cours, s'il y en a un)
+export function buildCharacter(agentId, teamColor, outfitId = null, hatId, backId = null) {
   const agent = AGENTS[agentId] || AGENTS.ignis;
   const col = new THREE.Color(agent.color);
   const of = OUTFITS[outfitId] && outfitId !== 'base' ? OUTFITS[outfitId] : null; // tenue (1.19)
@@ -909,7 +911,7 @@ export function buildCharacter(agentId, teamColor, outfitId = null, hatId) {
   const mesh = (geo, mat, x, y, z, parent) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m; };
   let lower, upper, legs, arms, head, chest, hd, hatHolder, skipAcc = false;
   if (realChars) {
-    ({ lower, upper, legs, arms, head, chest, hd, hatHolder, skipAcc } = buildHuman({ agentId, agent, of, mats, all }));
+    ({ lower, upper, legs, arms, head, chest, hd, hatHolder, skipAcc } = buildHuman({ agentId, agent, of, mats, all, noPack: !!backId }));
     root.add(lower, upper);
   } else {
   lower = new THREE.Group(); root.add(lower);
@@ -927,8 +929,7 @@ export function buildCharacter(agentId, teamColor, outfitId = null, hatId) {
   mesh(new THREE.BoxGeometry(0.44, 0.18, 0.26), mats.suit, 0, 0.05, 0, upper);
   chest = mesh(new THREE.BoxGeometry(0.5, 0.36, 0.3), mats.armor, 0, 0.32, 0, upper);
   mesh(new THREE.BoxGeometry(0.3, 0.04, 0.02), mats.team, 0, 0.36, -0.16, upper);
-  mesh(new THREE.BoxGeometry(0.34, 0.34, 0.14), mats.suit, 0, 0.3, 0.2, upper); // sac
-  mesh(new THREE.BoxGeometry(0.06, 0.2, 0.02), mats.glow, 0.1, 0.3, 0.275, upper);
+  if (!backId) { mesh(new THREE.BoxGeometry(0.34, 0.34, 0.14), mats.suit, 0, 0.3, 0.2, upper); mesh(new THREE.BoxGeometry(0.06, 0.2, 0.02), mats.glow, 0.1, 0.3, 0.275, upper); } // sac (remplacé par l'objet de dos du casier)
   // tête
   head = new THREE.Group(); head.position.set(0, 0.68, 0); upper.add(head); hd = hatHolder = head;
   mesh(new THREE.SphereGeometry(0.16, 16, 12), mats.skin, 0, 0, 0, head);
@@ -954,20 +955,21 @@ export function buildCharacter(agentId, teamColor, outfitId = null, hatId) {
     case 'kairo': { const v = mesh(new THREE.BoxGeometry(0.3, 0.05, 0.05), mats.glow, 0, 0.04, -0.15, hd); v.rotation.z = 0.05; mesh(new THREE.ConeGeometry(0.03, 0.22, 6), mats.armor, 0.08, 0.2, 0.06, hd).rotation.z = -0.5; break; }
     case 'borea': [-0.3, 0.3].forEach(x => { for (let i = 0; i < 3; i++) { const c = mesh(new THREE.ConeGeometry(0.03, 0.16 + i * 0.04, 5), mats.glow, x + (x > 0 ? 1 : -1) * i * 0.035, 0.58, -0.04 + i * 0.04, upper); c.rotation.z = (x > 0 ? -1 : 1) * 0.25; } }); break;
     case 'vesper': { mesh(new THREE.BoxGeometry(0.34, 0.06, 0.04), mats.glow, 0, 0.05, -0.15, hd); [-0.13, 0.13].forEach(x => { const w = mesh(new THREE.ConeGeometry(0.04, 0.2, 4), mats.armor, x, 0.16, 0.02, hd); w.rotation.z = x > 0 ? -0.6 : 0.6; }); break; }
-    case 'aegis': { const sh = mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.04, 6), mats.armor, 0, 0.3, 0.2, upper); sh.rotation.x = Math.PI / 2; mesh(new THREE.TorusGeometry(0.2, 0.015, 6, 6), mats.glow, 0, 0.3, 0.225, upper); break; }
+    case 'aegis': { if (backId) break; const sh = mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.04, 6), mats.armor, 0, 0.3, 0.2, upper); sh.rotation.x = Math.PI / 2; mesh(new THREE.TorusGeometry(0.2, 0.015, 6, 6), mats.glow, 0, 0.3, 0.225, upper); break; }
     case 'sol': { const r = mesh(new THREE.TorusGeometry(0.2, 0.025, 8, 32), mats.glow, 0, 0.05, 0.12, hd); for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; const s = mesh(new THREE.ConeGeometry(0.02, 0.08, 4), mats.glow, Math.cos(a) * 0.25, 0.05 + Math.sin(a) * 0.25, 0.12, hd); s.rotation.z = a - Math.PI / 2; } r.rotation.y = 0; break; }
     case 'nyx': { const c = mesh(new THREE.TorusGeometry(0.12, 0.025, 8, 24, Math.PI * 1.2), mats.glow, 0, 0.24, 0, hd); c.rotation.z = -0.3; break; }
     case 'helia': { mesh(new THREE.BoxGeometry(0.04, 0.12, 0.02), mats.glow, 0, 0.1, -0.16, hd); mesh(new THREE.BoxGeometry(0.12, 0.04, 0.02), mats.glow, 0, 0.1, -0.16, hd); break; }
     case 'orion': for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2; mesh(new THREE.SphereGeometry(0.035, 8, 6), mats.glow, Math.cos(a) * 0.2, 0.28, Math.sin(a) * 0.2, hd); } mesh(new THREE.TorusGeometry(0.2, 0.008, 6, 32), mats.glow, 0, 0.28, 0, hd).rotation.x = Math.PI / 2; break;
     case 'marea': { const fin = mesh(new THREE.TorusGeometry(0.16, 0.03, 8, 20, Math.PI), mats.glow, 0, 0.12, 0.02, hd); fin.rotation.y = Math.PI / 2; break; }
     case 'vanta': [-0.09, 0.09].forEach(x => { const h = mesh(new THREE.ConeGeometry(0.035, 0.24, 6), mats.glow, x, 0.2, 0.08, hd); h.rotation.x = 0.7; h.rotation.z = x > 0 ? -0.3 : 0.3; }); break;
-    case 'kora': { mesh(new THREE.BoxGeometry(0.4, 0.12, 0.08), mats.armor, 0, 0.62, 0.17, upper); mesh(new THREE.BoxGeometry(0.3, 0.035, 0.03), mats.glow, 0, 0.62, 0.215, upper); mesh(new THREE.BoxGeometry(0.32, 0.05, 0.05), mats.glow, 0, 0.13, -0.13, hd); break; }
+    case 'kora': { if (backId) { mesh(new THREE.BoxGeometry(0.32, 0.05, 0.05), mats.glow, 0, 0.13, -0.13, hd); break; } mesh(new THREE.BoxGeometry(0.4, 0.12, 0.08), mats.armor, 0, 0.62, 0.17, upper); mesh(new THREE.BoxGeometry(0.3, 0.035, 0.03), mats.glow, 0, 0.62, 0.215, upper); mesh(new THREE.BoxGeometry(0.32, 0.05, 0.05), mats.glow, 0, 0.13, -0.13, hd); break; }
   }
   // 1.76 : les pièces qui bougent ensemble et partagent une matière sont fusionnées (≈ 28 → 15 appels de dessin par personnage,
   // animation et apparence identiques). Gros gain sur les PC modestes, surtout en Battle Royale.
   // 1.77 : chapeau de l'événement saisonnier (bonnet de Noël, chapeau de sorcière…)
-  const hat = hatId !== undefined ? hatId : eventHat();
+  const hat = hatId || eventHat();
   if (hat) addHat(hat, hatHolder, all);
+  if (backId) addBack(backId, upper, all, realChars);
   { const groups = []; root.traverse(o => { if (o.isGroup) groups.push(o); }); for (const g of groups) mergeByMaterial(g); }
   // modèle simplifié pour les personnages lointains : tout le corps figé, un morceau par matière (≈ 5 appels au lieu de 18)
   root.updateMatrixWorld(true);
@@ -990,27 +992,6 @@ export function buildCharacter(agentId, teamColor, outfitId = null, hatId) {
   xray.visible = false;
   root.add(xray);
   return { root, upper, lower, legs, arms, head, hand, chest, lod, mats: all, xray, xmat, teamMat: mats.team, weapon: null, weaponId: null };
-}
-
-// chapeaux des événements saisonniers (tête : rayon 0,16, l'avant est vers -Z)
-export const HATS = ['santa', 'witch', 'party', 'crown', 'beanie', 'hearts', 'mask', 'fish', 'bunny', 'headphones', 'straw'];
-function addHat(id, head, all) {
-  const M = (color, o = {}) => { const m = new THREE.MeshStandardMaterial({ color, roughness: 0.6, ...o }); all.push(m); return m; };
-  const put = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, sc = null) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); if (sc) m.scale.set(...sc); m.castShadow = true; head.add(m); return m; };
-  const white = () => M('#f4f4f4', { roughness: 0.9 });
-  switch (id) {
-    case 'santa': { const red = M('#d62828', { roughness: 0.8 }), w = white(); put(new THREE.ConeGeometry(0.15, 0.32, 14), red, 0, 0.27, 0.03, 0.35); put(new THREE.TorusGeometry(0.14, 0.035, 8, 20), w, 0, 0.12, 0, Math.PI / 2); put(new THREE.SphereGeometry(0.045, 10, 8), w, 0, 0.4, 0.1); break; }
-    case 'witch': { const blk = M('#1b1b25'), pur = M('#7b2cbf', { emissive: '#3c096c', emissiveIntensity: 0.6 }); put(new THREE.ConeGeometry(0.16, 0.44, 14), blk, 0, 0.34, 0.02, 0.18); put(new THREE.CylinderGeometry(0.32, 0.32, 0.02, 24), blk, 0, 0.13, 0); put(new THREE.CylinderGeometry(0.162, 0.162, 0.04, 16, 1, true), pur, 0, 0.17, 0); break; }
-    case 'party': { const p = M('#ff4fa3', { emissive: '#ff4fa3', emissiveIntensity: 0.35 }), y = M('#ffd166', { emissive: '#ffd166', emissiveIntensity: 0.5 }); put(new THREE.ConeGeometry(0.09, 0.28, 12), p, 0.05, 0.27, 0, 0, 0, -0.25); put(new THREE.SphereGeometry(0.04, 8, 6), y, 0.085, 0.41, 0); put(new THREE.TorusGeometry(0.088, 0.012, 6, 16), y, 0.035, 0.17, 0, Math.PI / 2, 0, -0.25); break; }
-    case 'crown': { const gold = M('#f4c430', { metalness: 0.9, roughness: 0.25, emissive: '#7a5c00', emissiveIntensity: 0.3 }), gem = M('#e63946', { emissive: '#e63946', emissiveIntensity: 0.6 }); put(new THREE.CylinderGeometry(0.13, 0.13, 0.07, 16, 1, true), gold, 0, 0.16, 0); for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; put(new THREE.ConeGeometry(0.03, 0.07, 4), gold, Math.cos(a) * 0.12, 0.225, Math.sin(a) * 0.12); } put(new THREE.SphereGeometry(0.022, 8, 6), gem, 0, 0.165, -0.13); break; }
-    case 'beanie': { const b = M('#219ebc', { roughness: 0.95 }), w = white(); put(new THREE.SphereGeometry(0.168, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), b, 0, 0.03, 0); put(new THREE.TorusGeometry(0.16, 0.03, 8, 20), w, 0, 0.05, 0, Math.PI / 2); put(new THREE.SphereGeometry(0.05, 10, 8), w, 0, 0.21, 0); break; }
-    case 'hearts': { const r = M('#ff4d6d', { emissive: '#ff4d6d', emissiveIntensity: 0.7 }), band = M('#ffb3c1'); put(new THREE.TorusGeometry(0.165, 0.012, 6, 20, Math.PI), band, 0, 0.02, 0, 0, Math.PI / 2, 0); [-0.08, 0.08].forEach(x => { put(new THREE.CylinderGeometry(0.004, 0.004, 0.12), band, x, 0.2, 0); put(new THREE.SphereGeometry(0.035, 8, 6), r, x - 0.018, 0.27, 0, 0, 0, 0, [1, 1, 0.7]); put(new THREE.SphereGeometry(0.035, 8, 6), r, x + 0.018, 0.27, 0, 0, 0, 0, [1, 1, 0.7]); put(new THREE.ConeGeometry(0.048, 0.05, 8), r, x, 0.235, 0, Math.PI); }); break; }
-    case 'mask': { const m = M('#ff9f1c', { emissive: '#ff9f1c', emissiveIntensity: 0.3, metalness: 0.4 }), f = M('#2ec4b6', { emissive: '#2ec4b6', emissiveIntensity: 0.4 }); put(new THREE.BoxGeometry(0.32, 0.09, 0.05), m, 0, 0.02, -0.14); [-1, 1].forEach(sx => put(new THREE.ConeGeometry(0.025, 0.22, 6), f, sx * 0.17, 0.12, -0.1, 0, 0, sx * -0.5)); break; }
-    case 'fish': { const o = M('#ff8c42', { emissive: '#ff8c42', emissiveIntensity: 0.25 }); put(new THREE.SphereGeometry(0.1, 12, 8), o, 0, 0.2, 0, 0, 0, 0, [1.6, 0.8, 0.6]); put(new THREE.ConeGeometry(0.06, 0.1, 4), o, 0.2, 0.2, 0, 0, 0, Math.PI / 2); break; }
-    case 'bunny': { const w = white(), pk = M('#ffafcc'); [-0.07, 0.07].forEach(x => { put(new THREE.SphereGeometry(0.05, 10, 8), w, x, 0.3, 0, 0, 0, x > 0 ? -0.15 : 0.15, [0.7, 2.6, 0.45]); put(new THREE.SphereGeometry(0.03, 8, 6), pk, x, 0.3, -0.018, 0, 0, x > 0 ? -0.15 : 0.15, [0.6, 2.3, 0.3]); }); break; }
-    case 'headphones': { const k = M('#222831', { metalness: 0.5, roughness: 0.4 }), n = M('#00bbf9', { emissive: '#00bbf9', emissiveIntensity: 0.8 }); put(new THREE.TorusGeometry(0.175, 0.016, 6, 20, Math.PI), k, 0, 0.02, 0, 0, Math.PI / 2, 0); [-1, 1].forEach(sx => { put(new THREE.CylinderGeometry(0.06, 0.06, 0.05, 14), k, sx * 0.17, 0, 0, 0, 0, Math.PI / 2); put(new THREE.CylinderGeometry(0.03, 0.03, 0.052, 10), n, sx * 0.172, 0, 0, 0, 0, Math.PI / 2); }); break; }
-    case 'straw': { const st = M('#e9c46a', { roughness: 1 }), band = M('#e63946'); put(new THREE.CylinderGeometry(0.3, 0.3, 0.015, 24), st, 0, 0.13, 0); put(new THREE.CylinderGeometry(0.13, 0.15, 0.1, 18), st, 0, 0.19, 0); put(new THREE.CylinderGeometry(0.152, 0.152, 0.03, 18, 1, true), band, 0, 0.155, 0); break; }
-  }
 }
 export function mergeByMaterial(parent) {
   const groups = new Map();

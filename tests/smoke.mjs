@@ -47,6 +47,39 @@ try {
   t(!!await wf(m => m.type === 'matchStart'), 'Partie contre des bots lancée');
   t(!!await wf(m => m.type === 'snap', 3000), 'Le serveur envoie l\'état de la partie');
   w.close();
+  // casier (1.87) : compte, achat, équipement, objets visibles par les autres joueurs
+  const w2 = new WebSocket(`ws://127.0.0.1:${port}/ws`, { headers: { Origin: B } }); const m2 = [];
+  w2.on('message', d => m2.push(JSON.parse(d)));
+  await new Promise((res, rej) => { w2.on('open', res); w2.on('error', rej); });
+  const wf2 = async (f, ms = 5000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { const i = m2.findIndex(f); if (i >= 0) return m2.splice(i, 1)[0]; await wait(30); } return null; };
+  w2.send(JSON.stringify({ type: 'register', name: 'Casier_' + (Date.now() % 100000), password: 'Lampe-Verte-42!' }));
+  const reg = await wf2(m => m.type === 'welcome' || m.type === 'authError');
+  t(reg?.type === 'welcome' && reg.guest === false && Array.isArray(reg.profile?.cos?.owned), 'Création d\'un compte de test (casier inclus dans le profil)', reg?.text || '');
+  m2.length = 0;
+  w2.send(JSON.stringify({ type: 'cosBuy', id: 'h_bob' }));
+  const bought = await wf2(m => m.type === 'cosBought' || m.type === 'error');
+  t(bought?.type === 'cosBought' && bought.price === 300, 'Achat d\'un objet du casier avec des Éclats', bought?.text || '');
+  w2.send(JSON.stringify({ type: 'cosBuy', id: 'h_aureole' }));
+  t((await wf2(m => m.type === 'error'))?.text === 'Pas assez d\'Éclats.', 'Achat refusé sans assez d\'Éclats');
+  m2.length = 0;
+  w2.send(JSON.stringify({ type: 'cosEquip', eq: { hat: 'h_bob', back: 'b_rando', charm: 'c_orbe' } }));
+  const pr = await wf2(m => m.type === 'profile');
+  t(pr?.profile?.equipped?.hat === 'h_bob' && pr.profile.equipped.back === 'b_rando' && !pr.profile.equipped.charm && pr.profile.cos?.owned?.includes('h_bob'), 'Équipement du casier (objet non possédé refusé)');
+  m2.length = 0;
+  w2.send(JSON.stringify({ type: 'cosPresets', presets: [{ n: 'Ma <tenue>', a: 'ignis', hat: 'h_bob', back: '../x', w: { rifle: 'default' } }, null, { n: '' }] }));
+  const ps = (await wf2(m => m.type === 'profile'))?.profile?.cos?.presets || [];
+  t(ps.length === 3 && ps[0]?.n === 'Ma tenue' && ps[0].hat === 'h_bob' && !('back' in ps[0]) && ps[1] === null && ps[2]?.n === 'Préréglage 3', 'Préréglages du casier enregistrés et nettoyés', JSON.stringify(ps).slice(0, 120));
+  w2.send(JSON.stringify({ type: 'cosClaim', idx: 0 }));
+  t((await wf2(m => m.type === 'error'))?.text === 'Il faut 10 skins d\'armes pour ce palier.', 'Palier de l\'album refusé sans assez de skins');
+  w2.send(JSON.stringify({ type: 'quickBots', mode: 'ffa', difficulty: 'easy' }));
+  const ro = await wf2(m => m.type === 'matchStart' || m.type === 'roster', 8000);
+  t(!!ro?.players?.some(p => p.skins?.hat === 'h_bob' && p.skins?.back === 'b_rando'), 'Les autres joueurs voient le couvre-chef et le dos');
+  m2.length = 0;
+  await wait(600);
+  w2.send(JSON.stringify({ type: 'spray', d: [0, -1, 0] }));
+  const sp = await wf2(m => m.type === 'spray', 4000);
+  t(sp?.s === 'g_gg' && sp.p?.length === 3 && sp.n?.[1] === 1, 'Graffiti en partie (au sol, envoyé à tous les joueurs)', JSON.stringify(sp || null));
+  w2.close();
 } catch (e) { t(false, 'Erreur inattendue', e.message); }
 
 console.log(`\n${ok} réussis, ${ko} échoués`);

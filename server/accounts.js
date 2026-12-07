@@ -6,6 +6,7 @@ import crypto from 'node:crypto';
 import { SKINS, SKINNABLE, AGENTS, FINISHERS } from '../shared/data.js';
 import { sha256, COMMON_PASSWORDS } from './security.js';
 import { ensureUser, privateProgress, applyMatch, isLevelSkin } from './progression.js';
+import { cosView } from './locker.js';
 
 export const NAME_RE = /^[A-Za-z0-9_\-]{3,16}$/;
 // pseudos interdits : noms réservés au système et clés spéciales de JavaScript
@@ -161,7 +162,7 @@ export class Accounts {
   }
 
   publicProfile(u) {
-    return { name: u.name, eclats: u.eclats, owned: u.owned, equipped: u.equipped, agent: u.agent, stats: u.stats, progress: privateProgress(u, this.questOverrides) };
+    return { name: u.name, eclats: u.eclats, owned: u.owned, equipped: u.equipped, agent: u.agent, stats: u.stats, progress: privateProgress(u, this.questOverrides), cos: cosView(u) };
   }
 
   buySkin(u, skinId) {

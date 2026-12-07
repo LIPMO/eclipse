@@ -40,7 +40,7 @@ export const ACTIONS = [
   ['abilityQ', 'Capacité 1'], ['abilityE', 'Capacité 2'], ['ult', 'Ultime'],
   ['interact', 'Poser / désamorcer'], ['buy', 'Menu d\'achat'], ['scoreboard', 'Tableau des scores'], ['chat', 'Chat (tous)'],
   ['teamChat', 'Chat d\'équipe'], ['radio', 'Messages radio'], ['mark', 'Marquer une position (ping)'], ['emote', 'Émotes'], ['inspect', 'Inspecter l\'arme'], ['react', 'Féliciter un coéquipier (👏)'],
-  ['drop', 'Lâcher l\'arme en main'], ['lastWeapon', 'Arme précédente'], ['bigMap', 'Grande carte (maintenir)'], ['ready', 'Prêt (phase d\'achat) / défi de visée'], ['rebuy', 'Racheter l\'équipement précédent'], ['melee', 'Coup de crosse (attaque rapide au corps à corps)'], ['muteAll', 'Couper / remettre tout le son']
+  ['drop', 'Lâcher l\'arme en main'], ['lastWeapon', 'Arme précédente'], ['bigMap', 'Grande carte (maintenir)'], ['ready', 'Prêt (phase d\'achat) / défi de visée'], ['rebuy', 'Racheter l\'équipement précédent'], ['melee', 'Coup de crosse (attaque rapide au corps à corps)'], ['spray', 'Graffiti (casier)'], ['muteAll', 'Couper / remettre tout le son']
 ];
 
 // ---------- viseur ----------

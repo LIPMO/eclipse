@@ -676,6 +676,7 @@ export class Match {
       case 'ability': return this.handleAbility(p, msg);
       case 'interact': p.interact = !!msg.on; if (p.interact) p.interactPos = p.pos.slice(); return;
       case 'mark': return this.handleMark(p, msg);
+      case 'spray': return this.handleSpray(p, msg);
       case 'emote': return this.handleEmote(p, msg);
       case 'emoteStop': this.broadcast({ type: 'emoteStop', i: p.id }); return;
     }
@@ -708,6 +709,30 @@ export class Match {
     }
     const msg = { type: 'mark', i: p.id, n: p.name, p: pt.map(r2), d: danger ? 1 : 0 };
     for (const q of this.players.values()) if (q === p || (!isFfa(this.mode) && q.team === p.team)) this.send(q, msg);
+  }
+
+  // graffiti (1.87) : le point d'impact est calculé par le serveur à partir du regard (4,5 m au plus),
+  // un graffiti toutes les 10 secondes par joueur ; tout le monde le voit
+  handleSpray(p, m) {
+    if (!p.alive || this.phase === 'over' || p.inBus) return;
+    const T = this.time;
+    if (T - (p.sprayT ?? -99) < 10) return;
+    if (!Array.isArray(m.d) || m.d.length !== 3 || !m.d.every(finite)) return;
+    const dir = norm(m.d);
+    if (!dir.every(finite) || Math.hypot(...dir) < 0.5) return;
+    const eye = this.eye(p), MAXD = 4.5;
+    const r = raycastBoxes(eye, dir, MAXD, this.allBoxes());
+    if (!(r.t < MAXD) || !r.box) return;
+    const pt = [eye[0] + dir[0] * r.t, eye[1] + dir[1] * r.t, eye[2] + dir[2] * r.t];
+    let n = [0, 1, 0];
+    if (r.box.kind !== 'floor' && r.box.min && r.box.max) {
+      const b = r.box, faces = [[Math.abs(pt[0] - b.min[0]), [-1, 0, 0]], [Math.abs(pt[0] - b.max[0]), [1, 0, 0]], [Math.abs(pt[1] - b.min[1]), [0, -1, 0]], [Math.abs(pt[1] - b.max[1]), [0, 1, 0]], [Math.abs(pt[2] - b.min[2]), [0, 0, -1]], [Math.abs(pt[2] - b.max[2]), [0, 0, 1]]];
+      faces.sort((x, y) => x[0] - y[0]); n = faces[0][1];
+    }
+    if (n[1] < 0) return; // pas sous les plafonds
+    p.sprayT = T;
+    const s = typeof p.skins?.spray === 'string' && /^g_[a-z0-9_]{1,40}$/.test(p.skins.spray) ? p.skins.spray : 'g_gg';
+    this.broadcast({ type: 'spray', i: p.id, s, p: pt.map(r2), n });
   }
 
   handleInput(p, m) {

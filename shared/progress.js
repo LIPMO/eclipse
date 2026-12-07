@@ -122,6 +122,10 @@ export const ACHIEVEMENTS = [
   // 1.19 : collections de skins complètes (bonus d'Éclats et titre)
   ...SKIN_SETS.map(set => ({ id: 'set_' + setKey(set), label: `Collection ${set}`, desc: `Posséder les 10 skins de la collection ${set}`, reward: 800, title: 'set_' + setKey(set),
     check: u => SKINS.filter(s => s.set === set).every(s => (u.owned || []).includes(s.id)) })),
+  // 1.87 : casier
+  { id: 'cos_10', label: 'Styliste', desc: 'Posséder 10 objets du casier achetés ou gagnés', reward: 400, title: 'styliste', check: u => (u.cos?.owned || []).length >= 10 },
+  { id: 'cos_30', label: 'Icône de mode', desc: 'Posséder 30 objets du casier achetés ou gagnés', reward: 1200, title: 'icone', check: u => (u.cos?.owned || []).length >= 30 },
+  { id: 'album_5', label: 'Archiviste', desc: 'Récupérer 5 récompenses de l\'album de collection', reward: 800, title: 'archiviste', check: u => (u.cos?.album || []).length >= 5 },
   { id: 'sets_all', label: 'Grand collectionneur', desc: `Compléter les ${SKIN_SETS.length} collections de skins`, reward: 3000, title: 'collectionneur', check: u => SKINS.filter(s => s.set).every(s => (u.owned || []).includes(s.id)) },
 ];
 
@@ -131,7 +135,7 @@ export const TITLES = {
   demolisseur: 'Démolisseur', demineur: 'Démineur', mvp: 'Joueur décisif', veteran: 'Vétéran', legende: 'Légende',
   fidele: 'Fidèle', polyvalent: 'Polyvalent', explorateur: 'Explorateur', eclipse: 'Éclipse', vengeur: 'Vengeur', faucon: 'Œil de faucon', remontada: 'Roi de la remontada',
   prestige1: 'Prestige I', prestige2: 'Prestige II', prestige3: 'Prestige III', prestige4: 'Prestige IV', prestige5: 'Prestige V', prestige6: 'Prestige VI', prestige7: 'Prestige VII', prestige8: 'Prestige VIII', prestige9: 'Prestige IX', prestige10: 'Prestige ultime',
-  fondateur: 'Fondateur', champion: 'Champion', testeur: 'Testeur', collectionneur: 'Grand collectionneur',
+  fondateur: 'Fondateur', champion: 'Champion', testeur: 'Testeur', collectionneur: 'Grand collectionneur', styliste: 'Styliste', icone: 'Icône de mode', archiviste: 'Archiviste',
   set_ocean: 'Seigneur des océans', set_volcan: 'Cœur de lave', set_foret: 'Gardien de la forêt', set_arctique: 'Roi des glaces', set_cyber: 'Cyber-légende',
   set_desert: 'Nomade des sables', set_royal: 'Altesse', set_sauvage: 'Bête sauvage', set_retro: 'Icône rétro', set_cosmos: 'Voyageur cosmique',
   // 1.28

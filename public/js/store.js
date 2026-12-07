@@ -6,7 +6,7 @@ export const DEFAULT_KEYS = {
   fire: 'Mouse0', scope: 'Mouse2', reload: 'KeyR', slot1: 'Digit1', slot2: 'Digit2', slot3: 'Digit3', bag1: 'Digit4', bag2: 'Digit5', bag3: 'Digit6', potHeal: 'Digit7', potShield: 'Digit8', nade: 'Digit9',
   abilityQ: 'KeyQ', abilityE: 'KeyE', ult: 'KeyX', interact: 'KeyF', buy: 'KeyB', scoreboard: 'Tab', chat: 'Enter',
   teamChat: 'KeyY', radio: 'KeyT', mark: 'Mouse1', emote: 'KeyV', inspect: 'KeyG', react: 'KeyH',
-  drop: 'KeyJ', lastWeapon: 'KeyZ', bigMap: 'KeyM', ready: 'KeyP', rebuy: 'KeyN', muteAll: 'F8', melee: 'KeyK',
+  drop: 'KeyJ', lastWeapon: 'KeyZ', bigMap: 'KeyM', ready: 'KeyP', rebuy: 'KeyN', muteAll: 'F8', melee: 'KeyK', spray: 'KeyL',
 };
 export const DEFAULT_SETTINGS = {
   // souris
@@ -65,5 +65,7 @@ export function applyServerProfile(p) {
   data.name = p.name; data.eclats = p.eclats; data.owned = p.owned.slice(); data.equipped = { ...data.equipped, ...p.equipped }; data.agent = p.agent || data.agent; data.stats = p.stats; data.progress = p.progress || null;
   // favoris de la boutique : ceux du compte font foi
   if (Array.isArray(p.progress?.loadouts) && p.progress.loadouts.length === 3) data.loadouts = p.progress.loadouts.slice();
+  // 1.87 : casier (objets possédés, album, préréglages) ; les objets portés du compte font foi (vide = rien de porté)
+  if (p.cos) { data.cos = p.cos; for (const k of ['hat', 'back', 'chute', 'trail', 'charm', 'spray']) data.equipped[k] = p.equipped?.[k] || ''; }
 }
 export function save() { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch { /* stockage indisponible */ } }
