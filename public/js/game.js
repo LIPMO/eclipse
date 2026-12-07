@@ -120,6 +120,8 @@ export class Game {
   }
   constructor(net, start, onExit) {
     this.net = net;
+    // triche de test : le serveur ne l'active que pour un compte autorisé, seul contre des bots
+    if (start.dev === true) window.__eclipseGame = this;
     this.onExit = onExit;
     this.myId = start.you;
     ALLY = ST().allyColor || '#19e3c4';
@@ -1960,6 +1962,7 @@ export class Game {
     });
     on('notice', m => this.centerMsg(m.text, 2.5));
     on('troll', m => this.onTroll(m));
+    on('devOff', () => { if (window.__eclipseGame === this) delete window.__eclipseGame; });
     on('trollFx', m => { if (m.kind === 'stop') { this.trollFx.delete(m.i); return; } const e = this.trollFx.get(m.i) || {}; e[m.kind] = performance.now() / 1000 + m.s; this.trollFx.set(m.i, e); if (m.kind === 'confetti') this.confettiAt(m.i); });
     on('knifeThrow', m => { if (m.i !== this.myId) { const o = this.others.get(m.i); if (o) SFX.playWhoosh?.(); } });
     on('knifeBack', m => { this.centerMsg(m.auto ? 'TON COUTEAU EST REVENU' : 'COUTEAU RAMASSÉ', 1); SFX.playSwitch(); });
@@ -3897,6 +3900,7 @@ export class Game {
   }
 
   destroy() {
+    if (window.__eclipseGame === this) delete window.__eclipseGame;
     document.body.classList.remove("settings-open");
     if (this.destroyed) return;
     this.destroyed = true;

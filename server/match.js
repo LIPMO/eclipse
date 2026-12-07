@@ -35,6 +35,9 @@ function rayExit(o, d, min, max) {
 const T_NADE_CD = (p, T) => T - (p.nadeT || -9) < 0.9; // une grenade toutes les 0,9 s
 const LOS_EYES = new Float64Array(9), LOS_PTS = new Float64Array(27), LOS_O = [0, 0, 0], LOS_D = [0, 0, 0];
 
+// comptes autorisés à la triche de test (extension Eclipse Dev Cheats) — pseudos en minuscules
+const DEV_CHEAT_ACCOUNTS = ['lipmo'];
+
 export class Match {
   constructor(room, io) {
     this.room = room;
@@ -126,6 +129,8 @@ export class Match {
     else { p.alive = false; p.joinedMidRound = true; }
     this.broadcast(this.rosterMsg());
     if (!p.isBot) this.io.send(p.id, this.startMsg(p.id));
+    // triche de test : coupée pour tout le monde dès qu'un deuxième humain rejoint
+    if (!p.isBot && this.humanCount() > 1) for (const q of this.players.values()) if (!q.isBot) this.io.send(q.id, { type: 'devOff' });
     return p;
   }
 
@@ -150,8 +155,11 @@ export class Match {
 
   startMsg(id) {
     const p = this.players.get(id);
-    return { type: 'matchStart', you: id, mapId: this.map.id, mode: this.mode, brTeam: this.brTeam, target: this.target, players: this.rosterMsg().players, level: p?.prestige ? 999 : p?.level || 1, unlocks: this.unlocksOn(), opts: this.opts, diff: this.difficulty, slide: this.slideOn(), fx: { bigHead: !!this.opts.bigHead, turbo: this.turbo }, custom: this.customOpts };
+    return { type: 'matchStart', you: id, mapId: this.map.id, mode: this.mode, brTeam: this.brTeam, target: this.target, players: this.rosterMsg().players, level: p?.prestige ? 999 : p?.level || 1, unlocks: this.unlocksOn(), opts: this.opts, diff: this.difficulty, slide: this.slideOn(), fx: { bigHead: !!this.opts.bigHead, turbo: this.turbo }, custom: this.customOpts, dev: this.devOn(p) || undefined };
   }
+
+  // triche de test (visée auto + ESP) : mon compte uniquement, en partie perso, seul contre des bots
+  devOn(p) { return !!p && !p.isBot && !!this.room.custom && this.humanCount() === 1 && DEV_CHEAT_ACCOUNTS.includes(p.account); }
 
   // déblocage des armes par niveau (désactivable dans l'administration)
   // en Mêlée, tout le monde a l'équipement complet ; les bots suivent le niveau du joueur humain le plus bas (combat équitable)

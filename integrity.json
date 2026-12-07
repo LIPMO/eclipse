@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-07T10:42:09.166Z",
+ "generated": "2026-12-07T20:35:46.256Z",
  "files": {
   "node_modules/three/build/three.module.js": "ce1fa418de16a19495a9f72495580e3015d7745c296d3ce0485897f902ddedfb",
   "node_modules/three/examples/jsm/math/SimplexNoise.js": "9b8d541b77b0ddc79afaa6a1de8941452c191b8b9006f04e7b8fc422e2b263f7",
@@ -55,7 +55,7 @@
   "public/js/dress.js": "5c19e63ef895d406fdcbb2068c9594e29b6bc114ac0c5d70b4f09469100f0e47",
   "public/js/eventdeco.js": "1e803881fc93a110ef096eb7f09e9bb426131f3f277fc341a9c7de1dfbb0baf4",
   "public/js/fx.js": "4cf86bd738f82fc23e6109cf8f5f98ad4c21b3ddd6fedb2b1216086e1f7ca364",
-  "public/js/game.js": "be2ae136b8e1d7a1a157ca05c8db52da53415232c6d47b912db4719b02d69518",
+  "public/js/game.js": "bf944c280d6dfd1654ab5a6a08de56ece05ab96d7e80fd02224384f48933b9f7",
   "public/js/gamepad.js": "ab4d0225a3e66baf1aee4a3936919ad6e459d081c6e6c826c708f6a0147de1c6",
   "public/js/guns-hd.js": "17e79ab8b6001a2825e1944ebf4d3ce9ef73047fc493e700a3cb4deb36fe6c88",
   "public/js/hands.js": "caf322fb53a3cd798d8064d9a2998d4fdc255b85c0cc0deb41f689e9505ad9c3",
