@@ -1,5 +1,18 @@
 [
   {
+    "version": "1.88.0",
+    "date": "2026-12-07",
+    "title": "Anti-triche renforcé",
+    "items": [
+      "Le serveur contrôle plus strictement la vitesse de déplacement, sur la durée et pas seulement d'un instant à l'autre.",
+      "Traverser un mur est maintenant détecté : le joueur est renvoyé de son côté.",
+      "La cadence de tir moyenne d'une arme ne peut plus dépasser sa vraie cadence.",
+      "Les statistiques suspectes (précision, tirs à la tête) sont aussi vérifiées pendant la partie, pour prévenir l'équipe plus tôt. Toujours aucune sanction automatique : c'est l'équipe qui décide.",
+      "Les joueurs honnêtes ne sont pas gênés : glissades, sauts, parachute, bonus de vitesse et petites coupures réseau restent tolérés.",
+      "De nouveaux tests automatiques attaquent le serveur à chaque mise à jour pour vérifier que ces protections tiennent."
+    ]
+  },
+  {
     "version": "1.87.0",
     "date": "2026-12-07",
     "title": "Le Casier : couvre-chefs, breloques, parachutes, graffitis et collections",

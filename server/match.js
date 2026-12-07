@@ -1,11 +1,13 @@
 // Logique de partie autoritaire côté serveur
 import { brTeamSize, WEAPONS, AGENTS, ROUND, FFA, DUEL, PLAYER, MOVE, TICK_RATE, ARMOR, REWARDS, sideOf, AGENT_ORDER, isFfa, isLastStand, BR, GUN_LADDER, KIT, WEAPON_RULES, cleanCustomOpts, SNAP_EVERY, STATS_EVERY, KNIFE_THROW, lossBonus, knifePower, TIMEOUT, reloadTime, partialShells, FALL, BASH } from '../shared/data.js';
 import { parseMap, CELL } from '../shared/maps.js';
-import { raycastT, indexBoxes, raycastBoxes, rayAABB, raySphere, hitboxes, norm, groundHeight, depenetrate } from '../shared/physics.js';
+import { raycastT, indexBoxes, boxesNear, raycastBoxes, rayAABB, raySphere, hitboxes, norm, groundHeight, depenetrate } from '../shared/physics.js';
 import { BotBrain } from './bot.js';
 import { WEAPON_UNLOCK } from '../shared/progress.js';
 // retard de la retransmission pour les amis spectateurs (ms)
 export const FRIEND_DELAY = 10000;
+// anti-triche (1.88) : réserve de déplacement, en secondes de course à la vitesse maximale autorisée (lag du réseau)
+const MOVE_LAG = 2;
 
 const r2 = v => Math.round(v * 100) / 100;
 const r3 = v => Math.round(v * 1000) / 1000;
@@ -441,14 +443,16 @@ export class Match {
     this.io.onEvent?.('end', { winner, duration: this.time, mvp: mvp?.name, players: stats.filter(s => !s.bot).map(s => ({ name: s.name, kills: s.kills, deaths: s.deaths, team: s.team })) });
   }
 
-  // anti-triche statistique : précision et tirs à la tête anormalement élevés sur un échantillon suffisant
+  // anti-triche statistique : précision et tirs à la tête anormalement élevés sur un échantillon suffisant.
+  // 1.88 : aussi vérifié pendant la partie (toutes les 20 s), pour prévenir l'équipe pendant que le joueur est encore là.
+  // Une seule alerte par joueur et par partie, et aucune sanction automatique : c'est l'équipe qui décide.
   statCheck(p) {
-    if (!this.acOn()) return;
+    if (!this.acOn() || p.statAlerted) return;
     const reasons = [];
     if (p.kills >= 12 && p.hsKills / p.kills >= 0.8) reasons.push(`${Math.round(p.hsKills / p.kills * 100)} % d'éliminations à la tête (${p.hsKills}/${p.kills})`);
     if (p.shots >= 60 && p.hits / p.shots >= 0.75) reasons.push(`précision de ${Math.round(p.hits / p.shots * 100)} % sur ${p.shots} tirs`);
     if (p.deaths === 0 && p.kills >= 25) reasons.push(`${p.kills} éliminations sans mourir`);
-    if (reasons.length) this.io.onEvent?.('cheat', { name: p.name, account: p.account, reason: 'statistiques : ' + reasons.join(', '), strikes: p.cheatStrikes || 0, stat: true });
+    if (reasons.length) { p.statAlerted = true; this.io.onEvent?.('cheat', { name: p.name, account: p.account, reason: 'statistiques : ' + reasons.join(', '), strikes: p.cheatStrikes || 0, stat: true }); }
   }
 
   // ---------- FFA ----------
@@ -744,32 +748,65 @@ export class Match {
     if (p.tpGrace > T && Math.hypot(np[0] - p.tpPos[0], np[2] - p.tpPos[2]) > 3) { this.applyLook(p, m); return; }
     p.tpGrace = 0;
     if (p.trollFreeze > T && Math.hypot(np[0] - p.pos[0], np[2] - p.pos[2]) > 0.05) { this.applyLook(p, m); return; }
-    // anti-speedhack / téléportation / vol : la distance parcourue doit être physiquement possible
+    // anti-speedhack / téléportation / vol : la distance parcourue doit être physiquement possible.
+    // 1.88 : réserve de déplacement qui se remplit avec le temps (à la vitesse maximale autorisée) et garde au plus
+    // MOVE_LAG s de course d'avance pour le lag. Avant, une marge fixe s'ajoutait à CHAQUE message : en envoyant
+    // beaucoup de messages, on pouvait aller des dizaines de fois plus vite que la course sans être détecté.
     if (p.moveBonusEnd && T > p.moveBonusEnd) { p.moveBonus = 0; p.moveBonusEnd = 0; }
     const last = p.lastValid || { pos: p.pos, t: T };
-    const elapsed = Math.min(2, T - last.t) + 0.35; // marge pour la gigue réseau
     const maxSpeed = MOVE.run * 1.3 * Math.max(1, p.speedMul, p.speedPeakEnd > T ? p.speedPeak : 1) + 0.5;
-    const base = maxSpeed * elapsed + 1;
+    const cap = maxSpeed * MOVE_LAG + 1;
+    p.moveBudget = Math.min(cap, (p.moveBudget ?? cap) + maxSpeed * Math.max(0, T - (p.moveBudgetT ?? T)));
+    p.moveBudgetT = T;
     const d = Math.hypot(np[0] - last.pos[0], np[2] - last.pos[2]);
     if (p.chuteEnd > T && np[1] < 0.15) p.chuteEnd = Math.min(p.chuteEnd, T + 1); // posé : fin du parachute
     const flying = np[1] > (p.chuteEnd > T ? BR.drop.height + 2 : this.opts.lowGrav ? 9 : p.wallJumpEnd > T ? 6.6 : 4.8); // plus haut que caisse haute + saut (+ sauts muraux)
     const ac = this.io.anticheat ? this.io.anticheat() : { on: true, strikes: 5 };
-    if (ac.on !== false && (d > base + (p.moveBonus || 0) || flying)) {
+    // 1.88 : traversée d'un mur (le client ne peut pas passer à travers une boîte solide)
+    const wall = ac.on !== false && !flying && d > 0.1 && this.passesThrough(last.pos, np);
+    if (ac.on !== false && (d > p.moveBudget + (p.moveBonus || 0) || flying || wall)) {
       p.cheatStrikes = (p.cheatStrikes || 0) + 1;
       const at = ac.strikes || 5;
       if (p.cheatStrikes === at || p.cheatStrikes % 50 === 0) {
-        this.io.onEvent?.('cheat', { name: p.name, account: p.account, reason: flying ? `vol (altitude ${np[1].toFixed(1)} m)` : `vitesse (${d.toFixed(1)} m en ${(elapsed - 0.35).toFixed(2)} s)`, strikes: p.cheatStrikes });
+        this.io.onEvent?.('cheat', { name: p.name, account: p.account, reason: flying ? `vol (altitude ${np[1].toFixed(1)} m)` : wall ? `traversée d'un mur (${d.toFixed(1)} m)` : `vitesse (${d.toFixed(1)} m, réserve ${p.moveBudget.toFixed(1)} m)`, strikes: p.cheatStrikes });
       }
-      this.teleport(p, last.pos, p.yaw);
+      this.teleport(p, last.pos, p.yaw); // la réserve n'est pas remise à zéro : on ne gagne rien à se faire renvoyer
       return;
     }
-    if (d > base) p.moveBonus = Math.max(0, p.moveBonus - (d - base));
+    if (d > p.moveBudget) { p.moveBonus = Math.max(0, (p.moveBonus || 0) - (d - p.moveBudget)); p.moveBudget = 0; } else p.moveBudget -= d;
     if (d > 0.05 || (finite(m.y) && Math.abs(m.y - p.yaw) > 0.02)) { p.lastActive = T; p.afkWarned = false; }
     if (Math.abs(np[1] - p.pos[1]) < 0.01 && T > (p.wallJumpEnd || 0) - 1.9) p.wallJumps = 0; // posé : rebonds rechargés
     p.lastValid = { pos: np.slice(), t: T };
     p.pos = np;
     this.fallStep(p, np);
     this.applyLook(p, m);
+  }
+
+  // 1.88 : le trajet a→b (pieds) traverse-t-il une boîte solide de part en part ? On suit la ligne centrale du joueur
+  // à 0,4 m et 1 m au-dessus des pieds (sous la taille accroupie). Seule compte l'entrée par une face verticale et la sortie
+  // par la face opposée, dans une boîte trop haute pour sauter par-dessus : frôler un coin (faces voisines), monter sur une
+  // boîte (sortie par le dessus) ou sauter par-dessus une caisse ne déclenche rien. Un mur de capacité tout juste posé
+  // est ignoré (le client ne l'a peut-être pas encore reçu).
+  passesThrough(a, b) {
+    const x0 = Math.min(a[0], b[0]) - 0.5, x1 = Math.max(a[0], b[0]) + 0.5, z0 = Math.min(a[2], b[2]) - 0.5, z1 = Math.max(a[2], b[2]) + 0.5;
+    const dir = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], top = Math.max(a[1], b[1]) + 1.7;
+    for (const bx of boxesNear(this.allBoxes(), x0, z0, x1, z1)) {
+      if (bx.max[1] < top || bx.max[0] < x0 || bx.min[0] > x1 || bx.max[2] < z0 || bx.min[2] > z1) continue;
+      if (bx.born != null && this.time - bx.born < 0.75) continue;
+      for (const hy of [0.4, 1]) {
+        let tIn = -Infinity, tOut = Infinity, axIn = -1, axOut = -1, miss = false;
+        for (let ax = 0; ax < 3; ax++) {
+          const o = a[ax] + (ax === 1 ? hy : 0), dv = dir[ax];
+          if (Math.abs(dv) < 1e-9) { if (o <= bx.min[ax] || o >= bx.max[ax]) { miss = true; break; } continue; }
+          let t1 = (bx.min[ax] - o) / dv, t2 = (bx.max[ax] - o) / dv;
+          if (t1 > t2) { const s = t1; t1 = t2; t2 = s; }
+          if (t1 > tIn) { tIn = t1; axIn = ax; }
+          if (t2 < tOut) { tOut = t2; axOut = ax; }
+        }
+        if (!miss && tIn < tOut && tIn > 0 && tOut < 1 && axIn === axOut && axIn !== 1) return true;
+      }
+    }
+    return false;
   }
 
   // glissade : le client prévient au départ ; le serveur limite la fréquence et accorde un peu de distance
@@ -1082,12 +1119,20 @@ export class Match {
     const d = WEAPONS[w.id];
     const interval = 1 / (d.rate * p.rateMul);
     if (this.time - p.lastShot < interval * 0.7) return;
+    // 1.88 : cadence moyenne. Le contrôle ci-dessus laisse passer un tir un peu en avance (gigue réseau), mais en enchaînant
+    // les tirs en avance on dépassait la cadence de l'arme (jusqu'à +43 %). Chaque arme a donc une réserve de 2 tirs qui se
+    // remplit à sa cadence : les tirs groupés par le réseau passent, la cadence soutenue ne dépasse jamais celle de l'arme.
+    const fbk = (this.fireBk ||= new WeakMap()), fcap = interval * 2;
+    let fb = fbk.get(w); if (!fb) fbk.set(w, fb = { c: fcap, t: this.time });
+    fb.c = Math.min(fcap, fb.c + (this.time - fb.t)); fb.t = this.time;
+    if (fb.c < interval * 0.95) return;
     if (d.type === 'melee' && p.knifeOut) return; // couteau lancé : il faut d'abord le ramasser
     if (d.type !== 'melee') {
       if (p.reloadEnd > this.time) { if (w.mag + this.reloadPartial(p) <= 0) return; this.cancelReload(p); }
       if (w.mag <= 0) return;
       if (!this.opts.infAmmo) w.mag--;
     }
+    fb.c -= interval;
     p.lastShot = this.time; p.protEnd = 0; p.lastActive = this.time;
     if (d.type !== 'melee') p.shots++;
     if (msg.a && d.ads) p.adsShots++; // tir au viseur (statistiques)
@@ -1424,7 +1469,7 @@ export class Match {
         const g = groundHeight(c[0], c[2], p.pos[1] + 0.5, this.map.boxes);
         const alongX = Math.abs(flat[2]) > Math.abs(flat[0]);
         const half = alongX ? [3.6, 0.45] : [0.45, 3.6];
-        const box = { min: [c[0] - half[0], g, c[2] - half[1]], max: [c[0] + half[0], g + 4.2, c[2] + half[1]], kind: 'ice', wallId: this.nextId++, hp: 400, end: T + 15 };
+        const box = { min: [c[0] - half[0], g, c[2] - half[1]], max: [c[0] + half[0], g + 4.2, c[2] + half[1]], kind: 'ice', wallId: this.nextId++, born: T, hp: 400, end: T + 15 };
         this.walls.push(box); this.wallBoxesCache = null;
         for (const q of this.players.values()) if (q.isBot && q.alive) depenetrate(q.pos, [box]);
         break;
@@ -1454,7 +1499,7 @@ export class Match {
         const g = groundHeight(c[0], c[2], p.pos[1] + 0.5, this.map.boxes);
         const alongX = Math.abs(flat[2]) > Math.abs(flat[0]);
         const half = alongX ? [5.2, 0.5] : [0.5, 5.2];
-        const box = { min: [c[0] - half[0], g, c[2] - half[1]], max: [c[0] + half[0], g + 3.6, c[2] + half[1]], kind: 'ice', wallId: this.nextId++, hp: 300, end: T + 10 };
+        const box = { min: [c[0] - half[0], g, c[2] - half[1]], max: [c[0] + half[0], g + 3.6, c[2] + half[1]], kind: 'ice', wallId: this.nextId++, born: T, hp: 300, end: T + 10 };
         this.walls.push(box); this.wallBoxesCache = null;
         for (const q of this.players.values()) if (q.isBot && q.alive) depenetrate(q.pos, [box]);
         this.fires.push({ id: this.nextId++, pos: [c[0], g, c[2]], r: 4, end: T + 8, dps: 0, slow: true, owner: p.id, kind: 'frost' });
@@ -1557,6 +1602,7 @@ export class Match {
     this.time += dt;
     this.tickCount++;
     const T = this.time;
+    if (T - (this.statT || 0) >= 20) { this.statT = T; for (const p of this.players.values()) if (!p.isBot) this.statCheck(p); } // 1.88
     if (this.traps?.length) this.tickTraps(T);
     const assault = !isFfa(this.mode); // modes à manches (assaut, duel)
 
