@@ -4,11 +4,13 @@ import { findPath, CELL } from '../shared/maps.js';
 import { collideMove, raycastBoxes, raySphere, norm } from '../shared/physics.js';
 
 // abil : probabilité d'utiliser une capacité quand l'occasion se présente ; hear : portée d'écoute des pas et des tirs
+// lead (1.89) : visée moins précise sur une cible qui bouge vite de côté (bouger sert enfin à esquiver)
+// help : le bot est plus indulgent avec un débutant ou un joueur en difficulté (voir Match.mercy)
 export const DIFF = {
-  easy:   { react: 0.65, aimErr: 0.055, turn: 5,  head: 0.08, fov: 1.1,  abil: 0.15, hear: 0 },
-  normal: { react: 0.42, aimErr: 0.03,  turn: 8,  head: 0.18, fov: 1.25, abil: 0.55, hear: 14 },
-  hard:   { react: 0.24, aimErr: 0.016, turn: 13, head: 0.32, fov: 1.4,  abil: 0.85, hear: 22 },
-  expert: { react: 0.17, aimErr: 0.011, turn: 17, head: 0.45, fov: 1.55, abil: 1,    hear: 30 },
+  easy:   { react: 0.65, aimErr: 0.055, turn: 5,  head: 0.08, fov: 1.1,  abil: 0.15, hear: 0,  lead: 0.035, help: true },
+  normal: { react: 0.42, aimErr: 0.03,  turn: 8,  head: 0.18, fov: 1.25, abil: 0.55, hear: 14, lead: 0.02,  help: true },
+  hard:   { react: 0.24, aimErr: 0.016, turn: 13, head: 0.32, fov: 1.4,  abil: 0.85, hear: 22, lead: 0.007 },
+  expert: { react: 0.17, aimErr: 0.011, turn: 17, head: 0.45, fov: 1.55, abil: 1,    hear: 30, lead: 0.003 },
   // champ de tir : cibles mobiles qui ne tirent pas
   cible:  { react: 99,   aimErr: 1,     turn: 4,  head: 0,    fov: 1.2,  abil: 0,    hear: 0, passive: true },
 };
@@ -78,9 +80,21 @@ export class BotBrain {
       const inFov = Math.abs(angDiff(yawTo, p.yaw)) < this.cfg.fov || dist < 5 ||
         (p.lastDamagedBy === q.id && T - p.lastDamagedAt < 2.5) || this.target === q;
       if (!inFov) continue;
-      if (dist < bd && this.canSee(q)) { bd = dist; best = q; }
+      // un débutant attire moins l'attention quand d'autres cibles sont là
+      const w = dist * (1 + 0.7 * this.mercyFor(q));
+      if (w < bd && this.canSee(q)) { bd = w; best = q; }
     }
     return best;
+  }
+
+  // indulgence envers un joueur humain (0 = aucune, 1 = maximale), seulement en Facile et Normal
+  mercyFor(q) { return this.cfg.help && !q.isBot ? this.m.mercy(q) : 0; }
+  // un joueur aidé n'est pas mitraillé par toute la partie à la fois : 1 ou 2 bots tirent, les autres attendent leur tour
+  mayFire(q, mercy) {
+    if (mercy < 0.3) return true;
+    let n = 0;
+    for (const o of this.m.players.values()) if (o !== this.p && o.alive && o.brain?.firingAt === q.id && this.m.time - o.brain.firingT < 0.6) n++;
+    return n < (mercy >= 0.6 ? 1 : 2);
   }
 
   chooseGoal() {
@@ -225,6 +239,14 @@ export class BotBrain {
     if ((k = keyOf('wall')) && side === 'def' && this.reached && m.phase === 'live' && !this.usedRound.has('wall') && this.heard) return this.use(k, this.dirTo(this.heard));
   }
 
+  // vitesse horizontale de la cible, mesurée entre deux regards du bot
+  targetVel(q, T) {
+    const l = this.seen;
+    if (!l || l.id !== q.id || T - l.t > 0.5) { this.seen = { id: q.id, t: T, x: q.pos[0], z: q.pos[2], v: [0, 0] }; return this.seen.v; }
+    if (T - l.t >= 0.1) { l.v = [(q.pos[0] - l.x) / (T - l.t), (q.pos[2] - l.z) / (T - l.t)]; l.x = q.pos[0]; l.z = q.pos[2]; l.t = T; }
+    return l.v;
+  }
+
   // écoute : pas de course et tirs proches (comme un joueur au casque)
   listen() {
     const m = this.m, p = this.p, T = m.time, range = this.cfg.hear;
@@ -263,7 +285,8 @@ export class BotBrain {
 
     if (enemy) {
       if (this.target !== enemy) {
-        this.target = enemy; this.reactUntil = T + cfg.react * (0.75 + Math.random() * 0.6); this.aimHead = Math.random() < cfg.head;
+        const mc = this.mercyFor(enemy);
+        this.target = enemy; this.reactUntil = T + cfg.react * (0.75 + Math.random() * 0.6) * (1 + 0.9 * mc); this.aimHead = Math.random() < cfg.head * (1 - mc);
         // nouvel ennemi repéré : le bot le marque pour ses coéquipiers humains (au plus toutes les 10 s)
         if (!isFfa(m.mode) && T - (this.lastMark ?? -99) > 10 && [...m.players.values()].some(q => !q.isBot && q.team === p.team && q !== p)) {
           this.lastMark = T;
@@ -284,11 +307,15 @@ export class BotBrain {
       p.yaw += angDiff(yawT, p.yaw) * k;
       p.pitch += (pitchT - p.pitch) * k;
       const aimed = Math.abs(angDiff(yawT, p.yaw)) < 0.12;
-      if (!cfg.passive && T > this.reactUntil && aimed && p.blindEnd < T && w) {
+      const mercy = this.mercyFor(enemy);
+      if (!cfg.passive && T > this.reactUntil && aimed && p.blindEnd < T && w && this.mayFire(enemy, mercy)) {
         const d = WEAPONS[w.id];
+        this.firingAt = enemy.id; this.firingT = T;
         if (d.type === 'melee' && dist > 2.4) { wishX = to[0] / dist; wishZ = to[2] / dist; }
         else {
-          const err = cfg.aimErr * (0.6 + dist / 35) + (d.spread || 0) * 0.5 + (d.type === 'sniper' ? 0.01 : 0);
+          // vitesse de la cible perpendiculaire à la ligne de tir : plus elle est grande, plus la visée est imprécise
+          const v = this.targetVel(enemy, T), side = Math.min(1.6, Math.abs(v[0] * to[2] - v[1] * to[0]) / Math.max(0.1, Math.hypot(to[0], to[2])) / MOVE.run);
+          const err = (cfg.aimErr * (0.6 + dist / 35) + (cfg.lead || 0) * side) * (1 + 1.5 * mercy) + (d.spread || 0) * 0.5 + (d.type === 'sniper' ? 0.01 : 0);
           const dirs = [];
           for (let i = 0; i < (d.pellets || 1); i++) {
             const pe = d.pellets > 1 ? d.spread : 0;

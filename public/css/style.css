@@ -1938,3 +1938,102 @@ body.app-slitaz .dl-btn, body.app-installed .dl-btn { display: none; }
   .lk-detail { flex-direction: column; }
   .lk-al-steps { grid-template-columns: repeat(10, 120px); }
 }
+
+/* ===== 1.89 : accueil, premiers pas, petits écrans et téléphone ===== */
+:root { --tb: 64px; --ft: 26px; }
+#menu .tab { top: var(--tb); bottom: var(--ft); }
+#tab-play .lobby { height: calc(100vh - var(--tb) - var(--ft)); height: calc(100dvh - var(--tb) - var(--ft)); }
+/* accueil */
+#tab-login .hero { height: auto; min-height: 100%; position: relative; padding: 10px 0 34px; }
+#tab-login .hero h1 { font-size: clamp(44px, 10vw, 118px); line-height: 1.05; }
+.hero-tag { margin: 6px 0 0; color: #dfe3f2; font-size: clamp(17px, 4.6vw, 22px); letter-spacing: .06em; }
+.tag2 { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 12px 0 0; }
+.tag2 span { font: 600 13px var(--head); letter-spacing: .06em; padding: 3px 10px; color: #c4c9dc; background: rgba(139, 92, 255, .14); border: 1px solid rgba(139, 92, 255, .3); }
+#play-now { width: min(440px, 92vw); margin-top: 22px; font-size: clamp(24px, 6.4vw, 34px); }
+.play-sub { margin: 8px 0 0; color: var(--muted); font-size: 14px; }
+#tab-login .auth-card { margin-top: 20px; }
+#tab-login.reg #play-now, #tab-login.reg .play-sub { display: none; }
+#home-lang { margin-top: 12px; }
+#home-lang button { padding: 5px 11px; font-size: 13px; }
+.hero-main { display: flex; flex-direction: column; align-items: center; max-width: 100%; }
+#play-now.back { font-size: clamp(20px, 5vw, 25px); }
+/* ordinateur et téléphone couché : le jeu à gauche, le compte à droite, sans défilement */
+@media (min-width: 1000px), (max-height: 480px) and (min-aspect-ratio: 3/2) {
+  #tab-login .hero { flex-direction: row; gap: clamp(24px, 6vw, 110px); }
+  #tab-login .auth-card { margin-top: 0; width: 360px; flex-shrink: 0; }
+  #tab-login .hero h1 { font-size: clamp(46px, 7.4vw, 112px); }
+}
+#logout-btn { display: inline-flex; align-items: center; gap: 7px; }
+/* première partie proposée */
+.first-card { text-align: center; max-width: 460px; margin: 0 auto; }
+.first-card h2 { font-size: 30px; } .first-card p { font-size: 16px; line-height: 1.45; color: #d6d9e8; }
+.first-card .btn.primary { font-size: 18px; padding: 14px; } .first-card .row { margin-top: 10px; display: flex; gap: 8px; }
+.end-acc p { margin: 0 0 8px; color: #d6d9e8; }
+/* premiers pas (consignes en jeu) */
+#coach { position: absolute; left: 26px; top: 36%; width: 290px; padding: 12px 16px 14px; z-index: 6; pointer-events: none; background: rgba(8, 10, 20, .84); border: 1px solid rgba(139, 92, 255, .45); border-left: 4px solid var(--accent); opacity: 0; transform: translateX(-16px); transition: opacity .25s, transform .25s, border-color .2s; }
+#coach.show { opacity: 1; transform: none; }
+#coach.ok { border-color: #3dff8a; }
+.co-h { display: flex; justify-content: space-between; font: 600 12px var(--head); letter-spacing: .12em; color: #b7a5ff; }
+.co-t { font: 700 21px/1.2 var(--head); letter-spacing: .04em; margin: 5px 0 0; }
+#coach.ok .co-t { color: #3dff8a; }
+.co-k { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+#coach kbd { font: 700 15px var(--head); padding: 4px 9px; min-width: 14px; text-align: center; background: #232a44; border: 1px solid #55608c; border-bottom-width: 3px; border-radius: 5px; color: #fff; }
+.co-s { margin-top: 7px; font-size: 15px; line-height: 1.35; color: #d6d9e8; }
+.co-b { height: 4px; margin-top: 10px; background: rgba(255, 255, 255, .12); } .co-b i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .12s; }
+#coach.ok .co-b i { background: #3dff8a; }
+#coach.touch { left: 50%; top: 98px; transform: translate(-50%, -10px); width: min(330px, 46vw); padding: 5px 12px 7px; text-align: center; }
+#coach.touch.show { transform: translate(-50%, 0); }
+#coach.touch .co-h { display: none; } #coach.touch .co-t { font-size: 14px; margin: 0; display: inline; } #coach.touch .co-k { display: inline-flex; margin: 0 0 0 6px; } #coach.touch kbd { font-size: 12px; padding: 0 7px; }
+#coach.touch .co-s { font-size: 12.5px; margin-top: 2px; line-height: 1.25; } #coach.touch .co-b { height: 3px; margin-top: 5px; }
+body.reduce-motion #coach { transition: none; }
+/* barre du haut : les 11 onglets tiennent sur un écran d'ordinateur portable */
+@media (max-width: 1700px) { .nav-wrap .nav button { padding: 20px 8px 18px; letter-spacing: .05em; font-size: 13px; } #logout-btn span { display: none; } #logout-btn { padding: 8px 12px; } }
+@media (max-width: 1500px) {
+  .nav-wrap .nav { gap: 0; } .nav-wrap .nav button { padding: 20px 6px 18px; letter-spacing: .02em; font-size: 12.5px; }
+  .topbar { gap: 12px; padding: 0 14px; } .topbar .logo { letter-spacing: .14em; font-size: 20px; gap: 8px; } .topbar .season-badge, .topbar .lvl-badge div { display: none; }
+  #locker-badge.on, .nav-locker #locker-badge { font-size: 0; min-width: 8px; width: 8px; height: 8px; padding: 0; }
+}
+@media (max-width: 1320px) { .topbar .pname { display: none; } }
+/* téléphone tenu droit : le menu passe sur deux lignes, rien n'est coupé */
+@media (max-width: 760px) and (max-aspect-ratio: 3/2) {
+  :root { --tb: 98px; --ft: 0px; }
+  .topbar { height: var(--tb); flex-wrap: wrap; align-content: flex-start; gap: 0 8px; padding: 0 12px; }
+  .topbar .logo { height: 52px; } .topbar .profile { height: 52px; margin-left: auto; gap: 8px; }
+  .topbar > .nav-wrap { order: 3; flex: 1 0 100%; height: 45px; }
+  .nav-wrap .nav { scrollbar-width: none; } .nav-wrap .nav::-webkit-scrollbar { display: none; }
+  .nav-wrap .nav button { padding: 12px 11px 11px; font-size: 14px; letter-spacing: .04em; } .nav-arrow { bottom: 0; }
+  #menu .site-legal { display: none; } #menu:has(#tab-login.active) .site-legal { display: block; height: var(--ft); overflow: hidden; }
+  #menu:has(#tab-login.active) .nav-wrap { display: none; } #menu:has(#tab-login.active) { --tb: 52px; --ft: 80px; }
+  #lobby > .season-banner { position: relative; top: 0; left: 0; right: 0; margin: 8px 14px 0; order: 0; }
+  .lobby > canvas { height: clamp(210px, 40dvh, 340px); }
+  .lb-top .lb-chip { font-size: 17px; }
+}
+/* téléphone couché : tout tient dans la hauteur */
+@media (max-height: 480px) and (min-aspect-ratio: 3/2) {
+  :root { --tb: 46px; --ft: 0px; }
+  .topbar { height: var(--tb); gap: 10px; padding: 0 max(12px, env(safe-area-inset-left)); } .topbar .logo { font-size: 0; gap: 0; } .topbar .profile { gap: 8px; }
+  .nav-wrap .nav { scrollbar-width: none; } .nav-wrap .nav::-webkit-scrollbar { display: none; } .nav-wrap .nav button { padding: 13px 9px 12px; font-size: 13px; } .nav-arrow { bottom: 0; }
+  #menu .site-legal, #lobby > .season-banner, .lb-hint, .lb-who { display: none; }
+  .tab { padding: 14px; }
+  #tab-play .lobby { display: block; margin: -14px -14px 14px; min-height: 0; height: calc(100dvh - var(--tb)); }
+  .lobby > canvas { position: absolute; height: 100%; }
+  .lb-top { position: absolute; left: 14px; top: 10px; padding: 0; } .lb-top .lb-chip { font-size: 15px; }
+  .lb-right { position: absolute; right: 14px; bottom: 12px; width: min(300px, 42vw); padding: 0; gap: 6px; } .lb-left { position: absolute; left: 14px; bottom: 12px; width: auto; max-width: 40vw; padding: 0; }
+  .lb-play { font-size: 28px; padding: 9px; } .lb-mode-card canvas { width: 70px; height: 50px; } .lb-mc-t { font-size: 19px; }
+  #tab-login .hero { padding: 0; } #tab-login .hero h1 { font-size: 40px; } #play-now, #play-now.back { margin-top: 10px; width: 300px; font-size: 21px; } .tag2, #auth-help { display: none; } .hero-tag { font-size: 17px; } #menu:has(#tab-login.active) .nav-wrap { visibility: hidden; }
+  #tab-login .auth-card { width: 270px; padding: 10px; } #tab-login .auth-card form { gap: 6px; margin-top: 8px; } #tab-login .auth-card input { padding: 7px 10px; } #tab-login .auth-error { min-height: 0; }
+}
+/* téléphone : les commandes tactiles s'effacent quand un menu ou l'écran de fin est ouvert (avant, elles bloquaient ses boutons) */
+#hud:has(#end-screen.show, #pause-menu.show, #settings-overlay.show, #report-overlay.show, #buy-menu.show) #touch-ui { display: none; }
+/* écran de fin plus haut que l'écran : on peut le faire défiler, le titre n'est plus coupé */
+#end-screen { align-items: flex-start; overflow-y: auto; } #end-screen .end-inner { margin: auto; }
+.end-acc { text-align: center; } .end-stats { overflow-x: auto; }
+@media (max-height: 480px) and (min-aspect-ratio: 3/2) { #end-screen .end-title { font-size: 34px; } .end-score { font-size: 17px; margin-bottom: 2px; } #end-screen .end-inner { padding: 12px; } }
+/* notifications dans les menus : sous le bandeau, plus jamais sur le bouton JOUER */
+body:has(#menu.active) #notifs { bottom: auto; top: calc(var(--tb) + 90px); }
+@media (max-width: 760px) and (max-aspect-ratio: 3/2) { body:has(#menu.active) #notifs { top: calc(var(--tb) + 8px); right: 4vw; } }
+@media (max-height: 480px) and (min-aspect-ratio: 3/2) { body:has(#menu.active) #notifs { top: calc(var(--tb) + 6px); width: min(320px, 44vw); } }
+/* menus en partie : toujours au-dessus des indications, et défilables quand l'écran est petit */
+#hud > .overlay:not(#scoreboard) { z-index: 20; }
+#buy-menu, #pause-menu { align-items: flex-start; overflow-y: auto; } #buy-menu > *, #pause-menu > * { margin: auto; }
+.ov-x { width: 40px; height: 40px; margin-left: auto; font-size: 18px; color: #fff; background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .2); cursor: pointer; } .ov-x:hover { background: var(--beta); }

@@ -1,9 +1,9 @@
 // Interface hors-jeu : connexion, salons, agents, collection, paramètres.
-import './i18n.js';
+import { setLang } from './i18n.js';
 import * as THREE from 'three';
 import { Net } from './net.js';
 import { Game, ANIMS, animateEmote } from './game.js';
-import { profile, save, session, setToken, applyServerProfile } from './store.js';
+import { profile, save, session, setToken, applyServerProfile, guestGames, goRegister } from './store.js';
 import { FINISHERS, AGENTS, AGENT_ORDER, SKINS, SKINNABLE, WEAPONS, isFfa, RARITY, rarityOf, ROLES, ABILITY_ICONS, OUTFITS, BOXES, boxPool, CUSTOM_RULES, CUSTOM_FLAGS, cleanCustomOpts, customSummary } from '/shared/data.js';
 import { parseMap, MAP_INFO, mapsForMode } from '/shared/maps.js';
 import { masteryOf, BANNERS, TITLES, setKey } from '/shared/progress.js';
@@ -109,6 +109,7 @@ document.addEventListener('eclats-changed', refreshProfileUI);
 function setAuthMode(mode) {
   state.authMode = mode;
   document.querySelectorAll('#auth-tabs button').forEach(b => b.classList.toggle('active', b.dataset.v === mode));
+  $('auth-name').placeholder = mode === 'guest' ? 'Pseudo (facultatif)' : 'Pseudo';
   $('auth-pass').style.display = mode === 'guest' ? 'none' : 'block';
   $('auth-pass2').style.display = mode === 'register' ? 'block' : 'none';
   $('auth-pass').autocomplete = mode === 'register' ? 'new-password' : 'current-password';
@@ -123,17 +124,22 @@ $('auth-form').onsubmit = e => {
   e.preventDefault();
   SFX.initAudio();
   const name = $('auth-name').value.trim(), pass = $('auth-pass').value;
+  if (state.authMode === 'guest') { playAsGuest(name); return; }
   if (!name) { $('auth-error').textContent = 'Entre un pseudo.'; return; }
-  if (state.authMode === 'guest') {
-    profile.name = name; save();
-    net.send('hello', { name, skins: profile.equipped, agent: profile.agent });
-  } else {
-    if (state.authMode === 'register' && pass !== $('auth-pass2').value) { $('auth-error').textContent = 'Les mots de passe ne correspondent pas.'; return; }
-    net.send(state.authMode, { name, password: pass });
-  }
+  if (state.authMode === 'register' && pass !== $('auth-pass2').value) { $('auth-error').textContent = 'Les mots de passe ne correspondent pas.'; return; }
+  net.send(state.authMode, { name, password: pass });
   $('auth-submit').disabled = true;
   setTimeout(() => { $('auth-submit').disabled = false; }, 1500);
 };
+// 1.89 : jouer sans compte. La toute première fois, la partie de découverte démarre tout de suite.
+function playAsGuest(name) {
+  SFX.initAudio();
+  if (name) { profile.name = name; save(); }
+  state.wantFirst = guestGames() === 0;
+  net.send('hello', { name, skins: profile.equipped, agent: profile.agent, played: guestGames() });
+  for (const id of ['auth-submit', 'play-now']) { $(id).disabled = true; setTimeout(() => { $(id).disabled = false; }, 1500); }
+}
+$('play-now').onclick = () => playAsGuest($('auth-name').value.trim() || profile.name || '');
 $('logout-btn').onclick = () => {
   if (!session.account) { location.reload(); return; }
   net.send('logout');
@@ -163,7 +169,8 @@ net.on('welcome', m => {
   $('logout-btn').style.display = '';
   refreshProfileUI();
   showTab('play');
-  maybeShowGuide();
+  if (state.wantFirst) { state.wantFirst = false; try { localStorage.setItem('eclipse_guide_vu', '1'); } catch { /* */ } net.send('firstGame'); }
+  else maybeShowGuide(!m.guest ? !m.profile?.stats?.matches : guestGames() === 0);
 });
 net.on('authError', m => {
   $('auth-submit').disabled = false;
@@ -521,6 +528,7 @@ net.on('matchEnd', () => { $('loadscr')?.classList.remove('show'); });
 net.on('matchStart', m => {
   document.getElementById('mmodal').classList.remove('show');
   showLoading(m);
+  state.wasFirst = !!m.first;
   if (state.game) state.game.destroy();
   $('menu').classList.remove('active');
   state.game = new Game(net, { ...m, guest: state.guest, host: !!(state.room && state.room.hostId === state.myId && state.room.private && !state.room.tournament) }, () => exitGame());
@@ -593,6 +601,12 @@ function exitGame() {
   $('menu').classList.add('active');
   refreshProfileUI();
   showTab(state.room ? 'room' : 'play');
+  // 1.89 : après la partie de découverte, retour au menu principal avec la suite
+  if (state.wasFirst) {
+    state.wasFirst = false;
+    if (state.room) net.send('leaveRoom');
+    notify({ kind: 'ET MAINTENANT ?', text: 'Appuie sur JOUER pour une vraie partie, ou sur CHANGER pour essayer le Battle Royale et le Gun Game.', ms: 25000, actions: [...(state.guest ? [['Créer mon compte', goRegister]] : []), ['Visiter le menu', () => startTour()]] });
+  }
   // conseil d'entraînement accepté en fin de partie : direction le champ de tir (1.26)
   let go = false; try { go = localStorage.getItem('eclipse_go_range') === '1'; localStorage.removeItem('eclipse_go_range'); } catch { /* */ }
   if (go && (!hub.party || hub.party.lead)) {
@@ -1573,8 +1587,20 @@ document.getElementById('gear-btn')?.addEventListener('click', () => { if (!docu
   nav.addEventListener('click', e => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
   upd(); setTimeout(upd, 500);
 })();
-setAuthMode(session.token ? 'login' : 'register');
-$('auth-name').value = profile.name || '';
+{
+  let reg = false; try { reg = sessionStorage.getItem('eclipse_inscription') === '1'; sessionStorage.removeItem('eclipse_inscription'); } catch { /* */ }
+  setAuthMode(session.token && !reg ? 'login' : 'register');
+  $('auth-name').value = profile.name || '';
+  const back = guestGames() > 0; // déjà venu en invité : on reprend là où on en était
+  $('play-now').textContent = back ? 'CONTINUER EN INVITÉ' : 'JOUER MAINTENANT';
+  $('play-now').classList.toggle('back', back);
+  $('tab-login').classList.toggle('reg', reg);
+  if (reg) setTimeout(() => $(profile.name ? 'auth-pass' : 'auth-name').focus(), 100);
+  document.querySelectorAll('#home-lang button').forEach(b => {
+    b.classList.toggle('active', b.dataset.l === (profile.settings.lang || 'fr'));
+    b.onclick = () => { profile.settings.lang = b.dataset.l; save(); setLang(b.dataset.l); document.querySelectorAll('#home-lang button').forEach(x => x.classList.toggle('active', x === b)); };
+  });
+}
 SFX.setVolume(profile.settings.vol);
 showTab('login');
 

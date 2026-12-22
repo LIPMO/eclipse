@@ -19,9 +19,10 @@ import { dressWalls } from './dress.js';
 import { addHands, knifeHands } from './hands.js';
 import { skinTone } from './human.js';
 import { TouchControls, isTouchDevice } from './touch.js';
+import { Coach, coachSeen } from './coach.js';
 import { pad } from './gamepad.js';
 import { emojify, isFriendName, openFeedback } from './hub.js';
-import { profile, save } from './store.js';
+import { profile, save, addGuestGame, goRegister } from './store.js';
 import { mountSettings, isRebinding, applyCrosshair, keyName } from './settings.js';
 import { WEAPON_UNLOCK, RADIO, REPORT_REASONS } from '/shared/progress.js';
 
@@ -189,6 +190,9 @@ export class Game {
     this.bindInput();
     this.bindNet();
     if (isTouchDevice() && !this.spec) this.touch = new TouchControls(this);
+    // 1.89 : consignes pas à pas pendant les toutes premières parties
+    this.wantCoach = !this.spec && !this.range && this.mode !== 'br' && (start.played ?? 99) < 2 && !coachSeen();
+    if (this.wantCoach) { clearTimeout(this.tipT); $('tip').classList.remove('show'); }
     if (this.spec) this.initSpectator();
     // événements serveur (1.15) annoncés au début de la partie
     { const ev = [start.fx?.turbo && 'TURBO (VITESSE ×1,3)', start.fx?.bigHead && !start.custom?.bigHead && 'GROSSES TÊTES', this.opts.lowGrav && !start.custom?.lowGrav && 'GRAVITÉ BASSE'].filter(Boolean); if (ev.length) setTimeout(() => { if (!this.destroyed) this.centerMsg('ÉVÉNEMENT : ' + ev.join(' · '), 4); }, 1800);
@@ -196,6 +200,7 @@ export class Game {
       const rules = customSummary(start.custom || {}, this.mode); if (rules.length) setTimeout(() => { if (!this.destroyed) this.centerMsg('PARTIE PERSO : ' + rules.join(' · '), 5); }, ev.length ? 6200 : 1800); }
     pad.attach(this);
     this.applyRoster(start.players);
+    if (this.wantCoach) this.coach = new Coach(this, KB);
     this.warmShaders();
     $('game').classList.add('active');
     this.onResize();
@@ -860,6 +865,7 @@ export class Game {
     $('banner').className = '';
     $('credits').style.display = isFfa(this.mode) ? 'none' : 'flex';
     $('click-to-play').style.display = isTouchDevice() ? 'none' : 'block';
+    $('buy-x').onclick = () => this.toggleBuy(false);
     this.buildAbilityHUD();
     this.buildBuyMenu();
   }
@@ -3121,6 +3127,7 @@ export class Game {
   // ======================= HUD (mise à jour) =======================
   updateHUD() {
     const s = this.snap, me = s.me;
+    this.coach?.update(performance.now() / 1000);
     const myTeam = this.roster.get(this.myId)?.team;
     // score + minuteur
     if (this.mode === 'gungame') {
@@ -3845,7 +3852,8 @@ export class Game {
     const win = isFfa(m.mode) ? m.winner === this.myId : m.winner === meR?.team;
     const reward = m.rewards?.[this.myId] ?? 0;
     if (m.mode === 'br') { if ((mine.place || 99) <= 3 && (mine.place || 99) > 1) this.medalClip('brTop3'); } else if (win) this.medalClip('matchWin');
-    if (this.isGuest) { profile.eclats += reward; save(); }
+    if (this.isGuest) { profile.eclats += reward; save(); addGuestGame(); }
+    this.coach?.destroy();
     void mine;
     $('end-title').textContent = win ? 'VICTOIRE' : 'DÉFAITE';
     $('end-title').className = 'end-title ' + (win ? 'win' : 'lose');
@@ -3855,7 +3863,8 @@ export class Game {
     $('end-reward').innerHTML = `<span class="gem"></span> +${reward} Éclats`;
     const mvp = m.stats.find(s => s.id === m.mvp);
     $('end-mvp').innerHTML = mvp ? `<span class="mvp-badge">MVP</span> ${agentIconHTML(mvp.agent, 'sm')} <b>${esc(mvp.name)}</b> <span class="muted">${mvp.score} pts · ${mvp.kills}/${mvp.deaths}/${mvp.assists} · ${mvp.dmg} dégâts</span>` : '';
-    $('end-progress').innerHTML = this.isGuest ? '<div class="muted">Crée un compte pour gagner de l\'XP, monter de niveau et accomplir des quêtes.</div>' : '<div class="muted">Calcul de la progression…</div>';
+    $('end-progress').innerHTML = this.isGuest ? '<div class="end-acc"><p>Crée un compte gratuit pour gagner de l\'XP, monter de niveau et garder tes statistiques.</p><button class="btn primary" id="end-account" type="button">CRÉER MON COMPTE</button></div>' : '<div class="muted">Calcul de la progression…</div>';
+    if ($('end-account')) $('end-account').onclick = () => { window.onbeforeunload = null; goRegister(); };
     const pct = (a, b) => b ? Math.round(a / b * 100) + ' %' : '—';
     const wn = id => WEAPONS[id]?.name || { fire: 'Feu', shock: 'Électricité', frost: 'Givre', trap: 'Piège', fall: 'Chute', bash: 'Coup de crosse', zone: 'Zone', nade: 'Grenade', bleed: 'À terre' }[id] || '—';
     const rows = m.stats.slice().sort((a, b) => b.score - a.score).map(s => `<div class="sb-row end-row ${s.id === this.myId ? 'me' : ''}" style="--c:${AGENTS[s.agent]?.color}">${agentIconHTML(s.agent, 'sm')}<span>${esc(this.nameOf(s.id) === '???' ? s.name : this.nameOf(s.id))}${s.id === m.mvp ? ' <span class="mvp-badge small">MVP</span>' : ''}</span><span>${s.score}</span><span>${s.kills}/${s.deaths}/${s.assists}</span><span>${s.dmg ?? ''}</span><span>${pct(s.hs || 0, s.kills)}</span><span>${pct(s.hits || 0, s.shots)}</span><span>${s.best || 0}</span><span class="small">${esc(wn(s.fav))}</span></div>`).join('');
@@ -3918,7 +3927,7 @@ export class Game {
     document.removeEventListener('pointerlockchange', this._plc);
     document.removeEventListener('settings-changed', this._sc);
     for (const u of this.unsubs) u();
-    this.touch?.destroy();
+    this.touch?.destroy(); this.coach?.destroy();
     if (pad.game === this) pad.attach(null);
     while (this.marks?.length) this.removeMark(0);
     this.composer?.dispose?.(); this.composer = null;

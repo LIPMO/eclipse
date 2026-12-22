@@ -80,6 +80,15 @@ try {
   const sp = await wf2(m => m.type === 'spray', 4000);
   t(sp?.s === 'g_gg' && sp.p?.length === 3 && sp.n?.[1] === 1, 'Graffiti en partie (au sol, envoyé à tous les joueurs)', JSON.stringify(sp || null));
   w2.close();
+  // 1.89 : première partie d'un invité sans pseudo, départ immédiat
+  const w3 = new WebSocket(`ws://127.0.0.1:${port}/ws`, { headers: { Origin: B } }); const m3 = [];
+  w3.on('message', d => { try { m3.push(JSON.parse(d)); } catch { /* binaire */ } });
+  await new Promise((r, j) => { w3.on('open', r); w3.on('error', j); });
+  w3.send(JSON.stringify({ type: 'hello', name: '', played: 0 })); w3.send(JSON.stringify({ type: 'firstGame' }));
+  for (let i = 0; i < 25 && !m3.some(m => m.type === 'matchStart'); i++) await wait(100);
+  const fg = m3.find(m => m.type === 'matchStart');
+  t(/^Invite/.test(m3.find(m => m.type === 'welcome')?.name || '') && fg?.first === true && fg.played === 0 && fg.players?.length === 6 && fg.target === 10 && fg.diff === 'easy', 'Première partie : immédiate, sans pseudo, 5 bots faciles, premier à 10', fg ? `${fg.mapId}` : 'pas de partie');
+  w3.close();
 } catch (e) { t(false, 'Erreur inattendue', e.message); }
 
 console.log(`\n${ok} réussis, ${ko} échoués`);

@@ -19,6 +19,11 @@ const S = () => profile.settings;
 // ---------- noms des touches ----------
 let layoutMap = null;
 if (navigator.keyboard && navigator.keyboard.getLayoutMap) navigator.keyboard.getLayoutMap().then(m => { layoutMap = m; }).catch(() => {});
+// 1.89 : Firefox et Safari ne donnent pas la disposition du clavier : AZERTY supposé pour un navigateur en français de France
+// ou de Belgique, puis corrigé dès la première frappe (la lettre réellement tapée fait foi)
+const learned = new Map();
+if (/^fr(-(FR|BE|LU|MC))?$/i.test(navigator.language || '')) for (const [c, k] of [['KeyW', 'Z'], ['KeyZ', 'W'], ['KeyA', 'Q'], ['KeyQ', 'A'], ['Semicolon', 'M'], ['KeyM', ',']]) learned.set(c, k);
+window.addEventListener('keydown', e => { if (!layoutMap && /^(Key|Semicolon|Comma)/.test(e.code) && e.key?.length === 1 && !e.altKey && !e.ctrlKey && !e.metaKey) learned.set(e.code, e.key.toUpperCase()); }, true);
 const SPECIAL = {
   Space: 'Espace', ShiftLeft: 'Maj G', ShiftRight: 'Maj D', ControlLeft: 'Ctrl G', ControlRight: 'Ctrl D', AltLeft: 'Alt', AltRight: 'Alt Gr',
   Tab: 'Tab', Enter: 'Entrée', Backspace: 'Retour', CapsLock: 'Verr. Maj', Escape: 'Échap', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→',
@@ -27,7 +32,8 @@ const SPECIAL = {
 export function keyName(code) {
   if (!code) return '—';
   if (SPECIAL[code]) return SPECIAL[code];
-  const ch = layoutMap && layoutMap.get(code);
+  if (/^Digit\d$/.test(code)) return code.slice(5); // « 1 » plutôt que « & » sur un clavier AZERTY
+  const ch = layoutMap ? layoutMap.get(code) : learned.get(code);
   if (ch) return ch.toUpperCase();
   return code.replace(/^Key/, '').replace(/^Digit/, '').replace(/^Numpad/, 'Pavé ');
 }

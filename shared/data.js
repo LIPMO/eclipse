@@ -135,7 +135,7 @@ export const CUSTOM_RULES = {
   respawn: { label: 'Réapparition', def: 0, modes: ['ffa', 'gungame'], opts: [[0, '3 s (normal)'], [1, '1 s'], [5, '5 s']] },
 };
 // interrupteurs des parties personnalisées
-export const CUSTOM_FLAGS = [['infAmmo', 'Munitions infinies'], ['noAbilities', 'Sans capacités (armes uniquement)'], ['headOnly', 'Tirs à la tête uniquement'], ['lowGrav', 'Gravité basse'], ['bigHead', 'Grosses têtes'], ['friendlyFire', 'Tir allié (dégâts divisés par deux)'], ['randomMap', 'Carte aléatoire à chaque partie'], ['knifeRound', 'Manche au couteau : le gagnant choisit son côté (Assaut)']];
+export const CUSTOM_FLAGS = [['infAmmo', 'Munitions infinies'], ['noAbilities', 'Sans capacités (armes uniquement)'], ['headOnly', 'Tirs à la tête uniquement'], ['lowGrav', 'Gravité basse'], ['bigHead', 'Grosses têtes'], ['friendlyFire', 'Tir allié (dégâts divisés par deux)'], ['randomMap', 'Carte aléatoire à chaque partie'], ['noHelp', 'Bots sans indulgence pour les débutants'], ['knifeRound', 'Manche au couteau : le gagnant choisit son côté (Assaut)']];
 // armes autorisées selon la règle « Armes » (give : arme principale offerte à chaque apparition)
 export const WEAPON_RULES = {
   pistols: { allow: ['spark', 'hornet', 'knife'], give: null },

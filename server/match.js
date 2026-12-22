@@ -98,6 +98,7 @@ export class Match {
       // statistiques détaillées (progression, quêtes, anti-triche)
       dmg: 0, hsKills: 0, knifeKills: 0, shots: 0, hits: 0, plants: 0, defuses: 0, aces: 0, multi3: 0, abilities: 0, ults: 0, roundKills: 0,
       slides: 0, adsShots: 0,
+      played: m.isBot ? 99 : Math.max(0, Math.min(99, Math.round(Number(m.played) || 0))), dry: 0, // parties déjà jouées, morts d'affilée sans élimination (1.89)
     };
     this.refillCharges(p);
     if (p.isBot) p.brain = new BotBrain(this, p, m.botDiff || this.difficulty); // difficulté propre au bot (parties perso)
@@ -155,7 +156,7 @@ export class Match {
 
   startMsg(id) {
     const p = this.players.get(id);
-    return { type: 'matchStart', you: id, mapId: this.map.id, mode: this.mode, brTeam: this.brTeam, target: this.target, players: this.rosterMsg().players, level: p?.prestige ? 999 : p?.level || 1, unlocks: this.unlocksOn(), opts: this.opts, diff: this.difficulty, slide: this.slideOn(), fx: { bigHead: !!this.opts.bigHead, turbo: this.turbo }, custom: this.customOpts, dev: this.devOn(p) || undefined };
+    return { type: 'matchStart', you: id, mapId: this.map.id, mode: this.mode, brTeam: this.brTeam, target: this.target, players: this.rosterMsg().players, level: p?.prestige ? 999 : p?.level || 1, unlocks: this.unlocksOn(), opts: this.opts, diff: this.difficulty, slide: this.slideOn(), fx: { bigHead: !!this.opts.bigHead, turbo: this.turbo }, custom: this.customOpts, dev: this.devOn(p) || undefined, first: this.room.first || undefined, played: p && !p.isBot ? p.played : undefined };
   }
 
   // triche de test (visée auto + ESP) : mon compte uniquement, en partie perso, seul contre des bots
@@ -463,17 +464,39 @@ export class Match {
     if (reasons.length) { p.statAlerted = true; this.io.onEvent?.('cheat', { name: p.name, account: p.account, reason: 'statistiques : ' + reasons.join(', '), strikes: p.cheatStrikes || 0, stat: true }); }
   }
 
+  // indulgence des bots Facile et Normal envers un joueur (1.89), de 0 à 1 :
+  // premières parties (dégressif sur 5 parties), ou plusieurs morts d'affilée sans élimination. Une élimination la fait baisser.
+  mercy(p) {
+    if (p.isBot || this.opts.noHelp) return 0;
+    const news = [0.85, 0.65, 0.45, 0.3, 0.15][p.played] || 0;
+    return Math.max(0, Math.min(1, news + Math.max(0, p.dry - 1) * 0.2 - Math.min(0.5, p.streak * 0.12)));
+  }
+
   // ---------- FFA ----------
-  spawnFFA(p) {
-    const others = [...this.players.values()].filter(o => o !== p && o.alive);
-    let best = null, bestD = -1;
-    for (let k = 0; k < 14; k++) {
+  // case de réapparition (1.89) : loin des adversaires et surtout hors de leur vue (avant : seulement loin)
+  pickSpawn(p) {
+    const others = [...this.players.values()].filter(o => o !== p && o.alive && !o.inBus), boxes = this.allBoxes();
+    let best = null, bestS = -Infinity;
+    for (let k = 0; k < 18; k++) {
       const [i, j] = this.map.floor[(Math.random() * this.map.floor.length) | 0];
       const x = (i + 0.5) * CELL, z = (j + 0.5) * CELL;
-      let d = Infinity;
-      for (const o of others) d = Math.min(d, Math.hypot(o.pos[0] - x, o.pos[2] - z));
-      if (d > bestD) { bestD = d; best = [x, 0, z]; }
+      let near = Infinity, seen = 0;
+      for (const o of others) {
+        const dx = x - o.pos[0], dz = z - o.pos[2], d = Math.hypot(dx, dz);
+        if (d < near) near = d;
+        if (d < 1 || d > 75) continue;
+        const e = this.eye(o), dy = 1.4 - e[1], len = Math.hypot(dx, dy, dz);
+        if (raycastBoxes(e, [dx / len, dy / len, dz / len], len, boxes).t >= len - 0.3) seen++;
+      }
+      for (const f of this.fires) if (Math.hypot(f.pos[0] - x, f.pos[2] - z) < f.r + 1) near = 0;
+      const s = Math.min(near, 40) - seen * 25;
+      if (s > bestS) { bestS = s; best = [x, 0, z]; }
+      if (!seen && near > 24) break; // assez loin et invisible : inutile de chercher plus
     }
+    return best;
+  }
+  spawnFFA(p) {
+    let best = this.pickSpawn(p);
     p.alive = true; p.hp = 100; p.armor = 50; p.money = 9000; p.reloadEnd = 0; p.knifeOut = false;
     this.projectiles = this.projectiles.filter(pr => !(pr.kind === 'knife' && pr.owner === p.id));
     if (this.mode === 'gungame') { this.gunLoadout(p); p.armor = 0; } // pas d'armure : le couteau final reste jouable
@@ -1239,7 +1262,7 @@ export class Match {
   }
 
   kill(v, a, wpn, head) {
-    v.alive = false; v.hp = 0; v.deaths++; v.diedAt = this.time; v.interact = false; v.prog = 0;
+    v.alive = false; v.hp = 0; v.deaths++; v.dry++; v.diedAt = this.time; v.interact = false; v.prog = 0;
     this.statsDirty = true;
     if (this.core.carrier === v.id) this.dropCore(v);
     // l'arme principale (sinon le pistolet acheté) tombe au sol et peut être ramassée
@@ -1253,7 +1276,7 @@ export class Match {
       a.score = Math.max(0, a.score - 100);
       this.broadcast({ type: 'notice', text: `${a.name.toUpperCase()} A ÉLIMINÉ UN ALLIÉ (−100)` });
     } else if (a && a !== v) {
-      a.kills++; a.score += 200 + (head ? 50 : 0);
+      a.kills++; a.dry = 0; a.score += 200 + (head ? 50 : 0);
       a.weaponKills[wpn] = (a.weaponKills[wpn] || 0) + 1;
       a.streak++; if (a.streak > a.bestStreak) a.bestStreak = a.streak;
       if (a.streak >= 5 && a.streak % 5 === 0) this.broadcast({ type: 'notice', text: `${a.name.toUpperCase()} : SÉRIE DE ${a.streak} ÉLIMINATIONS !` });

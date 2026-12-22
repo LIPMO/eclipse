@@ -221,9 +221,24 @@ export function startTour(i = 0) {
   document.addEventListener('keydown', key, true);
   el.onclick = e => { const a = e.target.closest('[data-t]')?.dataset.t; if (!a) return; end(); if (a === 'next') startTour(i + 1); if (a === 'prev') startTour(i - 1); };
 }
-export function maybeShowGuide() {
+export function maybeShowGuide(fresh = true) {
   let seen = false; try { seen = localStorage.getItem('eclipse_guide_vu') === '1'; } catch { seen = true; }
-  if (!seen) setTimeout(openGuide, 600);
+  if (seen) return;
+  try { localStorage.setItem('eclipse_guide_vu', '1'); } catch { /* indisponible */ }
+  if (!fresh) return;
+  // 1.89 : à la place du long texte, une première partie facile où les commandes s'apprennent en jouant
+  setTimeout(() => {
+    if (state.game) return;
+    openModal(`<div class="first-card"><h2>BIENVENUE !</h2>
+      <p>Commence par une partie facile : 5 bots tranquilles, une petite carte, et les commandes s'affichent pendant que tu joues.</p>
+      <button class="btn primary wide" data-f="go">JOUER MA PREMIÈRE PARTIE</button>
+      <div class="row"><button class="btn ghost grow" data-f="tour">VISITER LE MENU</button><button class="btn ghost grow" data-f="guide">LIRE LES RÈGLES</button></div></div>`);
+    $('mmodal-in').querySelector('.first-card').onclick = e => {
+      const f = e.target.closest('[data-f]')?.dataset.f; if (!f) return;
+      closeModal();
+      if (f === 'go') net.send('firstGame'); else if (f === 'tour') startTour(); else openGuide();
+    };
+  }, 600);
 }
 
 // ---------- profil public d'un joueur ----------

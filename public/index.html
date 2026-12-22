@@ -72,15 +72,21 @@
       <div class="currency" title="Éclats : gagnés en jouant, utilisés pour acheter des skins"><span class="gem"></span><span id="eclats">0</span></div>
       <div class="pname" id="profile-name">—</div>
       <span id="conn-status" class="conn">hors ligne</span>
-      <button id="logout-btn" class="btn ghost small" title="Se déconnecter">DÉCONNEXION</button>
+      <button id="logout-btn" class="btn ghost small" title="Se déconnecter" aria-label="Se déconnecter"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/></svg><span>DÉCONNEXION</span></button>
     </div>
   </header>
 
   <!-- Écran d'accueil / nom -->
-  <section id="tab-login" class="tab">
+  <section id="tab-login" class="tab active">
     <div class="hero">
+      <div class="hero-main">
       <h1>ECLIPSE</h1>
-      <p class="tag">Shooter tactique 5v5 · Agents · Capacités · 7 cartes</p>
+      <p class="hero-tag">Jeu de tir gratuit dans ton navigateur</p>
+      <p class="tag2"><span>17 agents</span><span>12 cartes</span><span>Battle Royale</span><span>Gun Game</span><span>Assaut 5v5</span></p>
+      <button id="play-now" class="lb-play" type="button">JOUER MAINTENANT</button>
+      <p class="play-sub">Sans inscription · en partie en quelques secondes</p>
+      <div class="seg" id="home-lang" role="group" aria-label="Langue"><button type="button" data-l="fr">FR</button><button type="button" data-l="en">EN</button></div>
+      </div>
       <div class="auth-card">
         <div class="seg auth-tabs" id="auth-tabs">
           <button data-v="login" class="active">CONNEXION</button>
@@ -363,7 +369,7 @@
 
     <div id="buy-menu" class="overlay">
       <div class="buy-inner">
-        <div class="buy-head"><h2>ARSENAL</h2><div class="buy-money"><span class="gem small"></span><span id="buy-money">0</span></div><span class="muted" id="buy-close-hint">B pour fermer</span></div>
+        <div class="buy-head"><h2>ARSENAL</h2><div class="buy-money"><span class="gem small"></span><span id="buy-money">0</span></div><span class="muted" id="buy-close-hint">B pour fermer</span><button type="button" id="buy-x" class="ov-x" aria-label="Fermer">✕</button></div>
         <div class="buy-cols" id="buy-cols"></div>
       </div>
     </div>

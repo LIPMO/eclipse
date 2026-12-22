@@ -23,7 +23,7 @@ import { DIFFICULTIES } from './bot.js';
 import { dailyLogin, eloUpdate, checkAchievements } from './progression.js';
 import { levelOf, TITLES, RADIO, REPORT_REASONS, masteryOf, ROMAN } from '../shared/progress.js';
 import { doPrestige } from './progression.js';
-import { MAP_ORDER, mapsForMode } from '../shared/maps.js';
+import { MAP_ORDER, SMALL_MAPS, mapsForMode } from '../shared/maps.js';
 import { Creators } from './creators.js';
 import { createBotApi } from './botapi.js';
 import { DiscordBot } from './discord.js';
@@ -291,7 +291,7 @@ function roomCode() {
 }
 function memberInfo(c) {
   const u = c.account && accounts.get(c.account);
-  return { level: u ? levelOf(u.xp) : 1, prestige: u?.prestige || 0, title: u?.customTitle || (u?.title ? TITLES[u.title] : null), clan: c.account ? clans.tagOf(c.account) : null };
+  return { level: u ? levelOf(u.xp) : 1, played: u ? u.stats?.matches || 0 : c.played || 0, prestige: u?.prestige || 0, title: u?.customTitle || (u?.title ? TITLES[u.title] : null), clan: c.account ? clans.tagOf(c.account) : null };
 }
 
 function roomSummary(r) {
@@ -509,7 +509,8 @@ function startMatch(r) {
       for (const res of results) {
         const c = clients.get(res.id);
         const u = res.account && accounts.get(res.account);
-        if (!u) { if (c) send(c.id, { type: 'matchSummary', guest: true }); continue; }
+        const mb = r.members.get(res.id); if (mb) mb.played = (mb.played || 0) + 1; // les bots redeviennent normaux au fil des parties (1.89)
+        if (!u) { if (c) { c.played = Math.min(99, (c.played || 0) + 1); send(c.id, { type: 'matchSummary', guest: true }); } continue; }
         const sum = accounts.applyResult(u, res, { mul, eloDelta: eloDeltas[res.id] ?? null });
         const gainedXp = (sum.xp || 0) + (sum.questXp || 0), pr = passAfterMatch(u, passId(), gainedXp); accounts.save();
         if (c) send(c.id, { type: 'pass', pass: passView(u, passId()), got: pr.got, gained: gainedXp, before: pr.before, frac0: pr.frac0, newTiers: pr.newTiers, afterMatch: true });
@@ -642,6 +643,7 @@ function handleLobby(c, msg) {
       c.name = name; c.account = null;
       c.skins = cleanSkins(msg.skins);
       c.prefAgent = msg.agent;
+      c.played = Math.max(0, Math.min(99, Math.round(Number(msg.played) || 0))); // parties déjà jouées dans ce navigateur
       send(c.id, { type: 'welcome', id: c.id, name, guest: true, motd: admin.state.config.motd, event: admin.eventInfo() });
       send(c.id, { type: 'seasonal', ...admin.seasonalInfo() });
       admin.log('auth', `Invité connecté : ${name} (${c.ip})`);
@@ -772,6 +774,17 @@ function handleLobby(c, msg) {
       if (c.roomId) leaveRoom(c);
       const mode = MODE_CFG[msg.mode] ? msg.mode : 'assault';
       const room = newRoom(c, { name: `Entraînement — ${c.name}`, mode, difficulty: msg.difficulty, priv: true });
+      joinRoom(c, room); fillRoom(room); startMatch(room);
+      break;
+    }
+    // première partie (1.89) : petite carte, 5 bots faciles, premier à 10, départ immédiat (sans la minute d'attente)
+    case 'firstGame': {
+      if (!roomLimit.take(c.id)) { send(c.id, { type: 'error', text: 'Doucement : attends quelques secondes.' }); break; }
+      const deny = admin.canCreateRoom(c) || admin.blockNewMatch(); if (deny) { send(c.id, { type: 'error', text: deny }); break; }
+      if (parties.partyOf(c)) { send(c.id, { type: 'error', text: 'Quitte ton groupe pour lancer la partie de découverte.' }); break; }
+      if (c.roomId) leaveRoom(c);
+      const room = newRoom(c, { name: `Première partie — ${c.name}`, mode: 'ffa', mapId: SMALL_MAPS[(Math.random() * SMALL_MAPS.length) | 0], difficulty: 'easy', priv: true });
+      room.target = 10; room.maxPlayers = 6; room.first = true;
       joinRoom(c, room); fillRoom(room); startMatch(room);
       break;
     }

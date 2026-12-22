@@ -42,12 +42,15 @@ const defaults = () => ({
   agent: 'ignis',
   settings: structuredClone(DEFAULT_SETTINGS),
 });
+// 1.89 : première visite avec un navigateur qui n'est pas en français : le jeu s'affiche en anglais (changeable à l'accueil et dans les paramètres)
+const firstVisit = (() => { try { return !localStorage.getItem(KEY); } catch { return false; } })();
 let data;
 try { data = { ...defaults(), ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { data = defaults(); }
 const savedSettings = data.settings || {};
 if (savedSettings.cross && !savedSettings.chColor) savedSettings.chColor = savedSettings.cross; // ancienne version
 data.settings = { ...structuredClone(DEFAULT_SETTINGS), ...savedSettings, keys: { ...DEFAULT_KEYS, ...(savedSettings.keys || {}) } };
 delete data.settings.cross;
+if (firstVisit) { try { const l = navigator.languages?.length ? navigator.languages : [navigator.language || 'fr']; if (!l.some(x => /^fr/i.test(x))) data.settings.lang = 'en'; } catch { /* */ } }
 // 1.27.1 : le viseur rouge sur un ennemi devient actif par défaut (une seule fois ; on peut le couper ensuite)
 if (!data.settings.chEnemyOn) { data.settings.chEnemy = true; data.settings.chEnemyOn = 1; }
 // 1.28.1 : l'ancienne valeur par défaut « illimitée » passe à « écran » (une seule fois ; on peut la remettre)
@@ -68,4 +71,11 @@ export function applyServerProfile(p) {
   // 1.87 : casier (objets possédés, album, préréglages) ; les objets portés du compte font foi (vide = rien de porté)
   if (p.cos) { data.cos = p.cos; for (const k of ['hat', 'back', 'chute', 'trail', 'charm', 'spray']) data.equipped[k] = p.equipped?.[k] || ''; }
 }
+// un invité qui veut un compte : la page se recharge directement sur l'inscription (1.89)
+export function goRegister() { try { sessionStorage.setItem('eclipse_inscription', '1'); } catch { /* indisponible */ } location.reload(); }
+// parties jouées en invité dans ce navigateur (1.89) : première partie guidée, bots plus doux au début
+// (un navigateur déjà utilisé avant la 1.89 n'est pas un débutant)
+try { if (localStorage.getItem('eclipse_parties') === null) localStorage.setItem('eclipse_parties', firstVisit ? '0' : '10'); } catch { /* indisponible */ }
+export function guestGames() { try { return Math.max(0, Math.min(99, parseInt(localStorage.getItem('eclipse_parties'), 10) || 0)); } catch { return 0; } }
+export function addGuestGame() { try { localStorage.setItem('eclipse_parties', String(guestGames() + 1)); } catch { /* indisponible */ } }
 export function save() { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch { /* stockage indisponible */ } }

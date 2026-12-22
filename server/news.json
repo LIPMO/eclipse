@@ -1,5 +1,24 @@
 [
   {
+    "version": "1.89.0",
+    "date": "2026-12-22",
+    "title": "Jouer en un clic, premières parties plus douces et version téléphone corrigée",
+    "items": [
+      "Nouvel accueil : un bouton JOUER MAINTENANT lance une partie tout de suite, sans inscription et sans choisir de pseudo. Le choix de la langue (FR / EN) est sur la page d'accueil.",
+      "Première partie de découverte : une petite carte, 5 bots faciles, premier à 10 éliminations, sans minute d'attente.",
+      "Premiers pas : les commandes s'affichent une par une pendant que tu joues (bouger, viser, tirer, recharger, capacité), à la place du long texte d'explications.",
+      "Bots plus doux avec les débutants : les bots Facile et Normal visent moins bien et attaquent moins à plusieurs pendant tes 5 premières parties, ou quand tu enchaînes les morts sans élimination. Les bots Difficile et Expert ne changent pas.",
+      "Réapparition : tu ne reviens presque plus jamais en vue d'un adversaire. Ça vaut pour tout le monde, en Mêlée et en Gun Game.",
+      "Les bots ont plus de mal à toucher un joueur qui se déplace sur le côté : bouger pendant un duel est enfin utile.",
+      "Partie perso : nouvelle règle « Bots sans indulgence pour les débutants ».",
+      "Téléphone : les menus en partie (pause, arsenal, écran de fin) répondent enfin au doigt, l'arsenal a un bouton pour fermer, et le salon tient dans l'écran, tenu droit ou couché.",
+      "Ordinateur portable : tous les onglets du menu sont visibles en même temps.",
+      "Les notifications ne recouvrent plus le bouton JOUER, et le titre de l'écran de fin n'est plus coupé.",
+      "Clavier français : les bonnes touches (Z Q S D) s'affichent aussi sur Firefox et Safari.",
+      "Fin de partie : un invité peut créer son compte en un clic."
+    ]
+  },
+  {
     "version": "1.88.0",
     "date": "2026-12-07",
     "title": "Anti-triche renforcé",
