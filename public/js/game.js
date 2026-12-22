@@ -10,15 +10,17 @@ import { buildEventDeco } from './eventdeco.js';
 import { passEndPanel } from './pass.js';
 import { currentEvent } from './seasonal.js';
 import { mergeByMaterial, setTextureQuality, setRealCharacters, envTexture, normalMapFor, buildWeapon, buildCharacter, setCharacterOpacity, animateSkins, agentIconHTML, drawMapPreview } from './models.js';
+import { poseAgent, poseDead, poseChute, emoteJoints, preloadAgents, agentLook } from './agents3d.js';
 import { addCharm, swingCharm, buildChute, TrailFx, makeSprayDecal } from './cosmetics3d.js';
 import * as SFX from './audio.js';
 import { Fx, themeOf } from './fx.js';
 import { buildStructures } from './buildings.js';
 import { buildDecor, buildGround } from './decor.js';
-import { dressWalls } from './dress.js';
+import { buildArch, buildSky, lookOf } from './arch.js';
 import { addHands, knifeHands } from './hands.js';
 import { skinTone } from './human.js';
 import { TouchControls, isTouchDevice } from './touch.js';
+import { Governor, isAuto, pixelRatio, menuTier } from './quality.js';
 import { Coach, coachSeen } from './coach.js';
 import { pad } from './gamepad.js';
 import { emojify, isFriendName, openFeedback } from './hub.js';
@@ -79,7 +81,7 @@ export function animateEmote(ch, a, t) {
     case 7: ch.upper.rotation.z = q * 0.2; ch.upper.rotation.y = s(t * w * 0.5) * 0.3; break;
   }
   A[0].rotation.x = -A[0].rotation.x; A[1].rotation.x = -A[1].rotation.x; // bras vers l'avant (l'avant du personnage est vers -Z)
-  Lg[0].rotation.set(lx, 0, lz); Lg[1].rotation.set(rx, 0, rzl);
+  emoteJoints(ch, e[1], e[2], lx, rx, lz, rzl, y); // 1.90 : coudes et genoux
   ch.root.rotation.z = rz;
   return { y, ry };
 }
@@ -103,6 +105,10 @@ const TIPS = [
 ];
 const ICONS = { smoke: '◍', molotov: '✹', flash: '✦', dash: '➤', heal: '✚', recon: '◎', wall: '▦', shield: '⛉', blink: '⇢', invis: '◌', overdrive: 'ϟ', megasmoke: '☁', hunt: '◉', fortress: '⛨', phantom: '☾', firestorm: '⚡', haste: '»', cryo: '❄', blizzard: '❅' };
 const REASONS = { elim: 'ÉQUIPE ADVERSE ÉLIMINÉE', time: 'TEMPS ÉCOULÉ', explode: 'NOYAU DÉTONÉ', defuse: 'NOYAU DÉSAMORCÉ', hp: 'TEMPS ÉCOULÉ — AVANTAGE PV', draw: 'TEMPS ÉCOULÉ — PV IDENTIQUES', admin: 'MANCHE ANNULÉE PAR L\'ÉQUIPE' };
+// 1.90 : ombres légères : 4 lectures avec mélange au lieu de 17 (bords doux, quatre fois moins de travail pour une tablette)
+{ const C = THREE.ShaderChunk, a = 'shadow = texture2DCompare( shadowMap, shadowCoord.xy, shadowCoord.z );';
+  if (C.shadowmap_pars_fragment.includes(a)) C.shadowmap_pars_fragment = C.shadowmap_pars_fragment.replace(a, `vec2 sT = 1.0 / shadowMapSize, sP = shadowCoord.xy * shadowMapSize - 0.5, sF = fract( sP ); sP = ( floor( sP ) + 0.5 ) * sT;
+			shadow = mix( mix( texture2DCompare( shadowMap, sP, shadowCoord.z ), texture2DCompare( shadowMap, sP + vec2( sT.x, 0.0 ), shadowCoord.z ), sF.x ), mix( texture2DCompare( shadowMap, sP + vec2( 0.0, sT.y ), shadowCoord.z ), texture2DCompare( shadowMap, sP + sT, shadowCoord.z ), sF.x ), sF.y );`); }
 const VM_OFFSET = {
   knife: [0.27, -0.25, -0.48], pistol: [0.22, -0.22, -0.52], heavypistol: [0.22, -0.22, -0.52], smg: [0.23, -0.24, -0.52],
   shotgun: [0.23, -0.25, -0.48], dmr: [0.23, -0.25, -0.46], rifle: [0.23, -0.25, -0.46], sniper: [0.23, -0.26, -0.42],
@@ -185,6 +191,8 @@ export class Game {
     try { if (ST().gfxPreset !== 'low' && ST().quality !== 'low' && ST().grass !== false) this.ground = buildGround(this.scene, this.map, { density: ST().gfxPreset === 'extreme' ? 1.6 : ['ultra'].includes(ST().gfxPreset) ? 1.2 : ST().gfxPreset === 'medium' ? 0.5 : 1 }); } catch (e) { console.warn('herbe', e); } // 1.70
     try { const ev = currentEvent(); if (ev) this.evDeco = buildEventDeco(this.scene, this.map, ev, { low: ST().gfxPreset === 'low' || ST().quality === 'low' }); } catch (e) { console.warn('décor de l\'événement', e); } // 1.77
     this.setupBloom();
+    this.setShadows(this.shadowMode); this.extrasOn = true;
+    this.pilot();
     this.initViewmodel();
     this.initHUD();
     this.bindInput();
@@ -199,6 +207,7 @@ export class Game {
       // partie perso (1.16) : rappel des règles au début
       const rules = customSummary(start.custom || {}, this.mode); if (rules.length) setTimeout(() => { if (!this.destroyed) this.centerMsg('PARTIE PERSO : ' + rules.join(' · '), 5); }, ev.length ? 6200 : 1800); }
     pad.attach(this);
+    try { preloadAgents([...new Set((start.players || []).map(p => p.agent).filter(Boolean))]); } catch (e) { console.warn('modèles', e); } // 1.90
     this.applyRoster(start.players);
     if (this.wantCoach) this.coach = new Coach(this, KB);
     this.warmShaders();
@@ -215,11 +224,13 @@ export class Game {
     // 1.76 : préréglage « Bas » sans anticrénelage matériel (coûteux sur les puces Intel HD)
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: ST().gfxPreset !== 'low', powerPreference: 'high-performance' });
     this.renderer.autoClear = false;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMapping = THREE.NeutralToneMapping; // 1.90 : garde les couleurs franches (ACES les brunissait)
     this.renderer.toneMappingExposure = ST().brightness;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.shadowMap.enabled = profile.settings.quality === 'high';
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    // 1.90 : ombres en direct, ou fixes (calculées une seule fois : presque gratuites), ou aucune
+    this.shadowMode = ST().shadows || 'live'; this.renderer.shadowMap.enabled = this.shadowMode !== 'off';
+    this.renderer.shadowMap.type = this.shadowMode === 'fixed' || isTouchDevice() ? THREE.BasicShadowMap : THREE.PCFSoftShadowMap; // Basic : filtré en 4 lectures, voir SHADOW4
+    if (this.shadowMode === 'fixed') this.renderer.shadowMap.autoUpdate = false;
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(75, 1, 0.05, 400);
     this.camera.rotation.order = 'YXZ';
@@ -243,11 +254,46 @@ export class Game {
     window.addEventListener('resize', this._onResize);
   }
 
+  // ---------- 1.90 : réglages changés en direct par le pilote de qualité ----------
+  pilot() {
+    if (isAuto() && !this.gov) this.gov = new Governor({ scale: k => { this.dynScale = k; this.onResize(); }, effects: on => { this.fxOff = !on; this.setupBloom(); }, shadows: m => this.setShadows(m), lite: on => this.setLite(on), extras: on => this.setExtras(on) });
+    else if (!isAuto() && this.gov) { this.gov.end(); this.gov = null; this.dynScale = 1; this.fxOff = false; this.setExtras(true); this.setLite(ST().surf === 'lite'); if (this.shadowMode !== 'off' && ST().shadows !== 'off') this.setShadows(ST().shadows || 'live'); }
+  }
+  setShadows(mode) {
+    this.shadowMode = mode; const R = this.renderer.shadowMap; if (!this.miniEvery) this.miniEvery = menuTier() <= 2 ? 0.1 : 0.05;
+    R.autoUpdate = mode === 'live'; if (mode === 'live') R.needsUpdate = true; else if (mode === 'fixed') this.bakeAt = performance.now() / 1000 + 0.05;
+    if (mode !== 'live' && !this.blobs) { // ombre simple sous chaque joueur (un seul appel de dessin pour tous)
+      const g = new THREE.PlaneGeometry(1.15, 1.15); g.rotateX(-Math.PI / 2);
+      this.blobs = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ map: this.softTex, color: '#10131f', transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), 40); this.blobs.frustumCulled = false; this.blobs.count = 0; this.scene.add(this.blobs);
+    }
+    if (this.blobs) this.blobs.visible = mode !== 'live';
+  }
+  updateBlobs() {
+    if (!this.blobs.visible) return; const M = this._bm ||= new THREE.Matrix4(); let n = 0;
+    for (const o of this.others.values()) {
+      const r = o.ch?.root; if (!r?.visible || n >= 40) continue; const y = r.position.y;
+      if (Math.abs(y - (o.blobY ?? 1e9)) < 0.004) o.groundY = y; o.blobY = y; const g = o.groundY ?? y, h = y - g; if (h > 3 || h < -0.4) continue; // au sol : dernière hauteur stable
+      this.blobs.setMatrixAt(n++, M.makeScale(1 - h * 0.2, 1, 1 - h * 0.2).setPosition(r.position.x, g + 0.03, r.position.z));
+    }
+    this.blobs.count = n; this.blobs.instanceMatrix.needsUpdate = true;
+  }
+  // ombres des bâtiments calculées une fois, sans ce qui bouge (joueurs, armes au sol, projectiles…)
+  bakeShadows() {
+    const first = !this.baked; this.bakeAt = first ? performance.now() / 1000 + 2 : 0; this.baked = true; if (this.shadowMode !== 'fixed') return;
+    const hide = [...[...this.others.values()].map(o => o.ch?.root), ...this.dropMeshes.values(), ...this.projMeshes.values(), this.busMesh, this.kc?.ghost?.root].filter(o => o?.isObject3D && o.visible); for (const o of hide) o.visible = false;
+    const R = this.renderer, w = innerWidth, h = innerHeight; R.shadowMap.needsUpdate = true; R.setViewport(0, 0, 1, 1); R.setScissor(0, 0, 1, 1); R.setScissorTest(true); try { R.render(this.scene, this.camera); } finally { R.setScissorTest(false); R.setViewport(0, 0, w, h); for (const o of hide) o.visible = true; }
+  }
+  setLite(on) { // matières simples ou complètes, sans recharger la carte
+    const A = this.arch; if (!A?.paint) return; A.alt ||= {}; A.alt[A.mat.isMeshLambertMaterial ? 'lite' : 'full'] = A.mat; const k = on ? 'lite' : 'full', m = A.alt[k] ||= A.paint(on), old = A.mat; if (m === old) return;
+    this.scene.traverse(o => { if (o.material === old) { o.material = m; } }); A.mat = m;
+  }
+  setExtras(on) { this.extrasOn = on; if (this.ground) for (const o of this.ground.meshes) o.visible = on; if (this.dust) this.dust.visible = on && ST().particles !== false && ST().gfxPreset !== 'low'; this.miniEvery = on ? (menuTier() <= 2 ? 0.1 : 0.05) : 0.12; }
+
   // ---------- halo lumineux (bloom) + vignettage : modules chargés seulement quand l'option est active ----------
-  wantBloom() { return ST().bloom !== false && ST().gfxPreset !== 'low' && (!isTouchDevice() || ['high', 'ultra', 'extreme'].includes(ST().gfxPreset)); }
+  wantBloom() { return ST().bloom !== false && ST().gfxPreset !== 'low' && !this.fxOff; }
   // 1.67 : le rendu par passes sert aussi à l'occlusion ambiante et à la super résolution
   superResFactor() { return { quality: 0.77, balanced: 0.67, perf: 0.5 }[ST().superRes] || 1; }
-  wantComposer() { return ST().gfxPreset !== 'low' && (this.wantBloom() || (!!ST().ao && !isTouchDevice()) || !!ST().sunRays || this.superResFactor() < 1); }
+  wantComposer() { return !this.fxOff && ST().gfxPreset !== 'low' && (this.wantBloom() || (!!ST().ao && !isTouchDevice()) || !!ST().sunRays || this.superResFactor() < 1); }
   async setupBloom() {
     if (!this.wantComposer()) { this.composer?.dispose?.(); this.composer = null; this.onResize(); return; }
     if (this.composer || this.bloomLoading) return;
@@ -300,14 +346,14 @@ export class Game {
         c.addPass(this.raysPass);
       }
       this.bloomPass = null;
-      if (this.wantBloom()) { this.bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), night ? 0.85 : 0.35, night ? 0.6 : 0.45, night ? 0.35 : 0.9); c.addPass(this.bloomPass); }
+      if (this.wantBloom()) { this.bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), night ? 0.34 : 0.16, night ? 0.55 : 0.4, night ? 0.95 : 1.25); c.addPass(this.bloomPass); }
       c.addPass(new OutputPass());
       // 1.37 : étalonnage façon cinéma (après conversion sRGB) : contraste en S, saturation, teinte propre à chaque carte,
       // ombres légèrement teintées, vignettage. Réglage « Étalonnage cinéma ».
-      const GR = { sand: [[1.05, 1.0, 0.92], 1.12, 1.08, [0.02, 0.0, -0.01]], neon: [[1.0, 0.95, 1.07], 1.22, 1.12, [0.01, -0.01, 0.03]],
-        ice: [[0.95, 1.0, 1.06], 1.06, 1.07, [-0.01, 0.0, 0.02]], temple: [[1.0, 1.04, 0.95], 1.1, 1.07, [0.0, 0.015, 0.0]] }[this.map?.theme?.wall] || [[1, 1, 1], 1.08, 1.06, [0, 0, 0]];
+      const GR = { sand: [[1.02, 1.0, 0.97], 1.08, 1.03, [0.0, 0.0, 0.012]], neon: [[1.0, 0.98, 1.03], 1.12, 1.05, [0.008, 0.0, 0.02]],
+        ice: [[0.99, 1.0, 1.02], 1.08, 1.04, [0.0, 0.0, 0.012]], temple: [[1.01, 1.01, 0.98], 1.08, 1.04, [0.0, 0.004, 0.01]] }[this.map?.theme?.wall] || [[1, 1, 1], 1.06, 1.03, [0, 0, 0]];
       this.gradePass = new ShaderPass({
-        uniforms: { tDiffuse: { value: null }, vig: { value: night ? 0.38 : 0.28 }, tint: { value: new THREE.Vector3(...GR[0]) }, sat: { value: GR[1] }, con: { value: GR[2] }, lift: { value: new THREE.Vector3(...GR[3]) }, on: { value: ST().grading !== false ? 1 : 0 } },
+        uniforms: { tDiffuse: { value: null }, vig: { value: night ? 0.24 : 0.14 }, tint: { value: new THREE.Vector3(...GR[0]) }, sat: { value: GR[1] }, con: { value: GR[2] }, lift: { value: new THREE.Vector3(...GR[3]) }, on: { value: ST().grading !== false ? 1 : 0 } },
         vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
         fragmentShader: `uniform sampler2D tDiffuse; uniform float vig, sat, con, on; uniform vec3 tint, lift; varying vec2 vUv;
           void main(){ vec4 c = texture2D(tDiffuse, vUv); vec3 col = c.rgb;
@@ -315,7 +361,7 @@ export class Game {
               float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
               col = mix(vec3(l), col, sat) * tint;
               col = clamp((col - 0.5) * con + 0.5, 0.0, 1.0);
-              col = col * col * (3.0 - 2.0 * col) * 0.35 + col * 0.65; // courbe en S douce
+              col = col * col * (3.0 - 2.0 * col) * 0.15 + col * 0.85; // courbe en S douce
               col += lift * (1.0 - l);
             }
             vec2 d = vUv - 0.5; col *= 1.0 - vig * smoothstep(0.25, 0.85, length(d) * 1.35);
@@ -367,7 +413,7 @@ export class Game {
 
   onResize() {
     const w = window.innerWidth, h = window.innerHeight;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, ['ultra', 'extreme'].includes(ST().gfxPreset) ? 2 : ST().quality === 'high' ? 1.5 : 1) * ST().renderScale * (ST().dynRes ? (this.dynScale || 1) : 1) * (this.trollOn?.('pixel') ? 0.12 : 1));
+    this.renderer.setPixelRatio(pixelRatio(w, h, this.gov || ST().dynRes ? this.dynScale || 1 : 1) * (this.trollOn?.('pixel') ? 0.12 : 1));
     this.renderer.setSize(w, h, false);
     const cpr = this.renderer.getPixelRatio() * (this.composer && this.casPass ? this.superResFactor() : 1); // super résolution : passes calculées en plus petit
     if (this.composer) { this.composer.setPixelRatio(cpr); this.composer.setSize(w, h); }
@@ -395,124 +441,32 @@ export class Game {
   buildMap() {
     const m = this.map, th = m.theme, S = this.scene;
     const [W, H] = m.size;
-    // ciel en dégradé
-    const sky = document.createElement('canvas'); sky.width = 2; sky.height = 256;
-    const sg = sky.getContext('2d');
-    const gr = sg.createLinearGradient(0, 0, 0, 256);
-    const skyC = new THREE.Color(th.sky);
-    gr.addColorStop(0, '#' + skyC.clone().multiplyScalar(th.night ? 0.5 : 0.75).getHexString());
-    gr.addColorStop(0.55, th.sky); gr.addColorStop(1, th.fog);
-    sg.fillStyle = gr; sg.fillRect(0, 0, 2, 256);
-    const skyTex = new THREE.CanvasTexture(sky); skyTex.colorSpace = THREE.SRGBColorSpace;
-    S.background = skyTex;
-    S.fog = new THREE.Fog(th.fog, th.fogNear, th.fogFar);
-    S.add(new THREE.HemisphereLight(th.hemiSky, th.hemiGround, th.hemiInt));
-    const sun = new THREE.DirectionalLight(th.sun, th.sunInt);
-    sun.position.set(W / 2 - 50, 90, H / 2 - 35);
+    // 1.90 : direction artistique peinte (arch.js) : ciel, soleil chaud, ombres bleutées, façades, caisses, sol et reliefs au loin
+    const L = lookOf(m), low = ST().gfxPreset === 'low' || ST().quality === 'low', aq = low ? 0 : ST().quality === 'high' ? 2 : 1;
+    this.sunDir = new THREE.Vector3(-50, 78, -38).normalize();
+    agentLook.rim.value = th.night ? 1.7 : 0.75; agentLook.fill.value = th.night ? 0.55 : 0.16; agentLook.rimColor.value.set(th.night ? '#b8a8ff' : '#cfe0ff'); // personnages lisibles, même à l'ombre
+    const sky = buildSky(S, m, this.sunDir, aq);
+    S.background = new THREE.Color(L.hor);
+    S.fog = new THREE.Fog(L.fog, Math.max(th.fogNear, m.structures ? 90 : 60), m.structures ? 420 : 380);
+    S.add(new THREE.HemisphereLight(L.sky, L.gnd, L.hemi));
+    const sun = new THREE.DirectionalLight(L.sun, L.sunI);
+    sun.position.set(W / 2, 0, H / 2).addScaledVector(this.sunDir, 130);
     sun.target.position.set(W / 2, 0, H / 2);
     sun.castShadow = true;
-    const sc = sun.shadow.camera, R = Math.max(W, H) * 0.65;
-    sc.left = -R; sc.right = R; sc.top = R; sc.bottom = -R; sc.near = 10; sc.far = 250;
-    { const big = ['ultra', 'extreme'].includes(ST().gfxPreset), huge = ST().gfxPreset === 'extreme' && this.renderer.capabilities.maxTextureSize >= 16384; const n = huge ? 8192 : big ? 4096 : 2048; sun.shadow.mapSize.set(n, n); } // 1.69 : 8192 en Extrême
-    sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.04;
-    S.add(sun, sun.target);
-    this.sunDir = sun.position.clone().sub(sun.target.position).normalize();
-    // 1.68 : éclairage et reflets de l'environnement (ciel de la carte + soleil), précalculés une seule fois
+    const sc = sun.shadow.camera, R = Math.hypot(W, H) * 0.5 + 4;
+    sc.left = -R; sc.right = R; sc.top = R; sc.bottom = -R; sc.near = 5; sc.far = 300;
+    { const big = ['ultra', 'extreme'].includes(ST().gfxPreset), huge = ST().gfxPreset === 'extreme' && this.renderer.capabilities.maxTextureSize >= 16384; const n = huge ? 8192 : isTouchDevice() ? 2048 : big || (m.structures && aq) || this.shadowMode === 'fixed' ? 4096 : 2048; sun.shadow.mapSize.set(n, n); } // 1.69 : 8192 en Extrême
+    sun.shadow.bias = -0.0002; sun.shadow.normalBias = 0.05;
+    S.add(sun, sun.target); this.sun = sun;
+    // reflets de l'environnement : le ciel peint lui-même, plus un soleil très lumineux (précalculés une seule fois)
     if (ST().quality === 'high' && ST().gfxPreset !== 'low') try {
-      const env = new THREE.Scene(), pm = new THREE.PMREMGenerator(this.renderer);
-      const sg = new THREE.SphereGeometry(50, 32, 16), cols = [], top = new THREE.Color(th.sky).multiplyScalar(th.night ? 0.6 : 1), hor = new THREE.Color(th.fog), gnd = new THREE.Color(th.hemiGround).multiplyScalar(0.6);
-      const ps = sg.attributes.position; for (let i = 0; i < ps.count; i++) { const y = ps.getY(i) / 50; const c = y > 0 ? hor.clone().lerp(top, Math.pow(y, 0.6)) : hor.clone().lerp(gnd, Math.min(1, -y * 3)); cols.push(c.r, c.g, c.b); }
-      sg.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
-      env.add(new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
-      const sunM = new THREE.Mesh(new THREE.SphereGeometry(th.night ? 2 : 4, 16, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(th.sun || '#fff4d6').multiplyScalar(th.night ? 2 : 12) }));
-      sunM.position.copy(this.sunDir).multiplyScalar(40); env.add(sunM);
-      this.scene.environment = pm.fromScene(env, 0.02).texture; this.scene.environmentIntensity = th.night ? 0.35 : 0.3; pm.dispose();
+      const env = new THREE.Scene(), pm = new THREE.PMREMGenerator(this.renderer), dm = new THREE.Mesh(sky.dome.geometry, new THREE.MeshBasicMaterial({ map: sky.tex, side: THREE.DoubleSide })); dm.scale.setScalar(0.15); env.add(dm);
+      const gd = new THREE.Mesh(new THREE.CircleGeometry(48, 24), new THREE.MeshBasicMaterial({ color: new THREE.Color(L.gnd).multiplyScalar(0.7) })); gd.rotation.x = -Math.PI / 2; gd.position.y = -2; env.add(gd);
+      const sunM = new THREE.Mesh(new THREE.SphereGeometry(th.night ? 2 : 3.4, 16, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(L.sun).multiplyScalar(th.night ? 2 : 12) })); sunM.position.copy(this.sunDir).multiplyScalar(40); env.add(sunM);
+      this.scene.environment = pm.fromScene(env, 0.02).texture; this.scene.environmentIntensity = th.night ? 0.6 : 0.4; pm.dispose();
     } catch (e) { console.warn('Reflets de l\'environnement indisponibles', e); }
-
-    // murs fusionnés avec UV mises à l'échelle
-    const fixUV = (geo, sx, sy, sz, scale) => {
-      const uv = geo.attributes.uv;
-      const dims = [[sz, sy], [sz, sy], [sx, sz], [sx, sz], [sx, sy], [sx, sy]];
-      for (let f = 0; f < 6; f++) for (let v = 0; v < 4; v++) {
-        const i = f * 4 + v;
-        uv.setXY(i, uv.getX(i) * dims[f][0] / scale, uv.getY(i) * dims[f][1] / scale);
-      }
-    };
-    const wallGeos = [], crateGeos = [];
-    const relief = ST().relief !== false && ST().gfxPreset !== 'low';
-    for (const b of m.boxes) {
-      if (b.vis !== undefined) continue; // 1.62 : bâtiments, toits et meubles dessinés à part (buildings.js)
-      const sx = b.max[0] - b.min[0], sy = b.max[1] - b.min[1], sz = b.max[2] - b.min[2];
-      const g = new THREE.BoxGeometry(sx, sy, sz);
-      if (b.kind === 'wall') fixUV(g, sx, sy, sz, 4);
-      if (relief) { // assombrit le bas des murs et des caisses (occlusion ambiante simplifiée)
-        const pos = g.attributes.position, col = new Float32Array(pos.count * 3), low = b.kind === 'wall' ? 0.72 : 0.8;
-        for (let i = 0; i < pos.count; i++) { const k = b.min[1] > 0.05 ? 1 : (pos.getY(i) < 0 ? low : 1); col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = k; }
-        if (b.kind !== 'wall') { const T = [[1, 1, 1], [0.82, 0.92, 0.74], [1, 0.84, 0.7], [0.84, 0.88, 1], [0.92, 0.9, 0.86]][Math.abs(Math.round(b.min[0] * 7 + b.min[2] * 13)) % 5]; for (let i = 0; i < pos.count; i++) { col[i * 3] *= T[0]; col[i * 3 + 1] *= T[1]; col[i * 3 + 2] *= T[2]; } } // 1.64 : caisses de teintes variées
-        g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-      }
-      g.translate((b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, (b.min[2] + b.max[2]) / 2);
-      (b.kind === 'wall' ? wallGeos : crateGeos).push(g);
-    }
-    const wallMat = new THREE.MeshStandardMaterial({ map: envTexture(th.wall, th.accent), roughness: 0.92, metalness: th.wall === 'neon' ? 0.3 : 0.02, vertexColors: relief });
-    if (relief) { wallMat.normalMap = normalMapFor(wallMat.map, th.wall === 'ice' ? 1.5 : 3); wallMat.normalScale.set(1, 1); }
-    if (th.wall === 'neon') { wallMat.emissiveMap = envTexture('neonEmissive', th.accent); wallMat.emissive = new THREE.Color('#ffffff'); wallMat.emissiveIntensity = 1.6; }
-    if (th.wall === 'ice') { wallMat.roughness = 0.35; wallMat.metalness = 0.1; }
-    const walls = new THREE.Mesh(mergeGeometries(wallGeos), wallMat);
-    walls.castShadow = walls.receiveShadow = true;
-    S.add(walls);
-    if (crateGeos.length) {
-      const crateMat = new THREE.MeshStandardMaterial({ map: envTexture(th.crate, th.accent), roughness: 0.8, vertexColors: relief });
-      if (relief) crateMat.normalMap = normalMapFor(crateMat.map, 2.5);
-      const crates = new THREE.Mesh(mergeGeometries(crateGeos), crateMat);
-      crates.castShadow = crates.receiveShadow = true;
-      S.add(crates);
-    }
-    // corniche lumineuse au sommet des murs (thème néon) / liseré
-    const trimGeos = [];
-    for (const b of m.boxes) if (b.kind === 'wall') {
-      const sx = b.max[0] - b.min[0], sz = b.max[2] - b.min[2];
-      const g = new THREE.BoxGeometry(sx + 0.3, 0.25, sz + 0.3);
-      g.translate((b.min[0] + b.max[0]) / 2, b.max[1] + 0.12, (b.min[2] + b.max[2]) / 2);
-      trimGeos.push(g);
-    }
-    const trimMat = th.night
-      ? new THREE.MeshStandardMaterial({ color: th.accent, emissive: th.accent, emissiveIntensity: 1.5 })
-      : new THREE.MeshStandardMaterial({ color: new THREE.Color(th.hemiGround).multiplyScalar(1.2), roughness: 0.9 });
-    S.add(new THREE.Mesh(mergeGeometries(trimGeos), trimMat));
-    try { dressWalls(S, m, { low: ST().gfxPreset === 'low' || ST().quality === 'low', shadows: ST().gfxPreset !== 'low' }); } catch (e) { console.warn('habillage des murs', e); } // 1.85
-    if (m.structures) buildStructures(S, m, { shadows: true });
-
-    // sol
-    const floorTex = envTexture(th.floor, th.accent).clone();
-    floorTex.needsUpdate = true;
-    floorTex.repeat.set(W / 6, H / 6);
-    if (ST().quality === 'high') floorTex.anisotropy = Math.min(16, this.renderer.capabilities.getMaxAnisotropy()); // 1.68 : sol net jusqu'au loin
-    const floorMat = new THREE.MeshStandardMaterial({ map: floorTex, roughness: th.floor === 'snow' ? 0.5 : th.floor === 'neonfloor' ? 0.42 : 0.92, metalness: th.floor === 'neonfloor' ? 0.35 : th.floor === 'snow' ? 0.08 : 0 }); // 1.34 : reflets des lumières au sol
-    if (relief) { const n = normalMapFor(envTexture(th.floor, th.accent), th.floor === 'snow' ? 1.2 : 2.2); if (n) { floorMat.normalMap = n.clone(); floorMat.normalMap.needsUpdate = true; floorMat.normalMap.repeat.copy(floorTex.repeat); } }
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, H), floorMat);
-    floor.rotation.x = -Math.PI / 2; floor.position.set(W / 2, 0, H / 2);
-    floor.receiveShadow = true;
-    S.add(floor);
-    // sol extérieur (évite le vide au loin)
-    const outer = new THREE.Mesh(new THREE.PlaneGeometry(W * 6, H * 6), new THREE.MeshStandardMaterial({ color: new THREE.Color(th.fog).multiplyScalar(0.8), roughness: 1 }));
-    outer.rotation.x = -Math.PI / 2; outer.position.set(W / 2, -0.05, H / 2);
-    S.add(outer);
-    // décor lointain : montagnes / tours
-    const decoMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(th.fog).multiplyScalar(th.night ? 0.6 : 0.85), roughness: 1 });
-    for (let i = 0; i < 26; i++) {
-      const a = (i / 26) * Math.PI * 2, r = Math.max(W, H) * (0.95 + Math.random() * 0.5);
-      const hgt = th.night ? 20 + Math.random() * 50 : 12 + Math.random() * 30;
-      const geo = th.night ? new THREE.BoxGeometry(10 + Math.random() * 10, hgt, 10 + Math.random() * 10) : new THREE.ConeGeometry(14 + Math.random() * 18, hgt, 5);
-      const d = new THREE.Mesh(geo, decoMat);
-      d.position.set(W / 2 + Math.cos(a) * r, hgt / 2 - 1, H / 2 + Math.sin(a) * r);
-      S.add(d);
-      if (th.night && Math.random() < 0.7) {
-        const win = new THREE.Mesh(new THREE.BoxGeometry(0.6, hgt * 0.7, 0.6), new THREE.MeshBasicMaterial({ color: Math.random() < 0.5 ? th.accent : '#ff3fa4' }));
-        win.position.copy(d.position); win.position.y = hgt * 0.4; win.position.x += 5;
-        S.add(win);
-      }
-    }
+    this.arch = buildArch(S, m, { q: aq, shadows: this.shadowMode !== 'off', lite: aq === 0 || ST().surf === 'lite' });
+    if (m.structures) buildStructures(S, m, { mat: this.arch.mat, q: aq });
     // zones de pose
     for (const k of ['A', 'B']) {
       const site = m.sites[k];
@@ -836,7 +790,7 @@ export class Game {
     if (o.ch.weapon) { o.ch.hand.remove(o.ch.weapon); o.ch.weapon.traverse(x => x.geometry?.dispose()); }
     const w = buildWeapon(WEAPONS[wid]?.model || 'rifle', skin);
     mergeByMaterial(w); // 1.76 : arme des autres joueurs en 2-3 morceaux au lieu d'une dizaine
-    w.scale.setScalar(1.1);
+    w.scale.setScalar(o.ch.gunScale || 0.94); o.ch.hold = WEAPONS[wid]?.model || 'rifle';
     o.ch.hand.add(w);
     o.ch.weapon = w;
     o.opacity = -1;
@@ -1438,6 +1392,7 @@ export class Game {
   // Applique en direct un paramètre modifié (depuis le menu)
   applySettings(key) {
     const all = key === '*' || !key;
+    if (all || key === 'gfxPreset') this.pilot();
     if (all || key === 'fov') this.updateFov();
     if (all || key === 'touchSize' || key === 'touchOpacity') this.touch?.applyScale();
     if (all || key === 'vmFov') { this.vmCam.fov = ST().vmFov; this.vmCam.updateProjectionMatrix(); }
@@ -2158,6 +2113,7 @@ export class Game {
     }
     for (const [id, mesh] of this.wallMeshes) if (!wallIds.has(id)) { this.scene.remove(mesh); this.wallMeshes.delete(id); wallsChanged = true; }
     if (wallsChanged) {
+      if (this.shadowMode === 'fixed') this.bakeAt = performance.now() / 1000 + 0.5;
       this.boxes = indexBoxes(this.map.boxes.concat([...this.wallMeshes.values()].map(m => m.userData.box)));
       if (this.me?.al) depenetrate(this.local.pos, [...this.wallMeshes.values()].map(m => m.userData.box));
     }
@@ -2311,6 +2267,7 @@ export class Game {
   fpsLimit(t) {
     const v = ST().fpsCap;
     if (v !== 'auto' && v !== undefined) return Number(v) || 0;
+    if (this.gov && isTouchDevice() && ST().gfxGoal !== 'fluid') return 60; // tablette à 120 Hz : 60 images par seconde régulières, sans chauffer
     // mesure de la fréquence de l'écran sur les 90 premiers appels (avant toute limitation)
     const m = this.rafMeasure ||= { last: 0, iv: [] };
     if (m.hz == null) {
@@ -2339,6 +2296,7 @@ export class Game {
       // cadence régulière : l'image suivante est prévue un intervalle après la précédente (sans dériver)
       this.nextFrameAt = Math.max((this.nextFrameAt || t) + iv, t + iv * 0.5);
     }
+    this.gov?.tick((t - this.last) / 1000);
     const dt = Math.min(0.05, (t - this.last) / 1000);
     this.last = t;
     const now = t / 1000;
@@ -2347,14 +2305,14 @@ export class Game {
       const fpsNow = Math.round(this.fpsN / this.fpsAcc);
       $('fps').textContent = fpsNow + ' FPS'; this.fpsAcc = 0; this.fpsN = 0;
       // 1.65 : résolution dynamique (par paliers, avec un temps de stabilisation pour ne pas « pomper »)
-      if (ST().dynRes) {
+      if (this.gov) { /* mode automatique : voir quality.js */ } else if (ST().dynRes) {
         const target = Number(ST().dynResTarget) || 120, cap = this.fpsLimit(t), want = cap ? Math.min(target, cap) : target, s0 = this.dynScale || 1;
         this.dynLow = fpsNow < want - 4 ? (this.dynLow || 0) + 1 : 0; this.dynHigh = fpsNow > want + 12 ? (this.dynHigh || 0) + 1 : 0;
         if (this.dynLow >= 2 && s0 > 0.55) { this.dynScale = Math.max(0.55, s0 - 0.1); this.dynLow = 0; this.onResize(); }
         else if (this.dynHigh >= 6 && s0 < 1) { this.dynScale = Math.min(1, s0 + 0.05); this.dynHigh = 0; this.onResize(); }
       } else if (this.dynScale && this.dynScale !== 1) { this.dynScale = 1; this.onResize(); }
       // conseil « PC faible » si le jeu rame longtemps
-      if (ST().lowFpsTip && ST().gfxPreset !== 'low' && !this.lowTipDone && fpsNow > 0) {
+      if (!this.gov && ST().lowFpsTip && ST().gfxPreset !== 'low' && !this.lowTipDone && fpsNow > 0) {
         this.lowFps = fpsNow < 28 ? (this.lowFps || 0) + 1 : 0;
         if (this.lowFps >= 30) { this.lowTipDone = true; this.onLowFps?.(); }
       }
@@ -2366,6 +2324,7 @@ export class Game {
 
     this.updateLocal(dt, now);
     this.updateOthers(dt, now);
+    if (this.blobs) this.updateBlobs();
     this.updateEffects(dt, now);
     this.updateCamera(dt, now);
     this.updateTrails(dt);
@@ -2387,9 +2346,10 @@ export class Game {
         const ch = o.ch, r = ch?.root; if (!r) continue;
         const d2 = r.position.distanceToSquared(cp);
         if (r.visible && !ch.xray?.visible && d2 > lim) { r.visible = false; hidden.push(r); continue; }
-        const far = !!(ch.lod && lodD && d2 > lod2 && !o.emote && !o.fin);
-        if (ch.lodOn !== far) { ch.lodOn = far; ch.lod.visible = far; ch.upper.visible = ch.lower.visible = !far; }
+        const near = P === 'ultra' || P === 'extreme' ? 22 : P === 'medium' ? 8 : 13, z = this.scoped ? 3 : 1, d = Math.sqrt(d2) / z; // 1.90 : trois niveaux de détail, une seule matière par personnage
+        ch.setLod(this.extrasOn === false ? (d < 12 ? 1 : 2) : d < near ? 0 : d < Math.max(26, lodD || 90) ? 1 : 2);
       } }
+    if (this.bakeAt && now >= this.bakeAt) this.bakeShadows();
     if (this.composer) this.composer.render(dt);
     else { this.renderer.clear(); this.renderer.render(this.scene, this.camera); }
     for (const r of hidden) r.visible = true;
@@ -2725,7 +2685,7 @@ export class Game {
           const g = buildChute(this.roster.get(o.id)?.skins?.chute || 'p_equipe', this.isEnemyId(o.id) ? ST().enemyColor : ALLY);
           ch.root.add(g); o.chute = g;
         }
-        if (o.chute) o.chute.visible = flying;
+        if (o.chute) o.chute.visible = flying; o.flying = flying;
       }
       ch.root.position.set(st.p[0], st.p[1], st.p[2]);
       // 1.30 : la tête et le buste tournent d'abord vers le regard, le bas du corps rattrape (plus vite en marchant)
@@ -2740,23 +2700,24 @@ export class Game {
         ch.upper.rotation.y = df * 0.7;
         ch.head.rotation.y = df * 0.3;
       } else { ch.root.rotation.y = st.y; ch.upper.rotation.y = 0; ch.head.rotation.y = 0; }
-      const crouch = st.c ? 1 : 0;
       const slid = st.sd && st.al ? 1 : 0;
       if (slid && !o.slid) { SFX.playSlide(st.p); if (this.isEnemyId(o.id)) this.caption('Glissade ennemie', st.p, 'slide', 30); }
       o.slid = slid;
-      ch.upper.position.y += ((slid ? 0.42 : crouch ? 0.5 : 0.9) - ch.upper.position.y) * Math.min(1, dt * 12);
-      ch.upper.rotation.x += ((slid ? -0.45 : 0) - ch.upper.rotation.x) * Math.min(1, dt * 12);
-      ch.lower.scale.y += ((crouch ? 0.58 : 1) - ch.lower.scale.y) * Math.min(1, dt * 12);
-      ch.head.rotation.x = st.pt * 0.6;
-      ch.arms[0].rotation.x = 1.2 + st.pt * 0.8 + (o.fireT > 0 ? 0.15 : 0);
-      ch.arms[1].rotation.x = 1.35 + st.pt * 0.8 + (o.fireT > 0 ? 0.15 : 0);
+      // 1.90 : pose complète (jambes, buste, prise d'arme à deux mains) calculée par agents3d.js
+      if (st.al && !o.emote) {
+        const lp = o.lastPos || st.p, idt = 1 / Math.max(dt, 1e-3), vx = (st.p[0] - lp[0]) * idt, vz = (st.p[2] - lp[2]) * idt, vy = (st.p[1] - lp[1]) * idt, ry = ch.root.rotation.y, c = Math.cos(ry), sn = Math.sin(ry), sp = Math.hypot(vx, vz);
+        if (sp > 0.6) { const q = Math.min(1, dt * 10); o.dirX = (o.dirX || 0) + ((vx * c - vz * sn) / sp - (o.dirX || 0)) * q; o.dirZ = (o.dirZ ?? 1) + ((-vx * sn - vz * c) / sp - (o.dirZ ?? 1)) * q; }
+        o.vyS = (o.vyS || 0) * 0.7 + vy * 0.3;
+        poseAgent(ch, { dt, t: tnow + (o.id % 7 || 0), pitch: st.pt, twist: ch.upper.rotation.y, head: ch.head.rotation.y, speed: o.speedS || 0, mx: o.dirX || 0, mz: o.dirZ ?? 1, crouch: st.c, slide: slid, air: Math.abs(o.vyS) > 1.6 && !slid, fire: o.fireT > 0 });
+        if (o.flying) poseChute(ch, tnow);
+      }
       // émote animée (1.45) : s'arrête dès que le joueur bouge ou tire
       if (o.emote) {
         const tn = performance.now() / 1000;
         if (tn > o.emote.until || (o.speedS || 0) > 0.8 || o.fireT > 0 || !st.al) o.emote = null;
         else { const r = animateEmote(ch, o.emote.a, tn - o.emote.t0); ch.root.position.y += r.y; ch.root.rotation.y += r.ry; o.emoting = true; }
       }
-      if (!o.emote && o.emoting) { o.emoting = false; ch.head.rotation.z = 0; ch.upper.rotation.x = 0; }
+      if (!o.emote && o.emoting) { o.emoting = false; ch.root.rotation.z = 0; }
       // blagues visibles par tous : grosse tête (ou événement serveur), minuscule, danse
       { const hs = this.bigHeadEvent || this.fxOn(o.id, 'bighead') ? 2.3 : 1; ch.head.scale.setScalar(ch.head.scale.x + (hs - ch.head.scale.x) * Math.min(1, dt * 8));
         const rs = this.fxOn(o.id, 'tiny') ? 0.45 : this.fxOn(o.id, 'giant') ? 1.9 : 1;
@@ -2764,20 +2725,12 @@ export class Game {
         ch.flatK = (ch.flatK ?? 1) + ((this.fxOn(o.id, 'flat') ? 0.25 : 1) - (ch.flatK ?? 1)) * Math.min(1, dt * 8); if (ch.flatK < 0.995) { ch.root.scale.y *= ch.flatK; ch.root.scale.x *= 1 + (1 - ch.flatK) * 0.6; ch.root.scale.z = ch.root.scale.x; }
         if (this.fxOn(o.id, 'bouncy')) ch.root.position.y += Math.abs(Math.sin(performance.now() / 1000 * 7)) * 0.55;
         if (this.fxOn(o.id, 'dance')) { const tn = performance.now() / 1000; ch.root.rotation.y = st.y + tn * 5; ch.arms[0].rotation.x = 2.9 + Math.sin(tn * 9) * 0.4; ch.arms[1].rotation.x = 2.9 - Math.sin(tn * 9) * 0.4; ch.root.position.y += Math.abs(Math.sin(tn * 9)) * 0.12; } }
-      ch.hand.position.y = 0.3 + st.pt * 0.3;
-      ch.hand.rotation.x = st.pt * 0.9;
       if (o.fireT > 0) o.fireT -= dt;
       // marche
       let speed = 0;
       if (o.lastPos) speed = Math.hypot(st.p[0] - o.lastPos[0], st.p[2] - o.lastPos[2]) / Math.max(dt, 1e-3);
       o.lastPos = st.p.slice();
       o.speedS = (o.speedS || 0) * 0.85 + speed * 0.15;
-      if (slid) { ch.legs[0].rotation.x += (-1.25 - ch.legs[0].rotation.x) * Math.min(1, dt * 14); ch.legs[1].rotation.x += (-1.05 - ch.legs[1].rotation.x) * Math.min(1, dt * 14); }
-      else if (st.al && o.speedS > 0.5) {
-        o.walkPhase += dt * o.speedS * 1.6;
-        const sw = Math.sin(o.walkPhase) * Math.min(0.7, o.speedS * 0.1);
-        ch.legs[0].rotation.x = sw; ch.legs[1].rotation.x = -sw;
-      } else { ch.legs[0].rotation.x *= 0.8; ch.legs[1].rotation.x *= 0.8; }
       if (st.al && !slid && o.speedS > 4.3 && Math.abs(st.p[1] - (o.prevY ?? st.p[1])) < 0.02) {
         o.stepT -= dt;
         if (o.stepT <= 0) { SFX.playStep(st.p, false, this.surfaceAt(st.p)); o.stepT = 0.36; if (this.isEnemyId(o.id)) this.caption('Pas ennemis', st.p, 'step', 22); }
@@ -2787,10 +2740,11 @@ export class Game {
       if (!st.al) {
         if (!o.deadT) o.deadT = 0.001;
         o.deadT += dt;
+        poseDead(ch, o.deadT / 0.45);
         if (o.fin) o.finOn = true;
         else {
-          ch.root.rotation.x = -Math.min(1, o.deadT / 0.35) * Math.PI / 2;
-          ch.root.position.y = st.p[1] + 0.18 * Math.min(1, o.deadT / 0.35);
+          const k = Math.min(1, o.deadT / 0.45), q = k * k * (1.6 - 0.6 * k); ch.root.rotation.x = q * Math.PI / 2; // tombe à la renverse
+          ch.root.position.y = st.p[1] + 0.13 * q;
         }
         ch.xray.visible = false;
       } else {
@@ -3330,7 +3284,7 @@ export class Game {
     $('smoke-overlay').style.opacity = inSmoke * 0.92;
     this.updateMarks(now);
     this.updateBubbles(now);
-    if (ST().minimap && now - this.lastMini > 0.05) { this.lastMini = now; this.drawMinimap(); }
+    if (ST().minimap && now - this.lastMini > this.miniEvery) { this.lastMini = now; this.drawMinimap(); }
   }
 
   // ---- objectif (Noyau au sol ou posé) ----
@@ -3627,10 +3581,15 @@ export class Game {
       if (sp.third) {
         if (!sp.ghost) { const r = this.roster.get(this.myId); sp.ghost = buildCharacter(r?.agent || 'ignis', ALLY); this.scene.add(sp.ghost.root); }
         sp.ghost.root.visible = !!this.me?.al;
-        sp.ghost.root.position.set(L.pos[0], L.pos[1], L.pos[2]); sp.ghost.root.rotation.y = L.yaw;
+        sp.ghost.root.position.set(L.pos[0], L.pos[1], L.pos[2]); sp.ghost.root.rotation.y = L.yaw; this.poseGhost(sp.ghost, dt, L.pos, L.yaw, L.pitch, L.crouch);
       } else if (sp.ghost) sp.ghost.root.visible = false;
     }
     SFX.setListener(this.eyePos(), L.yaw, L.pitch);
+  }
+
+  poseGhost(ch, dt, p, yaw, pitch, crouch) { // 1.90 : même démarche que les autres joueurs (vue à la 3e personne, ralenti)
+    const lp = ch.lastP || p, idt = 1 / Math.max(dt, 1e-3), vx = (p[0] - lp[0]) * idt, vz = (p[2] - lp[2]) * idt, sp = Math.hypot(vx, vz), c = Math.cos(yaw), s = Math.sin(yaw); ch.lastP = [...p]; ch.spS = (ch.spS || 0) * 0.85 + Math.min(12, sp) * 0.15;
+    poseAgent(ch, { dt, t: performance.now() / 1000, pitch: pitch || 0, twist: 0, head: 0, speed: ch.spS, mx: sp > 0.6 ? (vx * c - vz * s) / sp : 0, mz: sp > 0.6 ? (-vx * s - vz * c) / sp : 1, crouch });
   }
 
   // ---- killcam : revoir les 3 dernières secondes avant sa mort, du point de vue du tueur ----
@@ -3653,7 +3612,7 @@ export class Game {
   endKillcam() {
     if (!this.kc) return;
     this.scene.remove(this.kc.ghost.root);
-    this.kc.ghost.root.traverse(o => { o.geometry?.dispose(); });
+    this.kc.ghost.root.traverse(o => { if (!o.userData.shared) o.geometry?.dispose(); }); // 1.90 : les modèles sculptés sont partagés entre joueurs
     this.kc = null;
     $('killcam').classList.remove('on');
     document.body.classList.remove('killcam-on');
@@ -3662,7 +3621,7 @@ export class Game {
     const kc = this.kc, F = kc.m.frames;
     // le joueur a réapparu, ou la manche a recommencé : on arrête
     if (this.ended || (this.me?.al && now > kc.start + 0.5)) { this.endKillcam(); return; }
-    const el = Math.max(0, now - kc.start);
+    const el = Math.max(0, now - kc.start), dt = Math.min(0.1, Math.max(0.001, now - (kc.lastT ?? now - 0.016))); kc.lastT = now;
     if (el > kc.dur + 1) { this.endKillcam(); return; }
     const t = kc.t0 + Math.min(el, kc.dur);
     let i = 0; while (i < F.length - 2 && F[i + 1].t < t) i++;
@@ -3680,8 +3639,9 @@ export class Game {
       g.visible = true;
       g.position.set(L3(va[0], vb[0]), L3(va[1], vb[1]), L3(va[2], vb[2]));
       g.rotation.y = lerpAngle(va[3], vb[3], k);
-      const dead = el >= kc.dur;
-      g.rotation.x = dead ? -Math.min(1, (el - kc.dur) / 0.35) * Math.PI / 2 : 0;
+      const dead = el >= kc.dur, kd = dead ? Math.min(1, (el - kc.dur) / 0.45) : 0;
+      if (dead) poseDead(kc.ghost, kd); else this.poseGhost(kc.ghost, dt, [g.position.x, g.position.y, g.position.z], g.rotation.y, 0, false);
+      g.rotation.x = kd * kd * (1.6 - 0.6 * kd) * Math.PI / 2;
     } else g.visible = false;
     // tirs du tueur pendant la séquence
     const shots = kc.m.shots || [];
@@ -3914,6 +3874,7 @@ export class Game {
     if (this.destroyed) return;
     this.destroyed = true;
     cancelAnimationFrame(this.raf);
+    try { this.gov?.end(); } catch { /* */ }
     try { this.evDeco?.dispose(); } catch { /* */ }
     window.onbeforeunload = null;
     window.removeEventListener('keydown', this._kd);

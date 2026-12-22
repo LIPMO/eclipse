@@ -1,6 +1,7 @@
 // Menu de paramètres complet (utilisé dans le lobby et en jeu depuis le menu pause).
 import { profile, save, DEFAULT_SETTINGS, DEFAULT_KEYS } from './store.js';
 import * as SFX from './audio.js';
+import { TIERS, PRESET_TIER, applyTier, prepareQuality, isAuto, menuTier, pixelRatio, device, mem, testDevice, touchScreen } from './quality.js';
 
 // ---------- sons importés (MP3) : rangés dans le navigateur (IndexedDB), jamais envoyés au serveur (1.29) ----------
 const SND_MAX = 1.5 * 1024 * 1024;
@@ -137,17 +138,21 @@ const SECTIONS = [
     { k: 'chOutlineOp', t: 'range', label: 'Opacité du contour', min: 0.1, max: 1, step: 0.05, pct: true },
   ] },
   { id: 'video', title: 'Vidéo', items: [
-    { k: 'gfxPreset', t: 'select', label: 'Préréglage graphique', opts: [['custom', 'Personnalisé'], ['auto', '✨ Automatique (selon ma carte graphique)'], ['low', 'PC faible (le plus fluide)'], ['medium', 'Moyen'], ['high', 'Haut'], ['ultra', 'Ultra'], ['extreme', 'Extrême (meilleure qualité possible)']], hint: 'Règle d\'un coup la qualité, la résolution et les effets' },
+    { k: 'gfxPreset', t: 'select', label: 'Préréglage graphique', opts: [['auto', '✨ Automatique (recommandé)'], ['low', 'Bas (le plus fluide)'], ['medium', 'Moyen'], ['high', 'Haut'], ['ultra', 'Ultra'], ['extreme', 'Extrême (PC puissant)'], ['custom', 'Personnalisé']], hint: 'Automatique : le jeu teste ton appareil, puis ajuste l\'image pendant la partie pour rester fluide' },
+    { k: 'gfxGoal', t: 'select', label: 'Priorité', only: 'auto', opts: [['fluid', 'Fluidité'], ['balanced', 'Équilibré'], ['beauty', 'Beauté']], hint: 'Ce que le mode automatique favorise' },
+    { t: 'device' },
     { k: 'fpsCap', t: 'select', label: 'Verrouiller les images par seconde', opts: [['auto', 'Écran (recommandé)'], ['30', '30 FPS'], ['60', '60 FPS'], ['75', '75 FPS'], ['90', '90 FPS'], ['120', '120 FPS'], ['144', '144 FPS'], ['165', '165 FPS'], ['240', '240 FPS'], ['0', 'Illimitée (déconseillé)']], hint: 'Trop d\'images par seconde saturent la carte graphique et font saccader le jeu. « Écran » suit la fréquence de ton écran (144 au maximum si la synchro est coupée). Bloque à 60 si ton ordinateur chauffe ou rame.' },
-    { k: 'lowFpsTip', t: 'toggle', label: 'Proposer le préréglage « PC faible » si le jeu rame' },
-    { k: 'fov', t: 'range', label: 'Champ de vision horizontal', min: 80, max: 120, step: 1, unit: '°', num: true },
+        { k: 'fov', t: 'range', label: 'Champ de vision horizontal', min: 80, max: 120, step: 1, unit: '°', num: true },
     { k: 'vmFov', t: 'range', label: 'Champ de vision de l\'arme', min: 45, max: 85, step: 1, unit: '°' },
+    { t: 'group', label: 'Réglages avancés', hint: 'En changer un passe en « Personnalisé » : le jeu n\'ajuste plus rien tout seul.' },
     { k: 'renderScale', t: 'range', label: 'Résolution de rendu', min: 0.5, max: 2, step: 0.05, pct: true, hint: 'Baisse-la pour gagner des FPS. Au-dessus de 100 % : suréchantillonnage, image ultra nette (très gourmand)' },
     { k: 'ultraTex', t: 'toggle', label: 'Textures ultra détaillées', hint: 'Textures des cartes 2 fois plus fines (inclus dans Extrême). Appliqué à la prochaine partie' },
     { k: 'dynRes', t: 'toggle', label: 'Résolution dynamique', hint: 'Baisse un peu la définition seulement quand ça rame (grosses fusillades, fumées), pour garder les FPS visés. Remonte toute seule ensuite.' },
     { k: 'dynResTarget', t: 'select', label: 'FPS visés (résolution dynamique)', opts: [['60', '60'], ['90', '90'], ['120', '120'], ['144', '144'], ['165', '165'], ['240', '240']] },
     { k: 'brightness', t: 'range', label: 'Luminosité', min: 0.6, max: 1.6, step: 0.05, pct: true },
-    { k: 'quality', t: 'select', label: 'Qualité graphique', opts: [['high', 'Haute (ombres)'], ['low', 'Basse (sans ombres)']], hint: 'Appliquée à la prochaine partie' },
+    { k: 'quality', t: 'select', label: 'Détail des décors et des personnages', opts: [['high', 'Haut'], ['medium', 'Moyen'], ['low', 'Bas']], hint: 'Appliqué à la prochaine partie' },
+    { k: 'shadows', t: 'select', label: 'Ombres', opts: [['live', 'En direct (gourmand)'], ['fixed', 'Fixes (rapide)'], ['off', 'Aucune']], hint: 'Fixes : les ombres des bâtiments sont calculées une seule fois, les joueurs ont une ombre simple. Appliqué à la prochaine partie' },
+    { k: 'surf', t: 'select', label: 'Matières', opts: [['full', 'Complètes (reflets, relief)'], ['lite', 'Simples (rapide)']], hint: 'Appliqué à la prochaine partie' },
     { k: 'ao', t: 'toggle', label: 'Occlusion ambiante (GTAO)', hint: 'Ombres de contact réalistes dans les coins, sous les objets et contre les murs (une partie de ce qu\'apporte le ray tracing). Gourmand : carte graphique récente conseillée.' },
     { k: 'eventFx', t: 'toggle', label: 'Décor des événements (Noël, Halloween…)', hint: 'Neige, confettis, chapeaux des personnages, sapins et citrouilles sur les cartes pendant les événements. Appliqué à la prochaine partie.' },
     { k: 'introAuto', t: 'toggle', label: 'Intro des nouvelles saisons', hint: 'Petite vidéo de présentation à l\'arrivée d\'une nouvelle saison (une seule fois). Elle se revoit depuis le bandeau du menu JOUER.' },
@@ -155,7 +160,7 @@ const SECTIONS = [
     { k: 'sunRays', t: 'toggle', label: 'Rayons de soleil', hint: 'La lumière du soleil diffuse entre les murs et les bâtiments (cartes de jour).' },
     { k: 'superRes', t: 'select', label: 'Super résolution', opts: [['off', 'Désactivée'], ['quality', 'Qualité (77 %)'], ['balanced', 'Équilibrée (67 %)'], ['perf', 'Performance (50 %)']], hint: 'L\'image est calculée en plus petit puis agrandie avec un filtre de netteté (même principe que le FSR 1 d\'AMD) : beaucoup plus de FPS, presque la même netteté. L\'arme reste en pleine résolution.' },
     { k: 'sharpness', t: 'range', label: 'Netteté de la super résolution', min: 0, max: 1, step: 0.05, pct: true },
-    { k: 'bloom', t: 'toggle', label: 'Halo lumineux (bloom) et vignettage', hint: 'Les lumières, néons et tirs rayonnent. Sur téléphone, actif seulement avec le préréglage Haut ou Ultra' },
+    { k: 'bloom', t: 'toggle', label: 'Halo lumineux (bloom) et vignettage', hint: 'Les lumières, néons et tirs rayonnent. Gourmand sur téléphone et tablette' },
     { k: 'grading', t: 'toggle', label: 'Étalonnage cinéma', hint: 'Couleurs plus riches et contrastées, teinte propre à chaque carte (avec le halo lumineux)' },
     { k: 'fxaa', t: 'toggle', label: 'Anticrénelage FXAA', hint: 'Lisse les bords en escalier (avec le halo lumineux), quasiment sans perte de fluidité' },
     { k: 'relief', t: 'toggle', label: 'Relief des surfaces', hint: 'Briques, dalles et caisses en relief, ombre au pied des murs. Appliqué à la prochaine partie' },
@@ -239,30 +244,11 @@ const SECTIONS = [
     { k: 'syncAccount', t: 'toggle', label: 'Sauvegarder mes paramètres sur mon compte', hint: 'Tu les retrouves sur n\'importe quel appareil en te connectant' },
   ] },
 ];
-const GFX = {
-  low: { quality: 'low', renderScale: 0.7, fpsCap: 60, bob: false, bloom: false, relief: false, particles: false, ao: false, superRes: 'off' },
-  medium: { quality: 'low', renderScale: 0.9, bloom: false, relief: true, particles: true, ao: false },
-  high: { quality: 'high', renderScale: 1, bloom: true, relief: true, particles: true, ao: false },
-  ultra: { quality: 'high', renderScale: 1, fpsCap: 'auto', bloom: true, relief: true, particles: true, ao: false, superRes: 'off', sunRays: false },
-  extreme: { quality: 'high', renderScale: 1, fpsCap: 'auto', bloom: true, relief: true, particles: true, ao: true, superRes: 'off', fxaa: true, sunRays: true },
-};
-// 1.68 : préréglage conseillé selon la carte graphique (nom lu par WebGL)
-export function detectGpu() {
-  let name = '';
-  try { const gl = document.createElement('canvas').getContext('webgl2') || document.createElement('canvas').getContext('webgl'); const ext = gl?.getExtension('WEBGL_debug_renderer_info'); name = String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl?.getParameter(gl.RENDERER) || ''); gl?.getExtension('WEBGL_lose_context')?.loseContext(); } catch { /* */ }
-  const n = name.replace(/ANGLE \(|\)$|Direct3D.*|vs_.*|OpenGL.*/g, '').replace(/,\s*$/, '').trim();
-  const t = name.toUpperCase();
-  let preset = 'high';
-  if (/SWIFTSHADER|LLVMPIPE|SOFTWARE|BASIC RENDER/.test(t)) preset = 'low';
-  else if (/RTX\s*(30|40|50)\d\d|RX\s*(6[6-9]|7\d|9\d)\d\d|ARC\s*B\d|APPLE M\d (PRO|MAX|ULTRA)/.test(t)) preset = 'extreme';
-  else if (/RTX\s*20\d\d|GTX\s*16\d\d|GTX\s*10[78]0|RX\s*(5[67]|6[0-5])\d\d|ARC\s*A[57]|APPLE M\d/.test(t)) preset = 'ultra';
-  else if (/GTX|RX\s*\d|RADEON PRO|QUADRO|NVIDIA|ARC/.test(t)) preset = 'high';
-  else if (/IRIS XE|RADEON\(TM\) (680|780|890)|RADEON 7\d0M|RADEON GRAPHICS/.test(t)) preset = 'medium';
-  else if (/UHD|HD GRAPHICS|INTEL|MALI|ADRENO|POWERVR|VEGA \d+ GRAPHICS/.test(t)) preset = 'low';
-  return { name: n || 'inconnue', preset };
-}
+// 1.90 : « auto » laisse le pilote (quality.js) choisir et ajuster ; les autres fixent un niveau
 export function applyPreset(name) {
-  if (name === 'auto') { const d = detectGpu(); name = d.preset; S().gpuName = d.name; } if (GFX[name]) { Object.assign(S(), GFX[name]); S().gfxPreset = name; save(); document.dispatchEvent(new CustomEvent('settings-changed', { detail: { key: '*' } })); } }
+  if (name === 'auto') { S().gfxMode = 'auto'; prepareQuality(); } else if (name in PRESET_TIER) { S().gfxMode = 'manual'; applyTier(PRESET_TIER[name]); S().gfxPreset = name; } else return;
+  save(); document.dispatchEvent(new CustomEvent('settings-changed', { detail: { key: '*' } }));
+}
 // export / import de tous les réglages (code texte)
 function settingsCode() { const o = { ...S() }; return 'ECLS1-' + btoa(unescape(encodeURIComponent(JSON.stringify(o)))); }
 export function sanitizeSettings(o) {
@@ -300,8 +286,18 @@ function fmt(it, v) {
   return (it.step < 1 ? Number(v).toFixed(it.step < 0.1 ? 2 : 1) : v) + (it.unit || '');
 }
 
+function deviceHTML() {
+  const d = device(), t = menuTier(), T = TIERS[t], w = innerWidth, h = innerHeight, r = pixelRatio(w, h), g = mem.gpu || S().gpuName;
+  return `<div class="set-device"><div class="sd-ic">${{ Tablette: '▭', Téléphone: '▯' }[d.kind] || '🖥'}</div><div><b>${esc(d.kind)}</b>${g ? `<small>${esc(g)}</small>` : ''}</div>
+    <div><b>${isAuto() ? esc(T.name) : 'Manuel'}</b><small>${isAuto() ? 'Niveau actuel' : 'Réglé par toi'}</small><i class="sd-bar">${TIERS.map((_, i) => `<u class="${i <= t ? 'on' : ''}"></u>`).join('')}</i></div>
+    <div><b>${Math.round(w * r)} × ${Math.round(h * r)}</b><small>Définition de l\'image</small></div>
+    <button class="btn ghost small" data-gfxtest>REFAIRE LE TEST</button></div>`;
+}
 function itemHTML(it) {
-  const v = S()[it.k];
+  if (it.t === 'group') return `<div class="set-group"><b>${esc(it.label)}</b><small>${esc(it.hint)}</small></div>`;
+  if (it.t === 'device') return deviceHTML();
+  if (it.only === 'auto' && !isAuto()) return '';
+  const v = it.k === 'gfxPreset' && isAuto() ? 'auto' : S()[it.k];
   const hint = it.hint ? `<small>${esc(it.hint)}</small>` : '';
   let ctrl = '';
   if (it.t === 'range') ctrl = `<input type="range" data-k="${it.k}" min="${it.min}" max="${it.max}" step="${it.step}" value="${v}">` +
@@ -314,7 +310,7 @@ function itemHTML(it) {
 }
 
 // ---------- montage ----------
-let root = null, current = 'mouse', rebinding = null, search = '';
+let root = null, current = touchScreen() ? 'video' : 'mouse', rebinding = null, search = '';
 
 export function mountSettings(container) {
   if (!root) {
@@ -377,7 +373,7 @@ function launcherHTML() {
 function searchHTML() {
   const q = search.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const norm = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  const hits = SECTIONS.flatMap(s => (s.items || []).filter(i => norm(i.label + ' ' + (i.hint || '') + ' ' + s.title).includes(q)).map(i => ({ ...i, sec: s.title })));
+  const hits = SECTIONS.flatMap(s => (s.items || []).filter(i => i.label && i.k && norm(i.label + ' ' + (i.hint || '') + ' ' + s.title).includes(q)).map(i => ({ ...i, sec: s.title })));
   const keyHits = ACTIONS.filter(([, l]) => norm(l).includes(q));
   return (hits.map(i => itemHTML(i).replace('<div class="set-label">', `<div class="set-label"><span class="set-sec">${esc(i.sec)} ›</span> `)).join('') || '')
     + (keyHits.length ? `<p class="set-note">Touches correspondantes (clique pour changer) :</p>${keyHits.map(([a, l]) => `<div class="set-row"><div class="set-label"><span class="set-sec">Touches ›</span> ${esc(l)}</div><div class="set-ctrl"><button class="keybtn ${rebinding === a ? 'wait' : ''}" data-bind="${a}">${rebinding === a ? 'Appuie sur une touche…' : esc(keyName(S().keys[a]))}</button></div></div>`).join('')}` : '')
@@ -441,15 +437,16 @@ function onInput(e) {
   else if (el.type === 'range' || el.type === 'number') { v = parseFloat(el.value); if (!Number.isFinite(v)) return; v = Math.min(it.max, Math.max(it.min, v)); }
   else v = el.value;
   if (k === 'fpsCap') v = v === 'auto' ? 'auto' : Number(v) || 0;
-  if (k === 'gfxPreset') { if (v !== 'custom') { applyPreset(v); render(); } else { S().gfxPreset = 'custom'; changed(k); } return; }
-  if (['quality', 'renderScale', 'bloom', 'relief', 'particles', 'ao', 'superRes', 'sunRays'].includes(k)) S().gfxPreset = 'custom';
+  if (k === 'gfxPreset') { if (v !== 'custom') applyPreset(v); else { S().gfxPreset = 'custom'; S().gfxMode = 'manual'; changed(k); } render(); return; }
+  if (k === 'gfxGoal') { S().gfxGoal = v; applyPreset('auto'); render(); return; }
+  const wasAuto = isAuto(), adv = ['quality', 'shadows', 'surf', 'renderScale', 'bloom', 'relief', 'particles', 'ao', 'superRes', 'sunRays', 'ultraTex', 'grass', 'fxaa', 'dynRes'].includes(k); if (adv) { S().gfxPreset = 'custom'; S().gfxMode = 'manual'; }
   S()[k] = v;
   if (el.dataset.num) { const r = root.querySelector(`input[type=range][data-k="${k}"]`); if (r) r.value = v; }
   else if (it?.num) { const n = root.querySelector(`[data-num="${k}"]`); if (n && document.activeElement !== n) n.value = v; }
   const val = root.querySelector(`[data-val="${k}"]`); if (val) val.textContent = fmt(it, v);
   if (el.type === 'color') el.nextElementSibling.textContent = v;
   if (k.startsWith('ch')) { applyCrosshair(root.querySelector('#ch-preview .xhair')); const c = root.querySelector('#ch-code'); if (c) c.value = crosshairCode(); }
-  changed(k);
+  changed(k); if (adv && wasAuto) render();
 }
 
 async function importSound(slot, file, el) {
@@ -468,6 +465,7 @@ async function importSound(slot, file, el) {
   } catch { say('Ce fichier n\'est pas un son lisible.'); }
 }
 function onClick(e) {
+  if (e.target.closest?.('[data-gfxtest]')) { testDevice(); applyPreset('auto'); render(); return; }
   const t = e.target.closest('button');
   if (!t) return;
   if (t.dataset.sndtest) { SFX.initAudio(); const s = S(); if (t.dataset.sndtest === 'hit') SFX.playHitPreset(s.fxSounds === false ? 'classic' : s.hitPreset, false); else { const k = s.fxSounds === false ? 'classic' : s.killSound; if (k === 'classic') SFX.playHit(false, true); else if (k !== 'off') SFX.playKill(k); } return; }
@@ -496,7 +494,8 @@ function onClick(e) {
   if (t.dataset.reset) {
     const sec = SECTIONS.find(s => s.id === t.dataset.reset);
     if (sec.id === 'keys') S().keys = { ...DEFAULT_KEYS };
-    for (const it of sec.items || []) S()[it.k] = DEFAULT_SETTINGS[it.k];
+    for (const it of sec.items || []) if (it.k) S()[it.k] = DEFAULT_SETTINGS[it.k];
+    if (sec.id === 'video') { S().px = 0; applyPreset('auto'); }
     render(); changed('*'); return;
   }
   if (t.dataset.preset) {

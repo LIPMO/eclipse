@@ -39,7 +39,6 @@ export class Fx {
   }
   build() {
     const lvl = tier();
-    this.buildContactShadows();
     this.buildFixtures(lvl);
     this.buildSky(lvl);
     // textures partagées
@@ -55,73 +54,21 @@ export class Fx {
     this.sparkPts.frustumCulled = false; this.S.add(this.sparkPts);
   }
 
-  // ---------- 2 : ombres de contact au pied des murs et des caisses ----------
-  buildContactShadows() {
-    const tex = gradTex((g, w, h) => { const r = g.createLinearGradient(0, 0, 0, h); r.addColorStop(0, 'rgba(0,0,0,0)'); r.addColorStop(0.55, 'rgba(0,0,0,.25)'); r.addColorStop(1, 'rgba(0,0,0,.75)'); g.fillStyle = r; g.fillRect(0, 0, w, h); }, 4, 64);
-    const pos = [], uv = [], idx = [];
-    const quad = (x0, z0, x1, z1, nx, nz, d, y) => {
-      const i = pos.length / 3;
-      pos.push(x0, y, z0, x1, y, z1, x1 + nx * d, y, z1 + nz * d, x0 + nx * d, y, z0 + nz * d);
-      uv.push(0, 1, 1, 1, 1, 0, 0, 0);
-      idx.push(i, i + 2, i + 1, i, i + 3, i + 2);
-    };
-    for (const b of this.g.map.boxes) {
-      const crate = b.kind !== 'wall', d = crate ? 0.7 : 1.1, y = 0.012;
-      quad(b.min[0], b.min[2], b.max[0], b.min[2], 0, -1, d, y);
-      quad(b.max[0], b.max[2], b.min[0], b.max[2], 0, 1, d, y);
-      quad(b.min[0], b.max[2], b.min[0], b.min[2], -1, 0, d, y);
-      quad(b.max[0], b.min[2], b.max[0], b.max[2], 1, 0, d, y);
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx);
-    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, opacity: this.th.night ? 0.7 : 0.55, polygonOffset: true, polygonOffsetFactor: -2 }));
-    m.renderOrder = 1; this.S.add(m);
-  }
-
   // ---------- 1 : lampes, néons et torches, avec halo au sol et sur le mur ----------
   buildFixtures(lvl) {
-    const map = this.g.map, st = this.style;
-    const cand = [];
-    for (let j = 1; j < map.h - 1; j++) for (let i = 1; i < map.w - 1; i++) {
-      if (!map.walkable(i, j)) continue;
-      for (const [di, dj] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
-        if (map.grid[j + dj]?.[i + di] !== '#') continue;
-        const h = ((i * 73856093) ^ (j * 19349663) ^ ((di + 2) * 83492791) ^ ((dj + 2) * 2654435761)) >>> 0;
-        cand.push({ x: (i + 0.5) * CELL + di * (CELL / 2 - 0.12), z: (j + 0.5) * CELL + dj * (CELL / 2 - 0.12), nx: -di, nz: -dj, h });
-      }
-    }
-    cand.sort((a, b) => a.h - b.h);
-    const max = 16, gap = 11, out = [];
-    for (const c of cand) { if (out.length >= max) break; if (out.every(o => Math.hypot(o.x - c.x, o.z - c.z) >= gap)) out.push(c); }
-    const poolTex = gradTex((g, w) => { const r = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.5, 'rgba(255,255,255,.35)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, w, w); });
+    // 1.90 : les lampes font partie des façades (arch.js) ; ici, seulement leur halo, la flamme des torches et les lumières
+    const st = this.style, cand = (this.g.arch?.lamps || []).map((l, k) => ({ x: l[0], y: l[1], z: l[2], col: l[3], nx: l[4], nz: l[5], kind: l[6], h: (k * 2654435761) >>> 0 })).sort((a, b) => a.h - b.h), out = [];
+    for (const c of cand) { if (out.length >= (lvl ? 26 : 12)) break; if (out.every(o => Math.hypot(o.x - c.x, o.z - c.z) >= 8)) out.push(c); }
+    const poolTex = gradTex((g, w) => { const r = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.35, 'rgba(255,255,255,.42)'); r.addColorStop(0.7, 'rgba(255,255,255,.1)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, w, w); });
     const flameTex = gradTex((g, w, h) => { const r = g.createRadialGradient(w / 2, h * 0.7, 0, w / 2, h * 0.6, w / 2); r.addColorStop(0, 'rgba(255,255,220,1)'); r.addColorStop(0.3, 'rgba(255,190,80,.9)'); r.addColorStop(0.7, 'rgba(255,90,20,.5)'); r.addColorStop(1, 'rgba(255,40,0,0)'); g.fillStyle = r; g.fillRect(0, 0, w, h); }, 64, 96);
-    const dark = new THREE.MeshStandardMaterial({ color: '#2a2622', metalness: 0.6, roughness: 0.5 });
-    out.forEach((c, n) => {
-      const col = st.colors ? st.colors[n % st.colors.length] : (n % 2 ? '#ff3fa4' : this.th.accent);
+    for (const c of out) {
       const grp = new THREE.Group(); grp.position.set(c.x, 0, c.z); grp.rotation.y = Math.atan2(c.nx, c.nz);
-      const y = st.lamp === 'tube' ? 2.2 : 2.6;
-      if (st.lamp === 'tube') {
-        const tube = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.8, 0.1), new THREE.MeshBasicMaterial({ color: col }));
-        tube.position.set(0, y, 0.06); grp.add(tube);
-      } else if (st.lamp === 'torch') {
-        const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.05, 0.6, 6), dark); stick.position.set(0, y - 0.25, 0.12); stick.rotation.x = 0.35; grp.add(stick);
-        const fl = new THREE.Sprite(new THREE.SpriteMaterial({ map: flameTex, color: '#ffffff', blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
-        fl.position.set(0, y + 0.15, 0.22); fl.scale.set(0.35, 0.55, 1); grp.add(fl); this.flick.push({ sp: fl, ph: Math.random() * 10 });
-      } else if (st.lamp === 'crystal') {
-        const cr = new THREE.Mesh(new THREE.OctahedronGeometry(0.16), new THREE.MeshBasicMaterial({ color: col })); cr.position.set(0, y, 0.18); cr.scale.y = 1.6; grp.add(cr);
-        const base = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.08, 0.25), dark); base.position.set(0, y - 0.25, 0.1); grp.add(base);
-      } else {
-        const box = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.34, 0.22), dark); box.position.set(0, y, 0.13); grp.add(box);
-        const glass = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.24, 0.18), new THREE.MeshBasicMaterial({ color: col })); glass.position.set(0, y, 0.15); grp.add(glass);
-      }
-      // halo sur le mur et flaque de lumière au sol
-      const wall = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.6), new THREE.MeshBasicMaterial({ map: poolTex, color: col, transparent: true, opacity: st.pool * 0.8, blending: THREE.AdditiveBlending, depthWrite: false }));
-      wall.position.set(0, y, 0.02); grp.add(wall);
-      const pool = new THREE.Mesh(new THREE.PlaneGeometry(5.5, 5.5), new THREE.MeshBasicMaterial({ map: poolTex, color: col, transparent: true, opacity: st.pool, blending: THREE.AdditiveBlending, depthWrite: false }));
-      pool.rotation.x = -Math.PI / 2; pool.position.set(0, 0.03, 1.6); grp.add(pool);
-      this.S.add(grp);
-      this.fixtures.push({ x: c.x + c.nx * 0.5, y, z: c.z + c.nz * 0.5, col: new THREE.Color(col), torch: st.lamp === 'torch', pool });
-    });
+      if (c.kind === 'torch') { const fl = new THREE.Sprite(new THREE.SpriteMaterial({ map: flameTex, color: '#ffffff', blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); fl.position.set(0, c.y + 0.22, 0); fl.scale.set(0.42, 0.66, 1); grp.add(fl); this.flick.push({ sp: fl, ph: Math.random() * 10 }); }
+      const mk = (o) => new THREE.MeshBasicMaterial({ map: poolTex, color: c.col, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false });
+      const wall = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 3.8), mk(st.pool * 0.55)); wall.position.set(0, c.y, -0.08); grp.add(wall);
+      const pool = new THREE.Mesh(new THREE.PlaneGeometry(5.5, 5.5), mk(st.pool * (this.th.night ? 0.8 : 0.45))); pool.rotation.x = -Math.PI / 2; pool.position.set(0, 0.03, 1.5); grp.add(pool);
+      this.S.add(grp); this.fixtures.push({ x: c.x + c.nx * 0.5, y: c.y, z: c.z + c.nz * 0.5, col: new THREE.Color(c.col), torch: c.kind === 'torch', pool });
+    }
     // lumières dynamiques : nombre fixe (pas de recompilation), placées sur les lampes les plus proches du joueur
     const nLights = lvl >= 2 ? 6 : lvl === 1 ? 3 : 0;
     for (let i = 0; i < nLights; i++) { const l = new THREE.PointLight('#ffffff', 0, 13, 2); this.S.add(l); this.lights.push(l); }
@@ -143,10 +90,10 @@ export class Fx {
   buildSky(lvl) {
     const th = this.th, st = this.style, cx = this.g.map.size[0] / 2, cz = this.g.map.size[1] / 2;
     this.sky = new THREE.Group(); this.sky.position.set(cx, 0, cz); this.S.add(this.sky);
-    const sunDir = new THREE.Vector3(-50, 90, -35).normalize();
+    const sunDir = this.g.sunDir;
     if (!th.night) {
       const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.g.softTex, color: th.sun || '#fff4d6', blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false, opacity: 0.85 }));
-      halo.position.copy(sunDir.clone().multiplyScalar(320)); halo.scale.setScalar(120); this.sky.add(halo);
+      halo.position.copy(sunDir.clone().multiplyScalar(320)); halo.scale.setScalar(80); halo.material.opacity = 0.5; this.sky.add(halo);
       const core = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.g.softTex, color: '#ffffff', blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false }));
       core.position.copy(halo.position); core.scale.setScalar(28); this.sky.add(core);
       this.sunHalo = halo;
@@ -156,18 +103,9 @@ export class Fx {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3));
       this.stars = new THREE.Points(g, new THREE.PointsMaterial({ color: '#ffffff', size: 1.6, sizeAttenuation: false, transparent: true, opacity: 0.85, fog: false, depthWrite: false }));
       this.sky.add(this.stars);
-      const moon = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.g.softTex, color: '#dfe6ff', blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false }));
-      moon.position.copy(sunDir.clone().multiplyScalar(320)); moon.scale.setScalar(40); this.sky.add(moon);
-    }
-    if (st.clouds > 0) {
-      const tex = gradTex((g, w) => {
-        g.clearRect(0, 0, w, w);
-        for (let k = 0; k < 70; k++) { const x = Math.random() * w, y = Math.random() * w, r = 14 + Math.random() * 46; const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; for (const [ox, oy] of [[0, 0], [w, 0], [-w, 0], [0, w], [0, -w]]) { g.save(); g.translate(ox, oy); g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.restore(); } }
-      }, 512, 512);
-      tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(3, 3);
-      this.cloudTex = tex;
-      const cl = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: st.clouds, depthWrite: false, fog: false, color: new THREE.Color(th.sky).lerp(new THREE.Color('#ffffff'), 0.7) }));
-      cl.rotation.x = Math.PI / 2; cl.position.y = 70; this.sky.add(cl);
+// l'éclipse du jeu : disque noir et couronne lumineuse
+      const mt = gradTex((g, w) => { const c = w / 2; g.clearRect(0, 0, w, w); let r = g.createRadialGradient(c, c, c * 0.3, c, c, c); r.addColorStop(0, 'rgba(255,214,240,1)'); r.addColorStop(0.12, 'rgba(255,170,220,.7)'); r.addColorStop(0.4, 'rgba(190,120,255,.22)'); r.addColorStop(1, 'rgba(120,80,255,0)'); g.fillStyle = r; g.fillRect(0, 0, w, w); g.fillStyle = '#0a0620'; g.beginPath(); g.arc(c, c, c * 0.335, 0, 7); g.fill(); r = g.createRadialGradient(c - c * 0.22, c - c * 0.22, 0, c - c * 0.22, c - c * 0.22, c * 0.22); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(1, 'rgba(255,220,250,0)'); g.fillStyle = r; g.fillRect(0, 0, w, w); }, 256, 256);
+      const moon = new THREE.Sprite(new THREE.SpriteMaterial({ map: mt, depthWrite: false, transparent: true, fog: false })); moon.position.copy(sunDir.clone().multiplyScalar(320)); moon.scale.setScalar(110); this.sky.add(moon);
     }
   }
 

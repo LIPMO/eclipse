@@ -1,5 +1,21 @@
 [
   {
+    "version": "1.90.0",
+    "date": "2026-12-22",
+    "title": "Nouveaux personnages, nouvelles couleurs et jeu fluide sur tablette",
+    "items": [
+      "Les 17 agents sont entièrement refaits : vrais visages, coiffures, vestes, manteaux et équipement propres à chacun. Ils courent, visent, glissent, dansent et tombent avec de nouvelles animations.",
+      "Les cartes sont repeintes : couleurs franches, lumière chaude, ombres bleutées, façades avec fenêtres, volets, balcons et auvents.",
+      "Nouveau salon : une terrasse au crépuscule, face à une éclipse.",
+      "Qualité automatique : le jeu teste ton appareil au premier lancement, choisit le bon niveau parmi 7, puis ajuste l'image pendant la partie pour rester fluide. Il s'en souvient pour la fois suivante.",
+      "Tablettes et téléphones : l'image est calculée à une taille adaptée à la puce, et les ombres des bâtiments ne sont calculées qu'une fois.",
+      "Paramètres Vidéo refaits : Automatique (recommandé) ou réglage à la main, une priorité au choix (Fluidité, Équilibré, Beauté), le niveau de ton appareil affiché et un bouton pour refaire le test.",
+      "Les réglages graphiques restent maintenant sur chaque appareil : ceux de ton PC ne s'appliquent plus à ta tablette.",
+      "Si une partie se coupe net parce que l'appareil manque de mémoire, le jeu repart avec un niveau plus léger.",
+      "Anglais : les 618 derniers noms de skins, les collections, la boutique et les réglages sont traduits."
+    ]
+  },
+  {
     "version": "1.89.0",
     "date": "2026-12-22",
     "title": "Jouer en un clic, premières parties plus douces et version téléphone corrigée",

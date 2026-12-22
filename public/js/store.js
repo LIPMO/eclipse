@@ -12,7 +12,7 @@ export const DEFAULT_SETTINGS = {
   // souris
   sens: 1, sensY: 1, scopeSens: 1, invertY: false, touchSens: 1, touchSize: 1, touchOpacity: 0.55, touchLeft: false,
   // vidéo
-  fov: 100, vmFov: 62, renderScale: 1, dynRes: false, dynResTarget: '120', ao: false, superRes: 'off', sharpness: 0.5, sunRays: false, ultraTex: false, grass: true, eventFx: true, introAuto: true, gfxSuggested: false, perfLowDone: false, gpuName: '', brightness: 1.05, quality: 'high', gfxPreset: 'custom', fpsCap: 'auto', lowFpsTip: true, bloom: true, relief: true, particles: true,
+  fov: 100, vmFov: 62, renderScale: 1, dynRes: false, dynResTarget: '120', ao: false, superRes: 'off', sharpness: 0.5, sunRays: false, ultraTex: false, grass: true, eventFx: true, introAuto: true, gfxSuggested: false, perfLowDone: false, gpuName: '', brightness: 1.05, quality: 'high', gfxPreset: 'custom', gfxMode: 'auto', gfxGoal: 'balanced', shadows: 'live', surf: 'full', px: 0, fpsCap: 'auto', lowFpsTip: true, bloom: true, relief: true, particles: true,
   // interface
   fps: false, minimap: true, hitmarker: true, killcam: true, bob: true, leftHand: false, enemyColor: '#ff4f6d', allyColor: '#19e3c4',
   netGraph: false, damageNumbers: true, dmgNumPos: 'target', chatMode: 'all', chatSize: 1, hudScale: 1, confirmQuit: true,
@@ -37,6 +37,8 @@ export const DEFAULT_SETTINGS = {
   chInner: true, chLen: 7, chThick: 2, chGap: 4, chT: false, chDynamic: false,
   keys: { ...DEFAULT_KEYS },
 };
+// 1.90 : réglages propres à chaque appareil : ni envoyés au compte, ni repris d'un autre appareil (un PC ne règle plus la tablette)
+export const DEVICE_KEYS = ['gfxMode', 'gfxGoal', 'gfxPreset', 'quality', 'shadows', 'surf', 'px', 'renderScale', 'ultraTex', 'dynRes', 'dynResTarget', 'fpsCap', 'ao', 'sunRays', 'superRes', 'sharpness', 'grass', 'bloom', 'fxaa', 'relief', 'particles', 'gfxSuggested', 'perfLowDone', 'gpuName', 'lowFpsTip'];
 const defaults = () => ({
   name: '', eclats: 600, owned: ['default'], equipped: Object.fromEntries(SKINNABLE.map(w => [w, 'default'])),
   agent: 'ignis',
@@ -57,6 +59,12 @@ if (!data.settings.chEnemyOn) { data.settings.chEnemy = true; data.settings.chEn
 // 1.46 : retour aux touches d'origine (émotes sur V, boutique sur B) pour ceux qui avaient reçu l'échange de la 1.45
 if (!data.settings.emoteKeyV3) { const k = data.settings.keys; if (data.settings.emoteKeyV2 && k && k.buy === 'KeyV' && k.emote === 'KeyB') { k.buy = 'KeyB'; k.emote = 'KeyV'; } data.settings.emoteKeyV3 = 1; }
 if (!data.settings.fpsCapV2) { if (!data.settings.fpsCap) data.settings.fpsCap = 'auto'; data.settings.fpsCapV2 = 1; }
+// 1.90 : qualité automatique pour les écrans tactiles et pour ceux qui n'ont jamais touché aux graphismes ; un choix fait à la main sur PC est gardé
+if (!data.settings.gfxV2) {
+  const s = data.settings, d = DEFAULT_SETTINGS; let touch = false; try { touch = matchMedia('(pointer: coarse)').matches; } catch { /* */ }
+  const same = s.gfxPreset === 'custom' && ['quality', 'renderScale', 'bloom', 'relief', 'particles', 'ao', 'superRes', 'sunRays'].every(k => s[k] === d[k]);
+  s.gfxMode = touch || same ? 'auto' : 'manual'; if (s.gfxPreset === 'medium') Object.assign(s, { quality: 'medium', shadows: 'fixed', surf: 'lite' }); if (s.quality === 'low') Object.assign(s, { shadows: 'off', surf: 'lite' }); s.gfxV2 = 1;
+}
 delete data.settings.noiseMeter;
 data.equipped = { ...defaults().equipped, ...(data.equipped || {}) };
 export const profile = data;

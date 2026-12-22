@@ -8,6 +8,7 @@ import { COSMETICS, COS_SLOTS, COS_ORDER, COS_PRICE, ALBUM, SET_SKINS, SET_SPRAY
 import { AGENTS, AGENT_ORDER, OUTFITS, FINISHERS, SKINS, SKINNABLE, RARITY } from '/shared/data.js';
 import { SKIN_SETS, setKey, TITLES, BANNERS, masteryOf, levelInfo } from '/shared/progress.js';
 import { buildCharacter, buildWeapon, setRealCharacters, KNIVES } from './models.js';
+import { poseIdle, poseChute } from './agents3d.js';
 import { cosThumb, buildChute, addCharm, swingCharm, TrailFx, makeSprayDecal } from './cosmetics3d.js';
 import * as SFX from './audio.js';
 
@@ -441,7 +442,7 @@ function updateStage() {
   const top = $('lk-stage-top'), cur = L.sel != null ? L.sel : eqOf(slot), e = cur === '' && isCos(slot) ? null : findItem(slot, cur);
   if (top) top.innerHTML = e ? `<span style="color:${rarColor(e.rar)}">${esc(rarName(e.rar).toUpperCase())}</span><b>${esc(e.name)}</b>${L.sel != null && L.sel !== eqOf(slot) ? '<em>APERÇU</em>' : ''}` : `<b>${esc(SLOTS[slot].name)} : aucun</b>`;
   if (key === L.built) return;
-  L.built = key; L.mode = mode; L.charm = null;
+  L.built = key; L.mode = mode; L.charm = null; L.ch = null;
   L.fx?.clear();
   pv.fixed = mode === 'spray'; pv.noSpin = mode === 'spray';
   setRealCharacters(profile.settings.gfxPreset !== 'low' && profile.settings.quality !== 'low');
@@ -468,16 +469,17 @@ function updateStage() {
   ch.root.rotation.y = Math.PI; g.add(ch.root);
   if (mode === 'chute') {
     const c = buildChute(lk.chute || 'p_equipe', '#19e3c4'); c.rotation.y = Math.PI; g.add(c);
-    for (const a of ch.arms || []) a.rotation.x = 2.8; // mains levées vers les suspentes
+    L.ch = ch; L.chPose = 'chute';
     pv.set(g, [0, 2.3, 9.8], [0, 2.0, 0]); // voile entière au-dessus des préréglages
   } else {
-    const w = buildWeapon('rifle', profile.equipped?.lancer || 'default'); w.scale.setScalar(1.1); ch.hand.add(w);
+    const w = buildWeapon('rifle', profile.equipped?.lancer || 'default'); w.scale.setScalar(0.94); ch.hand.add(w); L.ch = ch; L.chPose = 'idle';
     pv.set(g, [0, 1.05, 4.5], [0, 0.9, 0]); // personnage entier, pieds au-dessus des préréglages
   }
 }
 function stageFrame(dt) {
   const pv = C.previews.locker; if (!pv) return;
   if (L.charm) swingCharm(L.charm, dt);
+  if (L.ch) { const t = performance.now() / 1000; poseIdle(L.ch, t); if (L.chPose === 'chute') poseChute(L.ch, t); }
   if (L.mode === 'trail' && L.fx) {
     const id = look().trail;
     L.trailT = (L.trailT || 0) + dt;

@@ -3,16 +3,19 @@ import { setLang } from './i18n.js';
 import * as THREE from 'three';
 import { Net } from './net.js';
 import { Game, ANIMS, animateEmote } from './game.js';
-import { profile, save, session, setToken, applyServerProfile, guestGames, goRegister } from './store.js';
+import { DEVICE_KEYS, profile, save, session, setToken, applyServerProfile, guestGames, goRegister } from './store.js';
 import { FINISHERS, AGENTS, AGENT_ORDER, SKINS, SKINNABLE, WEAPONS, isFfa, RARITY, rarityOf, ROLES, ABILITY_ICONS, OUTFITS, BOXES, boxPool, CUSTOM_RULES, CUSTOM_FLAGS, cleanCustomOpts, customSummary } from '/shared/data.js';
 import { parseMap, MAP_INFO, mapsForMode } from '/shared/maps.js';
 import { masteryOf, BANNERS, TITLES, setKey } from '/shared/progress.js';
 import { buildWeapon, buildCharacter, setRealCharacters, KNIVES, agentIconHTML, drawMapPreview, animateSkins, skinSwatch } from './models.js';
+import { poseIdle, cheer, preloadAgents } from './agents3d.js';
+import { buildLobbyScene, lobbyLights } from './lobbyscene.js';
 import * as SFX from './audio.js';
 import { applySeasonal, seasonal, seasonInfo, currentEvent, seasonLabel } from './seasonal.js';
 import { createIntro, paintThemeBg } from './intro.js';
 import { initPass, openPass, passGotText, showReveal } from './pass.js';
-import { mountSettings, keyName, sanitizeSettings, applyPreset, loadCustomSounds, detectGpu } from './settings.js';
+import { mountSettings, keyName, sanitizeSettings, applyPreset, loadCustomSounds } from './settings.js';
+import { prepareQuality, menuTier, menuRatio, isAuto, touchScreen } from './quality.js';
 import { initClans, openClanTab } from './clans.js';
 import { initLocker, openLocker, lockerShopHTML } from './locker.js';
 import { initTournaments, openTournamentsTab } from './tournaments.js';
@@ -527,12 +530,13 @@ function showLoading(m) {
 net.on('matchEnd', () => { $('loadscr')?.classList.remove('show'); });
 net.on('matchStart', m => {
   document.getElementById('mmodal').classList.remove('show');
+  try { prepareQuality(); } catch (e) { console.warn('qualité', e); }
   showLoading(m);
   state.wasFirst = !!m.first;
   if (state.game) state.game.destroy();
   $('menu').classList.remove('active');
   state.game = new Game(net, { ...m, guest: state.guest, host: !!(state.room && state.room.hostId === state.myId && state.room.private && !state.room.tournament) }, () => exitGame());
-  state.game.onLowFps = () => notify({ kind: 'PERFORMANCES', text: 'Le jeu manque de fluidité sur cet appareil. Activer le préréglage « PC faible » ?', ms: 20000, actions: [['Activer', () => { applyPreset('low'); toast('Préréglage « PC faible » activé (complet à la prochaine partie).', 4000); }], ['Non merci', () => { profile.settings.lowFpsTip = false; save(); }]] });
+  state.game.onLowFps = () => notify({ kind: 'PERFORMANCES', text: 'Le jeu manque de fluidité avec ces réglages. Passer en qualité automatique ?', ms: 20000, actions: [['Activer', () => { applyPreset('auto'); toast('Qualité automatique activée (complète à la prochaine partie).', 4000); }], ['Non merci', () => { profile.settings.lowFpsTip = false; save(); }]] });
   if (!m.spectate) state.game.lock();
 });
 // observation staff : lien /?observer=<id> ouvert depuis le panneau d'administration
@@ -632,7 +636,7 @@ net.on('backToRoom', () => { if (state.game) { state.game.destroy(); exitGame();
   const draw = now => {
     requestAnimationFrame(draw);
     if (state.game || document.hidden || !$('menu').classList.contains('active')) return;
-    if (now - last < 33) return;
+    if (now - last < (menuTier() <= 2 ? 130 : 33) || (previews.active === 'lobby' && lobby.env)) return; // 1.90 : rien à dessiner derrière la scène du salon
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
     const still = document.body.classList.contains('reduce-motion') || document.body.classList.contains('theme-light');
     t += still ? 0 : dt;
@@ -658,14 +662,14 @@ class Preview {
   constructor(canvas) {
     this.canvas = canvas;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    this.renderer.setPixelRatio(menuRatio(canvas.clientWidth || 600, canvas.clientHeight || 600));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMapping = THREE.NeutralToneMapping; // 1.90 : couleurs franches, comme en jeu
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(35, 1, 0.01, 50);
-    this.scene.add(new THREE.HemisphereLight('#ffffff', '#3a3550', 1.6));
-    const d = new THREE.DirectionalLight('#ffffff', 2.4); d.position.set(2, 3, 2); this.scene.add(d);
-    const r = new THREE.DirectionalLight('#8b5cff', 2); r.position.set(-3, 1, -2); this.scene.add(r);
+    this.scene.add(new THREE.HemisphereLight('#e6e4ff', '#5a4a6a', 1.7));
+    const d = new THREE.DirectionalLight('#ffeedd', 2.7); d.position.set(2, 3, 3); this.scene.add(d);
+    const r = new THREE.DirectionalLight('#a98bff', 2.6); r.position.set(-3, 2, -3); this.scene.add(r);
     this.pivot = new THREE.Group(); this.scene.add(this.pivot);
     this.drag = null; this.rotY = 0.6;
     canvas.addEventListener('pointerdown', e => { this.drag = e.clientX; canvas.setPointerCapture(e.pointerId); });
@@ -680,7 +684,8 @@ class Preview {
   render(dt) {
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
     if (!w || !h) return;
-    if (this.canvas.width !== Math.floor(w * this.renderer.getPixelRatio())) { this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
+    const pr = menuRatio(w, h); if (Math.abs(this.renderer.getPixelRatio() - pr) > 0.01) this.renderer.setPixelRatio(pr);
+    if (this.canvas.width !== Math.floor(w * pr) || this.canvas.height !== Math.floor(h * pr)) { this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
     if (this.drag === null && !this.fixed && !this.noSpin) this.rotY += dt * 0.5;
     this.pivot.rotation.y = this.fixed ? 0 : this.rotY;
     this.onFrame?.(dt);
@@ -691,6 +696,8 @@ const previews = { active: null, agent: null, coll: null, lobby: null, locker: n
 let lastT = performance.now();
 function previewLoop(t) {
   requestAnimationFrame(previewLoop);
+  if (state.game || !previews.active || document.hidden) { lastT = t; return; }
+  if (t - lastT < (menuTier() <= 2 ? 30 : touchScreen() ? 15 : 5)) return; // 1.90 : menu à 30 images par seconde sur les appareils modestes
   const dt = Math.min(0.05, (t - lastT) / 1000); lastT = t;
   if (state.game || !previews.active) return;
   animateSkins(t / 1000);
@@ -728,36 +735,12 @@ function lobbyMembers() {
   return [{ name: profile.name || '—', me: true, leader: true, ready: true, agent: profile.agent, outfit: pr?.outfits?.[profile.agent] || null, skin: profile.equipped?.lancer || 'default', hat: profile.equipped?.hat || null, back: profile.equipped?.back || null, level: pr?.level || 1, prestige: pr?.prestige || 0, title: null, solo: true,
     banner: BANNERS[pr?.banner]?.css || null, rank: pr?.ranked ? pr.rank : null, rankColor: pr?.rankColor }];
 }
-// décor de la scène (créé une seule fois) : sol lumineux, anneaux, colonnes au loin, particules
+// décor de la scène (créé une seule fois), voir lobbyscene.js (1.90)
+const lobbyLow = () => menuTier() <= 2;
 function lobbyEnv(pv) {
   if (lobby.env) return; lobby.env = true;
-  const sc = pv.scene;
-  sc.fog = new THREE.Fog('#0b0d18', 9, 24);
-  const cv = document.createElement('canvas'); cv.width = cv.height = 256;
-  const g = cv.getContext('2d'); const gr = g.createRadialGradient(128, 128, 0, 128, 128, 128);
-  gr.addColorStop(0, 'rgba(139,92,255,0.55)'); gr.addColorStop(0.45, 'rgba(60,40,140,0.25)'); gr.addColorStop(1, 'rgba(10,12,24,0)');
-  g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(9, 64), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false }));
-  floor.rotation.x = -Math.PI / 2; floor.position.y = 0.001; sc.add(floor);
-  for (const [r, o] of [[3.2, 0.35], [5.2, 0.18], [7.4, 0.1]]) {
-    const ring = new THREE.Mesh(new THREE.RingGeometry(r, r + 0.03, 96), new THREE.MeshBasicMaterial({ color: '#8b5cff', transparent: true, opacity: o, side: THREE.DoubleSide, depthWrite: false }));
-    ring.rotation.x = -Math.PI / 2; ring.position.y = 0.002; sc.add(ring);
-  }
-  // colonnes lumineuses au fond
-  const colMat = new THREE.MeshStandardMaterial({ color: '#151a30', roughness: 0.6, metalness: 0.3 });
-  for (let i = 0; i < 14; i++) {
-    const a = -1.25 + i * (2.5 / 13), r = 11 + (i % 3) * 1.6, h = 2.5 + ((i * 37) % 7) * 0.9;
-    const col = new THREE.Mesh(new THREE.BoxGeometry(0.7, h, 0.7), colMat);
-    col.position.set(Math.sin(a) * r, h / 2, -Math.cos(a) * r); sc.add(col);
-    const edge = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.06, 0.72), new THREE.MeshBasicMaterial({ color: i % 2 ? '#19e3c4' : '#8b5cff' }));
-    edge.position.set(col.position.x, h, col.position.z); sc.add(edge);
-  }
-  // particules qui montent doucement
-  const N = 160, pos = new Float32Array(N * 3);
-  for (let i = 0; i < N; i++) { pos[i * 3] = (Math.random() - 0.5) * 16; pos[i * 3 + 1] = Math.random() * 6; pos[i * 3 + 2] = -Math.random() * 9 + 2; }
-  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  lobby.dust = new THREE.Points(geo, new THREE.PointsMaterial({ color: '#c4b0ff', size: 0.05, transparent: true, opacity: 0.7, depthWrite: false }));
-  sc.add(lobby.dust);
+  lobbyLights(pv.scene); pv.renderer.shadowMap.enabled = menuTier() >= 2; pv.camera.far = 140; pv.camera.updateProjectionMatrix(); pv.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  lobby.scene = buildLobbyScene(pv.scene, { low: lobbyLow(), renderer: pv.renderer });
 }
 function buildLobbyStage(members) {
   if (!previews.lobby) { previews.lobby = new Preview($('lobby-canvas')); previews.lobby.fixed = true; previews.lobby.onFrame = lobbyFrame; }
@@ -772,13 +755,12 @@ function buildLobbyStage(members) {
     if (m) {
       setRealCharacters(profile.settings.gfxPreset !== 'low' && profile.settings.quality !== 'low');
       ch = buildCharacter(m.agent || 'ignis', '#19e3c4', m.outfit, m.hat || null, m.back || null); // 1.87 : objets du casier
-      const w = buildWeapon('rifle', m.skin || 'default'); w.scale.setScalar(1.1); ch.hand.add(w);
+      const w = buildWeapon('rifle', m.skin || 'default'); w.scale.setScalar(0.94); ch.hand.add(w);
     } else {
       // place libre : silhouette holographique
-      ch = buildCharacter('ignis', '#8b5cff');
-      const ghost = new THREE.MeshBasicMaterial({ color: '#8b5cff', transparent: true, opacity: 0.1, depthWrite: false });
-      ch.root.traverse(o => { if (o.isMesh) o.material = ghost; });
-      ch.ghostMat = ghost;
+      ch = buildCharacter('ignis', '#8b5cff', null, 'none');
+      const ghost = new THREE.MeshBasicMaterial({ color: '#d9c4ff', transparent: true, opacity: 0.1, depthWrite: false });
+      ch.ghostMat = ghost; for (const m of (ch.meshes || []).flat()) m.material = ghost; ch.hand.visible = false;
     }
     holder.add(ch.root);
     const col = !m ? '#4a3d8c' : m.leader ? '#ffcf5a' : m.ready ? '#3dff8a' : '#6b7290';
@@ -854,21 +836,15 @@ function lobbyFrame(dt) {
   cam.position.set(0, 1.55 + (z - 7) * 0.12, z); cam.lookAt(0, 1.15, -0.4);
   for (const s of lobby.slots) {
     const ch = s.ch;
-    if (!s.member) { ch.root.rotation.y = Math.PI + Math.sin(t * 0.5 + s.phase) * 0.6; if (ch.ghostMat) ch.ghostMat.opacity = 0.07 + Math.sin(t * 2 + s.phase) * 0.04; continue; }
+    if (!s.member) { poseIdle(ch, t + s.phase, 0.6); ch.hand.visible = false; ch.root.rotation.y = Math.PI + Math.sin(t * 0.5 + s.phase) * 0.6; if (ch.ghostMat) ch.ghostMat.opacity = 0.1 + Math.sin(t * 2 + s.phase) * 0.04; ch.root.position.y = 0.08; continue; }
     const em = lobby.emotes.get(s.member.name);
-    if (em && t < em.until) { const r = animateEmote(ch, em.e, t - em.t0); ch.root.rotation.y = Math.PI + r.ry; ch.root.position.y = r.y; s.emoting = true; continue; }
-    if (s.emoting) { s.emoting = false; lobby.emotes.delete(s.member.name); ch.arms[0].rotation.set(1.2, 0, -0.35); ch.arms[1].rotation.set(1.35, 0, 0.15); ch.legs[0].rotation.set(0, 0, 0); ch.legs[1].rotation.set(0, 0, 0); ch.head.rotation.set(0, 0, 0); ch.upper.rotation.set(0, 0, 0); ch.root.rotation.z = 0; }
-    ch.root.rotation.y = Math.PI + Math.sin(t * 0.6 + s.phase) * 0.22;
-    ch.root.position.y = Math.sin(t * 1.5 + s.phase) * 0.012;
-    if (s.cheer > 0) {
-      s.cheer -= dt;
-      const k = Math.min(1, s.cheer * 2);
-      ch.arms[0].rotation.x = 1.2 + (1.6 * k) + Math.sin(t * 12) * 0.25 * k; ch.arms[1].rotation.x = 1.35 + (1.45 * k) - Math.sin(t * 12) * 0.25 * k;
-      ch.root.position.y += Math.abs(Math.sin(t * 8)) * 0.18 * k;
-      if (s.cheer <= 0) { ch.arms[0].rotation.x = 1.2; ch.arms[1].rotation.x = 1.35; }
-    }
+    if (em && t < em.until) { const r = animateEmote(ch, em.e, t - em.t0); ch.root.rotation.y = Math.PI + r.ry; ch.root.position.y = 0.08 + r.y; s.emoting = true; continue; }
+    if (s.emoting) { s.emoting = false; lobby.emotes.delete(s.member.name); ch.root.rotation.z = 0; }
+    poseIdle(ch, t + s.phase, 1, Math.sin(t * 0.35 + s.phase) * 0.18); // 1.90 : appui sur une jambe, arme basse, respiration
+    ch.root.rotation.y = Math.PI + 0.1 + Math.sin(t * 0.4 + s.phase) * 0.07; ch.root.position.y = 0.08;
+    if (s.cheer > 0) { s.cheer -= dt; const k = Math.min(1, s.cheer * 2); cheer(ch, t, k); ch.root.position.y += Math.abs(Math.sin(t * 8)) * 0.14 * k; }
   }
-  if (lobby.dust) { const a = lobby.dust.geometry.attributes.position; for (let i = 0; i < a.count; i++) { let y = a.getY(i) + dt * 0.25; if (y > 6) y = 0; a.setY(i, y); } a.needsUpdate = true; }
+  lobby.scene?.update(t, dt);
   // pseudos au-dessus des têtes (projection 3D → écran)
   const W = pv.canvas.clientWidth, H = pv.canvas.clientHeight, ox = pv.canvas.offsetLeft, oy = pv.canvas.offsetTop, tags = $('lobby-slots').children, v = new THREE.Vector3();
   lobby.slots.forEach((s, i) => {
@@ -1186,8 +1162,9 @@ function renderAgents() {
     state.agentBuilt = a.id + (profile.equipped.lancer || '') + ofView + cosK;
     setRealCharacters(profile.settings.gfxPreset !== 'low' && profile.settings.quality !== 'low');
     const ch = buildCharacter(a.id, '#19e3c4', ofView, profile.equipped.hat || null, profile.equipped.back || null);
-    const w = buildWeapon('rifle', profile.equipped.lancer || 'default'); w.scale.setScalar(1.1); ch.hand.add(w);
+    const w = buildWeapon('rifle', profile.equipped.lancer || 'default'); w.scale.setScalar(0.94); ch.hand.add(w);
     ch.root.rotation.y = Math.PI; // face à la caméra
+    poseIdle(ch, 0); previews.agent.onFrame = () => poseIdle(ch, performance.now() / 1000, 1, Math.sin(performance.now() / 2600) * 0.15);
     previews.agent.set(ch.root, [0, 1.15, 4.6], [0, 1.0, 0]);
     previews.agent.rotY = -0.35;
   }
@@ -1536,7 +1513,7 @@ let syncT = null, applyingSync = false;
 // réglages du compte plus récents que ceux de cet appareil : on les reprend
 net.on('settingsSync', m => {
   if (!profile.settings.syncAccount || !(m.at > (profile.settingsAt || 0))) return;
-  const clean = sanitizeSettings(m.settings); const keys = clean.keys; delete clean.keys;
+  const clean = sanitizeSettings(m.settings); const keys = clean.keys; delete clean.keys; for (const k of DEVICE_KEYS) delete clean[k]; // 1.90 : les graphismes restent propres à chaque appareil
   if (clean.syncAccount === false) return;
   Object.assign(profile.settings, clean); if (keys) Object.assign(profile.settings.keys, keys);
   { const k = profile.settings.keys; if (k && k.buy === 'KeyV' && k.emote === 'KeyB') { k.buy = 'KeyB'; k.emote = 'KeyV'; } } // 1.46 : touches de la 1.45 remises (émotes V, boutique B)
@@ -1548,7 +1525,7 @@ document.addEventListener('settings-changed', e => {
   const k = e.detail?.key;
   applyGlobalSettings();
   // sauvegarde des réglages sur le compte (regroupée)
-  if (!applyingSync && !state.guest && profile.settings.syncAccount) { clearTimeout(syncT); syncT = setTimeout(() => { profile.settingsAt = Date.now(); save(); net.send('saveSettings', { settings: profile.settings, at: profile.settingsAt }); }, 2500); }
+  if (!applyingSync && !state.guest && profile.settings.syncAccount) { clearTimeout(syncT); syncT = setTimeout(() => { profile.settingsAt = Date.now(); save(); const o = { ...profile.settings }; for (const k of DEVICE_KEYS) delete o[k]; net.send('saveSettings', { settings: o, at: profile.settingsAt }); }, 2500); }
   if (k === 'vol' || k === '*') SFX.setVolume(profile.settings.vol);
   if ((k === 'keys' || k === '*') && state.tab === 'agents') renderAgents();
 });
@@ -1716,6 +1693,7 @@ document.getElementById('lb-emote-btn')?.addEventListener('click', () => openLob
 // 1.83 : ouvert par le lanceur SliTaz sur un petit PC (?perf=low) : préréglage « PC faible » une seule fois
 try {
   const qp = new URLSearchParams(location.search);
+  if (['medium', 'high', 'ultra', 'extreme'].includes(qp.get('perf'))) applyPreset(qp.get('perf'));
   if (qp.get('perf') === 'low' && !profile.settings.perfLowDone) { applyPreset('low'); profile.settings.perfLowDone = true; profile.settings.gfxSuggested = true; save(); setTimeout(() => toast('Petit PC détecté : graphismes « PC faible » activés (Paramètres > Vidéo pour changer).', 6000), 2500); }
   // lancé par l'application SliTaz ou par ECLIPSE OS : pas de lien « Télécharger », et un bouton (icône d'arrêt) pour quitter
   if (['slitaz', 'eclipseos'].includes(qp.get('app'))) {
@@ -1728,12 +1706,5 @@ try {
     }; }
   }
 } catch { /* */ }
-// 1.68 : une seule fois, on conseille le meilleur préréglage que la carte graphique peut tenir
-setTimeout(() => {
-  try {
-    const st = profile.settings; if (st.gfxSuggested) return;
-    const d = detectGpu(), rank = { low: 0, medium: 1, high: 2, ultra: 3, extreme: 4 }, cur = rank[st.gfxPreset] ?? 2;
-    st.gfxSuggested = true; save();
-    if ((rank[d.preset] ?? 2) > cur) toast(`Ta carte graphique (${d.name.slice(0, 40)}) peut afficher le préréglage « ${({ extreme: 'Extrême', ultra: 'Ultra', high: 'Haut' })[d.preset] || d.preset} » : Paramètres > Vidéo > Préréglage graphique > Automatique.`, 9000);
-  } catch { /* */ }
-}, 6000);
+// 1.90 : premier lancement : test rapide de l'appareil, puis qualité réglée toute seule (voir quality.js)
+setTimeout(() => { try { if (!state.game) prepareQuality(); } catch (e) { console.warn('qualité', e); } }, 400);

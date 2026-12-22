@@ -1080,6 +1080,7 @@ body.pad-mode #click-to-play { display: none !important; } body.pad-mode { curso
   .lb-slot .lvl { min-width: 18px; height: 18px; font-size: 11px; }
   .lb-slot .lb-tag-top { font-size: 13px; padding: 3px 6px; }
   .lb-slot .lb-tag-sub { display: none; }
+  .lb-slot.empty { margin-top: 52px; } /* 1.90 : les « + » sur les silhouettes, sous le pseudo */
   .lb-play { font-size: 30px; }
   .lb-mode-grid { grid-template-columns: 1fr 1fr; }
   .lb-mode-tile { min-height: 130px; }
@@ -2037,3 +2038,21 @@ body:has(#menu.active) #notifs { bottom: auto; top: calc(var(--tb) + 90px); }
 #hud > .overlay:not(#scoreboard) { z-index: 20; }
 #buy-menu, #pause-menu { align-items: flex-start; overflow-y: auto; } #buy-menu > *, #pause-menu > * { margin: auto; }
 .ov-x { width: 40px; height: 40px; margin-left: auto; font-size: 18px; color: #fff; background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .2); cursor: pointer; } .ov-x:hover { background: var(--beta); }
+
+/* ---------- 1.90 : qualité automatique, appareils modestes, salon ---------- */
+.set-group { margin: 22px 0 6px; padding-top: 14px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; }
+.set-group b { letter-spacing: .08em; text-transform: uppercase; font-size: 13px; }
+.set-group small, .set-device small { color: var(--muted, #9aa3bf); font-size: 12px; }
+.set-device { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 26px; margin: 8px 0 10px; padding: 14px 16px; border: 1px solid var(--line); border-left: 3px solid #8b5cff; background: rgba(139, 92, 255, .08); }
+.set-device > div { display: flex; flex-direction: column; min-width: 0; }
+.set-device .sd-ic { font-size: 26px; line-height: 1; }
+.set-device .btn { margin-left: auto; }
+.sd-bar { display: flex; gap: 3px; margin-top: 5px; }
+.sd-bar u { width: 15px; height: 4px; background: rgba(255, 255, 255, .16); }
+.sd-bar u.on { background: #8b5cff; }
+/* le flou derrière un panneau oblige la puce à refaire toute l'image : retiré sur les appareils modestes */
+.perf-low *, .perf-low *::before, .perf-low *::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+#lobby .lb-slot.empty { color: #fff; text-shadow: 0 1px 6px rgba(20, 8, 40, .95), 0 0 2px rgba(20, 8, 40, .9); }
+#lobby .lb-slot.empty b { background: rgba(28, 16, 56, .78); border-color: #cbb4ff; color: #fff; }
+#lobby .lobby-who, #lobby #lobby-who, #lobby .lb-hint { color: #f1eaff; text-shadow: 0 1px 6px rgba(20, 8, 40, .95); }
+#lobby #lb-emote-btn, #lobby #lb-emote-btn:hover { background: #2a1a52 !important; border-color: #8b5cff; color: #fff; }
