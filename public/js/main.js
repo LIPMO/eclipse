@@ -8,7 +8,7 @@ import { FINISHERS, AGENTS, AGENT_ORDER, SKINS, SKINNABLE, WEAPONS, isFfa, RARIT
 import { parseMap, MAP_INFO, mapsForMode } from '/shared/maps.js';
 import { masteryOf, BANNERS, TITLES, setKey } from '/shared/progress.js';
 import { buildWeapon, buildCharacter, setRealCharacters, KNIVES, agentIconHTML, drawMapPreview, animateSkins, skinSwatch } from './models.js';
-import { poseIdle, cheer, preloadAgents } from './agents3d.js';
+import { poseIdle, cheer, preloadAgents, cacheAgents } from './agents3d.js';
 import { buildLobbyScene, lobbyLights } from './lobbyscene.js';
 import * as SFX from './audio.js';
 import { applySeasonal, seasonal, seasonInfo, currentEvent, seasonLabel } from './seasonal.js';
@@ -661,7 +661,7 @@ net.on('backToRoom', () => { if (state.game) { state.game.destroy(); exitGame();
 class Preview {
   constructor(canvas) {
     this.canvas = canvas;
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }); this.renderer.debug.checkShaderErrors = false;
     this.renderer.setPixelRatio(menuRatio(canvas.clientWidth || 600, canvas.clientHeight || 600));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.NeutralToneMapping; // 1.90 : couleurs franches, comme en jeu
@@ -1580,6 +1580,7 @@ document.getElementById('gear-btn')?.addEventListener('click', () => { if (!docu
 }
 SFX.setVolume(profile.settings.vol);
 showTab('login');
+net.on('welcome', () => { setTimeout(() => cacheAgents(() => !!state.game || !!window.__noCache || document.hidden), 6000); });
 
 // ======================= ANCIENNE VERSION EN CACHE =======================
 // Le serveur envoie l'empreinte de la version qu'il sert. Si la page affichée est différente (cache du navigateur,

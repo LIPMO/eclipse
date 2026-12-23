@@ -225,6 +225,7 @@ export class Game {
     const canvas = $('game-canvas');
     // 1.76 : préréglage « Bas » sans anticrénelage matériel (coûteux sur les puces Intel HD)
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: ST().gfxPreset !== 'low', powerPreference: 'high-performance' });
+    this.renderer.debug.checkShaderErrors = false; // 1.93 : cette vérification bloquait le chargement en attendant la carte graphique
     this.renderer.autoClear = false;
     this.renderer.toneMapping = THREE.NeutralToneMapping; // 1.90 : garde les couleurs franches (ACES les brunissait)
     this.renderer.toneMappingExposure = ST().brightness;
@@ -639,7 +640,7 @@ export class Game {
       if (needRebuild) {
         if (o) this.scene.remove(o.ch.root);
         o = this.createOther(p, o);
-        this.others.set(p.id, o);
+        this.others.set(p.id, o); { const r = o.ch?.root, up = r?.updateMatrixWorld; if (r) r.updateMatrixWorld = function (f) { if (this.visible) up.call(this, f); }; } // 1.93 : un joueur caché ne coûte plus rien (17 os recalculés à chaque image)
       } else if (JSON.stringify(prev.skins) !== JSON.stringify(p.skins)) {
         o.ch.weaponKey = null;
         if (o.chute && cosDiff('chute')) { o.ch.root.remove(o.chute); o.chute = null; } // nouveau parachute : recréé au prochain vol
@@ -2313,14 +2314,16 @@ export class Game {
     // et modèle simplifié au-delà d'une distance qui dépend du préréglage (Bas 25 m, Moyen 40 m, Haut 80 m, Ultra/Extrême : jamais)
     const fogFar = this.scene.fog?.far, hidden = [], P = ST().gfxPreset;
     const lodD = P === 'low' ? 25 : P === 'medium' ? 40 : P === 'high' ? 80 : P === 'custom' ? (ST().quality === 'low' ? 40 : 80) : 0, lod2 = lodD * lodD * (this.scoped ? 9 : 1);
-    { const cp = this.camera.position, lim = fogFar ? (fogFar + 4) ** 2 : Infinity;
+    { const cp = this.camera.position, fw = this.camera.getWorldDirection(this._fw || (this._fw = new THREE.Vector3())), lim = fogFar ? (fogFar + 4) ** 2 : Infinity;
       for (const o of this.others.values()) {
         const ch = o.ch, r = ch?.root; if (!r) continue;
         const d2 = r.position.distanceToSquared(cp);
-        if (r.visible && !ch.xray?.visible && d2 > lim) { r.visible = false; hidden.push(r); continue; }
+        o.behind = d2 > 400 && !ch.xray?.visible && !this.kc && (r.position.x - cp.x) * fw.x + (r.position.z - cp.z) * fw.z < 0; // 1.93 : loin dans le dos : ni pose ni dessin
+        if (r.visible && !ch.xray?.visible && (d2 > lim || o.behind)) { r.visible = false; hidden.push(r); continue; }
         const near = P === 'ultra' || P === 'extreme' ? 22 : P === 'medium' ? 8 : 13, z = this.scoped ? 3 : 1, d = Math.sqrt(d2) / z; // 1.90 : trois niveaux de détail, une seule matière par personnage
         ch.setLod(this.extrasOn === false ? (d < 12 ? 1 : 2) : d < near ? 0 : d < Math.max(26, lodD || 90) ? 1 : 2);
       } }
+    if (this.warmUntil > performance.now()) { for (const r of hidden) r.visible = true; this.updateFrameHUD(dt, now); return; }
     if (this.bakeAt && now >= this.bakeAt) this.bakeShadows();
     if (this.composer) this.composer.render(dt);
     else { this.renderer.clear(); this.renderer.render(this.scene, this.camera); }
@@ -2496,7 +2499,8 @@ export class Game {
       for (const sk of [pick(k => k.pattern && !k.glow), pick(k => k.pattern && k.glow), pick(k => k.glow && !k.pattern), pick(k => k.animated)].filter(Boolean))
         for (const grp of [world, vm]) { try { const w = buildWeapon(firstModel, sk); grp.add(w); built.push(w); } catch { /* */ } }
       this.scene.add(world); this.vmScene?.add(vm);
-      const done = () => { this.scene.remove(world); this.vmScene?.remove(vm); geo.dispose(); for (const w of built) w.traverse(o => o.geometry?.dispose()); };
+      const done = () => { this.warmUntil = 0; this.scene.remove(world); this.vmScene?.remove(vm); geo.dispose(); for (const w of built) w.traverse(o => o.geometry?.dispose()); };
+      this.warmUntil = performance.now() + 5000; // 1.93 : pas de première image tant que la carte graphique n'a pas fini de préparer ses programmes (le jeu restait figé à la place)
       const jobs = [this.renderer.compileAsync(this.scene, this.camera)];
       if (this.vmScene && this.vmCam) jobs.push(this.renderer.compileAsync(this.vmScene, this.vmCam));
       Promise.all(jobs).then(done, done);
@@ -2677,7 +2681,7 @@ export class Game {
         const lp = o.lastPos || st.p, idt = 1 / Math.max(dt, 1e-3), vx = (st.p[0] - lp[0]) * idt, vz = (st.p[2] - lp[2]) * idt, vy = (st.p[1] - lp[1]) * idt, ry = ch.root.rotation.y, c = Math.cos(ry), sn = Math.sin(ry), sp = Math.hypot(vx, vz);
         if (sp > 0.6) { const q = Math.min(1, dt * 10); o.dirX = (o.dirX || 0) + ((vx * c - vz * sn) / sp - (o.dirX || 0)) * q; o.dirZ = (o.dirZ ?? 1) + ((-vx * sn - vz * c) / sp - (o.dirZ ?? 1)) * q; }
         o.vyS = (o.vyS || 0) * 0.7 + vy * 0.3;
-        poseAgent(ch, { dt, t: tnow + (o.id % 7 || 0), pitch: st.pt, twist: ch.upper.rotation.y, head: ch.head.rotation.y, speed: o.speedS || 0, mx: o.dirX || 0, mz: o.dirZ ?? 1, crouch: st.c, slide: slid, air: Math.abs(o.vyS) > 1.6 && !slid, fire: o.fireT > 0 });
+        if (!o.behind) poseAgent(ch, { dt, t: tnow + (o.id % 7 || 0), pitch: st.pt, twist: ch.upper.rotation.y, head: ch.head.rotation.y, speed: o.speedS || 0, mx: o.dirX || 0, mz: o.dirZ ?? 1, crouch: st.c, slide: slid, air: Math.abs(o.vyS) > 1.6 && !slid, fire: o.fireT > 0 });
         if (o.flying) poseChute(ch, tnow);
       }
       // émote animée (1.45) : s'arrête dès que le joueur bouge ou tire

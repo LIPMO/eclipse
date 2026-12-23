@@ -817,7 +817,7 @@ let TR = null;
 function thumbRig() {
   if (TR) return TR;
   const cv = document.createElement('canvas'); cv.width = cv.height = 192;
-  const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, preserveDrawingBuffer: true });
+  const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, preserveDrawingBuffer: true }); renderer.debug.checkShaderErrors = false;
   renderer.setPixelRatio(1); renderer.setSize(192, 192, false); renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping;
   const scene = new THREE.Scene();
   scene.add(new THREE.HemisphereLight('#ffffff', '#40384f', 1.7));

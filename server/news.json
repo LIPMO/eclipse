@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.93.0",
+    "date": "2026-12-23",
+    "title": "Plus rapide, plus fluide",
+    "items": [
+      "Les parties se lancent plus vite : les cartes se construisent plus rapidement et le jeu prépare l'image avant de l'afficher.",
+      "Plus fluide en partie : le jeu ne calcule plus le sol et le ciel cachés par les murs, ni les joueurs éloignés derrière toi.",
+      "Le menu s'ouvre plus vite : tous les fichiers du jeu se téléchargent ensemble, en version allégée.",
+      "Les personnages se préparent pendant que tu es dans le menu (jamais en économie de données) et ne se retéléchargent plus à chaque mise à jour."
+    ]
+  },
+  {
     "version": "1.92.0",
     "date": "2026-12-23",
     "title": "Des maisons où l'on pourrait vivre",

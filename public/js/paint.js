@@ -129,26 +129,35 @@ export function paintMaterial(o) {
 }
 
 // ---------- constructeur de géométrie : pièces regroupées par zones de 32 m (tri rapide hors champ) ----------
+// 1.93 : écrit directement dans des tableaux typés (plus de petits tableaux temporaires) : cartes construites bien plus vite, mêmes octets en sortie
+class Bucket {
+  constructor() { this.nv = 0; this.ni = 0; this.cap = 256; this.capI = 384; this.p = new Float32Array(768); this.n = new Int8Array(1024); this.c = new Uint8Array(1024); this.l = new Float32Array(1024); this.s = new Uint8Array(1024); this.i = new Uint32Array(384); }
+  room(v, k) {
+    const up = (A, n) => { const B = new A.constructor(n); B.set(A); return B; };
+    if (this.nv + v > this.cap) { while (this.nv + v > this.cap) this.cap *= 2; const c = this.cap; this.p = up(this.p, c * 3); this.n = up(this.n, c * 4); this.c = up(this.c, c * 4); this.l = up(this.l, c * 4); this.s = up(this.s, c * 4); }
+    if (this.ni + k > this.capI) { while (this.ni + k > this.capI) this.capI *= 2; this.i = up(this.i, this.capI); }
+  }
+  v(x, y, z, nx, ny, nz, c, a, u, w, d0, d1, r, m, e, k) {
+    const q = this.nv++, o = q * 4, t = q * 3; this.p[t] = x; this.p[t + 1] = y; this.p[t + 2] = z; this.n[o] = nx * 127; this.n[o + 1] = ny * 127; this.n[o + 2] = nz * 127; this.c[o] = c[0]; this.c[o + 1] = c[1]; this.c[o + 2] = c[2]; this.c[o + 3] = a * 255;
+    this.l[o] = u; this.l[o + 1] = w; this.l[o + 2] = d0; this.l[o + 3] = d1; this.s[o] = r * 255; this.s[o + 1] = m * 255; this.s[o + 2] = e / 4 * 255; this.s[o + 3] = k;
+  }
+}
 export class Builder {
   constructor(zone = 32) { this.z = zone; this.B = new Map(); }
-  bucket(x, z) { const k = Math.floor(x / this.z) + ',' + Math.floor(z / this.z); let b = this.B.get(k); if (!b) this.B.set(k, b = { p: [], n: [], c: [], l: [], s: [], i: [] }); return b; }
+  bucket(x, z) { const k = (Math.floor(x / this.z) + 4096) * 8192 + Math.floor(z / this.z) + 4096; let b = this.B.get(k); if (!b) this.B.set(k, b = new Bucket()); return b; }
   static col(h) { let v = Builder.cache.get(h); if (!v) { const c = parseInt(h.slice(1), 16); Builder.cache.set(h, v = [c >> 16 & 255, c >> 8 & 255, c & 255]); } return v; }
   // quadrilatère p0..p3 (sens inverse des aiguilles vu de face) ; o : { c, k, r, m, e, ao, uv, dim }
   quad(P, n, o, b) {
-    b = b || this.bucket(P[0][0], P[0][2]); const c = Builder.col(o.c), i = b.p.length / 3, uv = o.uv, d = o.dim || [0, 0], ao = o.ao ?? 1;
-    for (let k = 0; k < P.length; k++) { b.p.push(P[k][0], P[k][1], P[k][2]); const N = Array.isArray(n[0]) ? n[k] : n; b.n.push(N[0] * 127, N[1] * 127, N[2] * 127, 0); b.c.push(c[0], c[1], c[2], (Array.isArray(ao) ? ao[k] : ao) * 255); b.l.push(uv[k][0], uv[k][1], d[0], d[1]); b.s.push((o.r ?? 0.75) * 255, (o.m ?? 0) * 255, (o.e ?? 0) / 4 * 255, o.k ?? 0); }
-    for (let k = 1; k < P.length - 1; k++) b.i.push(i, i + k, i + k + 1);
+    b = b || this.bucket(P[0][0], P[0][2]); const L = P.length, c = Builder.col(o.c), i = b.nv, uv = o.uv, d0 = o.dim ? o.dim[0] : 0, d1 = o.dim ? o.dim[1] : 0, ao = o.ao ?? 1, aa = Array.isArray(ao), na = Array.isArray(n[0]), r = o.r ?? 0.75, m = o.m ?? 0, e = o.e ?? 0, kk = o.k ?? 0; b.room(L, (L - 2) * 3);
+    for (let k = 0; k < L; k++) { const p = P[k], N = na ? n[k] : n; b.v(p[0], p[1], p[2], N[0], N[1], N[2], c, aa ? ao[k] : ao, uv[k][0], uv[k][1], d0, d1, r, m, e, kk); }
+    for (let k = 1; k < L - 1; k++) { b.i[b.ni++] = i; b.i[b.ni++] = i + k; b.i[b.ni++] = i + k + 1; }
   }
   // boîte orientée : centre, dimensions, lacet ; faces : lettres à dessiner (défaut : tout sauf le dessous)
   box(x, y, z, sx, sy, sz, o, ry = 0, faces = 'xXzZY') {
-    const c = Math.cos(ry), s = Math.sin(ry), h = [sx / 2, sy / 2, sz / 2], W = (a, b, d) => [x + a * c + d * s, y + b, z - a * s + d * c], V = (a, b, d) => [a * c + d * s, b, -a * s + d * c], b = this.bucket(x, z), lo = o.lo ?? 1, A = (o.ao ?? 1);
-    const f = (P, n, w, hh, ao) => this.quad(P.map(p => W(...p)), V(...n), { ...o, uv: [[0, 0], [w, 0], [w, hh], [0, hh]], dim: [w, hh], ao }, b), sd = [A * lo, A * lo, A, A];
-    if (faces.includes('Z')) f([[-h[0], -h[1], h[2]], [h[0], -h[1], h[2]], [h[0], h[1], h[2]], [-h[0], h[1], h[2]]], [0, 0, 1], sx, sy, sd);
-    if (faces.includes('z')) f([[h[0], -h[1], -h[2]], [-h[0], -h[1], -h[2]], [-h[0], h[1], -h[2]], [h[0], h[1], -h[2]]], [0, 0, -1], sx, sy, sd);
-    if (faces.includes('X')) f([[h[0], -h[1], h[2]], [h[0], -h[1], -h[2]], [h[0], h[1], -h[2]], [h[0], h[1], h[2]]], [1, 0, 0], sz, sy, sd);
-    if (faces.includes('x')) f([[-h[0], -h[1], -h[2]], [-h[0], -h[1], h[2]], [-h[0], h[1], h[2]], [-h[0], h[1], -h[2]]], [-1, 0, 0], sz, sy, sd);
-    if (faces.includes('Y')) f([[-h[0], h[1], h[2]], [h[0], h[1], h[2]], [h[0], h[1], -h[2]], [-h[0], h[1], -h[2]]], [0, 1, 0], sx, sz, A);
-    if (faces.includes('y')) f([[-h[0], -h[1], -h[2]], [h[0], -h[1], -h[2]], [h[0], -h[1], h[2]], [-h[0], -h[1], h[2]]], [0, -1, 0], sx, sz, A * 0.7);
+    const c = Math.cos(ry), s = Math.sin(ry), h0 = sx / 2, h1 = sy / 2, h2 = sz / 2, b = this.bucket(x, z), lo = o.lo ?? 1, A = o.ao ?? 1, C = Builder.col(o.c), r = o.r ?? 0.75, m = o.m ?? 0, e = o.e ?? 0, k = o.k ?? 0; b.room(24, 36);
+    for (let f = 0; f < 6; f++) { const F = FACES[f]; if (!faces.includes(F.k)) continue; const i = b.nv, w = F.w ? sz : sx, hh = F.h ? sz : sy, nx = F.n[0] * c + F.n[2] * s, ny = F.n[1], nz = -F.n[0] * s + F.n[2] * c;
+      for (let q = 0; q < 4; q++) { const v = F.v[q], a = v[0] * h0, d = v[2] * h2; b.v(x + a * c + d * s, y + v[1] * h1, z - a * s + d * c, nx, ny, nz, C, F.a === 0 ? (q < 2 ? A * lo : A) : F.a === 1 ? A : A * 0.7, q === 1 || q === 2 ? w : 0, q > 1 ? hh : 0, w, hh, r, m, e, k); }
+      const I = b.i; I[b.ni++] = i; I[b.ni++] = i + 1; I[b.ni++] = i + 2; I[b.ni++] = i; I[b.ni++] = i + 2; I[b.ni++] = i + 3; }
   }
   // solide de révolution : profil [[rayon, y]…] autour de (x, z)
   lathe(x, z, prof, seg, o, sx = 1, sz = 1, a0 = 0) {
@@ -161,7 +170,11 @@ export class Builder {
     for (let i = 0; i < rows; i++) for (let j = 0; j < seg; j++) { const q = [P(i, j), P(i, j + 1), P(i + 1, j + 1), P(i + 1, j)]; this.quad(q.map(v => v.p), q.map(v => v.n), { k: K.LEAF, r: 0.85, ...o, ao: q.map(v => v.ao), uv: [[j * 0.5, i * 0.5], [j * 0.5 + 0.5, i * 0.5], [j * 0.5 + 0.5, i * 0.5 + 0.5], [j * 0.5, i * 0.5 + 0.5]].map(([a, c]) => [a * r, c * r]) }, b); }
   }
   build(S, mat, { cast = true, receive = true } = {}) {
-    const out = []; for (const b of this.B.values()) { if (!b.i.length) continue; const g = new THREE.BufferGeometry(), n = b.p.length / 3; g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(b.p), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(b.n), 4, true)); g.setAttribute('aCol', new THREE.BufferAttribute(new Uint8Array(b.c), 4, true)); g.setAttribute('aLoc', new THREE.BufferAttribute(new Float32Array(b.l), 4)); g.setAttribute('aSurf', new THREE.BufferAttribute(new Uint8Array(b.s), 4, true)); g.setIndex(n > 65535 ? new THREE.BufferAttribute(new Uint32Array(b.i), 1) : new THREE.BufferAttribute(new Uint16Array(b.i), 1)); const m = new THREE.Mesh(g, mat); m.castShadow = cast; m.receiveShadow = receive; m.matrixAutoUpdate = false; S.add(m); out.push(m); } this.B.clear(); return out;
+    const out = []; for (const b of this.B.values()) { if (!b.ni) continue; const g = new THREE.BufferGeometry(), n = b.nv, at = (k, a, w, nm) => g.setAttribute(k, new THREE.BufferAttribute(a.slice(0, n * w), w, nm)); at('position', b.p, 3, false); at('normal', b.n, 4, true); at('aCol', b.c, 4, true); at('aLoc', b.l, 4, false); at('aSurf', b.s, 4, true); g.setIndex(new THREE.BufferAttribute(n > 65535 ? b.i.slice(0, b.ni) : new Uint16Array(b.i.subarray(0, b.ni)), 1)); const m = new THREE.Mesh(g, mat); m.castShadow = cast; m.receiveShadow = receive; m.matrixAutoUpdate = false; S.add(m); out.push(m); } this.B.clear(); return out;
   }
 }
+const FACES = [ // coins (−1/1), normale, w/h : dimension utilisée pour la texture, a : ombrage (0 : bas assombri, 1 : dessus, 2 : dessous)
+  { k: 'Z', v: [[-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]], n: [0, 0, 1], w: 0, h: 0, a: 0 }, { k: 'z', v: [[1, -1, -1], [-1, -1, -1], [-1, 1, -1], [1, 1, -1]], n: [0, 0, -1], w: 0, h: 0, a: 0 },
+  { k: 'X', v: [[1, -1, 1], [1, -1, -1], [1, 1, -1], [1, 1, 1]], n: [1, 0, 0], w: 1, h: 0, a: 0 }, { k: 'x', v: [[-1, -1, -1], [-1, -1, 1], [-1, 1, 1], [-1, 1, -1]], n: [-1, 0, 0], w: 1, h: 0, a: 0 },
+  { k: 'Y', v: [[-1, 1, 1], [1, 1, 1], [1, 1, -1], [-1, 1, -1]], n: [0, 1, 0], w: 0, h: 1, a: 1 }, { k: 'y', v: [[-1, -1, -1], [1, -1, -1], [1, -1, 1], [-1, -1, 1]], n: [0, -1, 0], w: 0, h: 1, a: 2 }];
 Builder.cache = new Map();

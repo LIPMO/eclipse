@@ -15,6 +15,7 @@ import { dailyShop } from './social.js';
 import { Parties } from './party.js';
 import { Bucket, Strikes, baseHeaders, gameCsp, originAllowed } from './security.js';
 import crypto from 'node:crypto';
+import zlib from 'node:zlib';
 import { TICK_RATE, AGENTS, AGENT_ORDER, SKINS, SKINNABLE, FINISHERS, isFfa, GUN_LADDER, cleanCustomOpts, OUTFITS } from '../shared/data.js';
 import { Social } from './social.js';
 import { Clans } from './clans.js';
@@ -102,6 +103,9 @@ const BUILD = (() => {
 // donc ni le navigateur ni Cloudflare (qui force un cache de 4 h sur les .js/.css) ne peuvent servir un vieux fichier
 // mélangé à des nouveaux. L'importmap redirige aussi les imports absolus (/shared/…, three).
 const VP = `/v/${BUILD}`;
+// 1.93 : modèles des personnages et Three.js : empreinte à part, qui ne change que s'ils changent (5,7 Mo à ne pas retélécharger à chaque mise à jour)
+const STABLE = 's-' + (() => { const h = crypto.createHash('sha256'); if (VERIFIED) for (const [rel, data] of [...VERIFIED].sort((a, b) => (a[0] < b[0] ? -1 : 1))) if (/^(public\/models\/|node_modules\/)/.test(rel)) h.update(rel + '\0').update(data); return VERIFIED ? h.digest('hex').slice(0, 12) : BUILD; })();
+const isStable = u => u.startsWith('/models/') || u.startsWith('/vendor/three/');
 // version d'ECLIPSE OS (os/VERSION) : la page de téléchargement affiche l'ISO publiée pour cette version
 const OS_VERSION = (() => { try { return fs.readFileSync(path.join(ROOT, 'os', 'VERSION'), 'utf8').trim() || null; } catch { return null; } })();
 // paquet SliTaz construit par slitaz/build.py (dossier slitaz/dist) : lu une fois au démarrage
@@ -114,15 +118,31 @@ const SLITAZ = (() => {
   } catch { /* pas de paquet SliTaz */ }
   return out;
 })();
-const IMPORTMAP = JSON.stringify({ imports: { three: `${VP}/vendor/three/build/three.module.js`, 'three/addons/': `${VP}/vendor/three/examples/jsm/`, '/shared/': `${VP}/shared/`, '/js/': `${VP}/js/` } });
+const IMPORTMAP = JSON.stringify({ imports: { three: `/v/${STABLE}/vendor/three/build/three.module.min.js`, 'three/addons/': `/v/${STABLE}/vendor/three/examples/jsm/`, '/shared/': `${VP}/shared/`, '/js/': `${VP}/js/` } });
 const IMPORTMAP_HASH = crypto.createHash('sha256').update(IMPORTMAP).digest('base64');
 const GAME_CSP = gameCsp(IMPORTMAP_HASH);
+// 1.93 : la page annonce tous les scripts du jeu dès le début : le navigateur les télécharge ensemble au lieu de les découvrir un par un
+const PRELOAD = (() => {
+  const read = rel => { try { return (VERIFIED ? VERIFIED.get(rel) : fs.readFileSync(path.join(ROOT, rel)))?.toString('utf8') || ''; } catch { return ''; } };
+  const seen = new Map(), url = rel => (rel.startsWith('node_modules/three/') ? `/v/${STABLE}/vendor/three/` + rel.slice(19) : VP + (rel.startsWith('public/') ? rel.slice(6) : '/' + rel));
+  const find = (spec, from) => spec === 'three' ? 'node_modules/three/build/three.module.min.js' : spec.startsWith('three/addons/') ? 'node_modules/three/examples/jsm/' + spec.slice(13) : spec.startsWith('/shared/') ? spec.slice(1) : spec.startsWith('/js/') ? 'public' + spec : path.posix.join(path.posix.dirname(from), spec);
+  const walk = rel => { if (seen.has(rel)) return; const s = read(rel); if (!s) return; seen.set(rel, 1); if (rel.endsWith('three.module.min.js')) return; for (const m of s.matchAll(/^\s*(?:(?:import|export)\s[^'"();]*?from\s*|import\s*)['"]([^'"]+)['"]/gm)) walk(find(m[1], rel)); };
+  walk('public/js/main.js'); return [...seen.keys()].map(r => `<link rel="modulepreload" href="${url(r)}">`).join('') + '\n';
+})();
+// 1.93 : fichiers texte compressés une fois pour toutes, en tâche de fond (réseau local, clé USB, et moins de travail pour Cloudflare)
+const PACKED = new Map();
+if (VERIFIED) setTimeout(async () => {
+  const run = (f, d, o) => new Promise(k => f(d, o, (e, r) => k(e ? null : r)));
+  for (const [rel, data] of VERIFIED) if (/\.(js|css|json|svg|html|txt)$/.test(rel) && data.length > 1024) PACKED.set(rel, { br: await run(zlib.brotliCompress, data, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 9, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: data.length } }), gzip: await run(zlib.gzip, data, { level: 9 }) });
+}, 1500).unref();
 function withBuild(data, page) {
   let s = data.toString('utf8')
     .replace('<meta name="eclipse-build" content="dev">', `<meta name="eclipse-build" content="${BUILD}">`)
+    .replace('<meta name="eclipse-models" content="">', `<meta name="eclipse-models" content="/v/${STABLE}/models/">`)
     .replace(/(src|href)="\/(js|css)\/([\w.-]+\.(?:js|css))"/g, `$1="${VP}/$2/$3"`);
   if (/<script type="importmap">[\s\S]*?<\/script>/.test(s)) s = s.replace(/<script type="importmap">[\s\S]*?<\/script>/, () => `<script type="importmap">${IMPORTMAP}</script>`);
   else s = s.replace('</head>', () => `<script type="importmap">${IMPORTMAP}</script>\n</head>`);
+  if (page === 'game') s = s.replace('</head>', () => PRELOAD + '</head>');
   if (page === 'admin' || page === 'creator') s = s.replace("script-src 'self'", `script-src 'self' 'sha256-${IMPORTMAP_HASH}'`);
   return Buffer.from(s, 'utf8');
 }
@@ -210,7 +230,7 @@ const server = http.createServer((req, res) => {
   if (url.includes('\0') || /(^|\/)\./.test(url)) { res.writeHead(404); res.end('Introuvable'); return; }
   // fichier versionné : /v/<empreinte>/js/main.js → /js/main.js, gardé en cache un an s'il s'agit de la version actuelle
   let versioned = null;
-  { const vm = url.match(/^\/v\/([\w.-]{1,40})(\/.+)$/); if (vm && !HTML_PAGE[vm[2]]) { versioned = vm[1] === BUILD ? 'current' : 'old'; url = vm[2]; } }
+  { const vm = url.match(/^\/v\/([\w.-]{1,40})(\/.+)$/); if (vm && !HTML_PAGE[vm[2]]) { versioned = vm[1] === BUILD || (vm[1] === STABLE && isStable(vm[2])) ? 'current' : 'old'; url = vm[2]; } }
   for (const [prefix, dir] of MOUNTS) {
     if (!url.startsWith(prefix)) continue;
     const file = path.normalize(path.join(dir, url.slice(prefix.length)));
@@ -220,8 +240,13 @@ const server = http.createServer((req, res) => {
     if (url === '/index.html') headers['Content-Security-Policy'] = GAME_CSP;
     if (VERIFIED) {
       // mode protégé : seuls les fichiers vérifiés au démarrage (empreinte conforme au manifeste) sont servis, depuis la mémoire
-      const data = VERIFIED.get(path.relative(ROOT, file).split(path.sep).join('/'));
+      const rel = path.relative(ROOT, file).split(path.sep).join('/'), data = VERIFIED.get(rel);
       if (!data) { notFound(req, res); return; }
+      const pack = !HTML_PAGE[url] && PACKED.get(rel);
+      if (pack) {
+        headers.Vary = 'Accept-Encoding'; const ae = String(req.headers['accept-encoding'] || ''), enc = /\bbr\b/.test(ae) && pack.br ? 'br' : /\bgzip\b/.test(ae) && pack.gzip ? 'gzip' : null;
+        if (enc) { headers['Content-Encoding'] = enc; headers['Content-Length'] = pack[enc].length; res.writeHead(200, headers); res.end(req.method === 'HEAD' ? undefined : pack[enc]); return; }
+      }
       res.writeHead(200, headers); res.end(req.method === 'HEAD' ? undefined : (HTML_PAGE[url] ? withBuild(data, HTML_PAGE[url]) : data));
       return;
     }

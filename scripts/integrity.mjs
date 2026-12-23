@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // fichiers de Three.js réellement utilisés par le jeu (le reste du paquet n'est jamais servi)
-const VENDOR = ['node_modules/three/build/three.module.js', 'node_modules/three/examples/jsm/utils/BufferGeometryUtils.js',
+const VENDOR = ['node_modules/three/build/three.module.min.js', 'node_modules/three/examples/jsm/utils/BufferGeometryUtils.js',
   // post-traitement (halo lumineux) : chargé seulement si l'option est active
   ...['EffectComposer', 'RenderPass', 'ShaderPass', 'MaskPass', 'Pass', 'UnrealBloomPass', 'OutputPass', 'GTAOPass'].map(f => `node_modules/three/examples/jsm/postprocessing/${f}.js`),
   ...['CopyShader', 'LuminosityHighPassShader', 'OutputShader', 'FXAAShader', 'GTAOShader', 'PoissonDenoiseShader'].map(f => `node_modules/three/examples/jsm/shaders/${f}.js`),

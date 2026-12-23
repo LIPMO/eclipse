@@ -12,7 +12,7 @@ const SURF = { cl: [0.92, 0, 0], cl2: [0.9, 0, 0], acc: [0.58, 0.04, 0], neu: [0
 const HELM = { nyx: 1, orion: 1, spectre: 2, borea: 2 }; // casque intégral, capuche
 
 // ---------- chargement ----------
-const packs = new Map(); let base = new URL('../models/', import.meta.url).href; // adresse versionnée comme les scripts : gardée en cache un an
+const packs = new Map(); let base = (typeof document !== 'undefined' && document.querySelector('meta[name="eclipse-models"]')?.content) || new URL('../models/', import.meta.url).href; // 1.93 : adresse qui ne change que si les modèles changent : une mise à jour du jeu ne les fait plus retélécharger
 export function setModelBase(b) { base = b; }
 export function loadAgent(id) {
   if (!AGENTS[id] && !id.startsWith('tenue_')) id = 'ignis';
@@ -28,6 +28,11 @@ export function loadAgent(id) {
       } catch (e) { if (i >= 3) { packs.delete(id); throw e; } await new Promise(k => setTimeout(k, 600 * (i + 1))); }
     }
   })(); p.ready.catch(() => {}); return p;
+}
+// 1.93 : au calme dans le menu, met les personnages en cache pour que les parties démarrent sans attendre (jamais en économie de données)
+export async function cacheAgents(busy) {
+  const n = navigator.connection; if (n && (n.saveData || n.type === 'cellular' || (n.effectiveType && n.effectiveType !== '4g'))) return;
+  for (const id of Object.keys(AGENTS)) { if (packs.has(id)) continue; if (busy()) return; try { const r = await fetch(base + id + '.agt', { priority: 'low' }); await r.arrayBuffer(); } catch { return; } }
 }
 export function preloadAgents(ids) { return Promise.allSettled(ids.map(i => loadAgent(i).ready)); }
 function decode(buf) {
