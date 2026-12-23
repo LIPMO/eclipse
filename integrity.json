@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-23T16:38:35.867Z",
+ "generated": "2026-12-23T16:39:03.386Z",
  "files": {
   "node_modules/three/build/three.module.min.js": "08fd7545d13d2c7fb65ab691530a802dafefd638596501854f267d0fb13c39e7",
   "node_modules/three/examples/jsm/math/SimplexNoise.js": "9b8d541b77b0ddc79afaa6a1de8941452c191b8b9006f04e7b8fc422e2b263f7",
@@ -38,12 +38,12 @@
   "public/fonts/rajdhani-latin-500-normal.woff2": "23afdb9b5b89b878fab04d80cc30bf41bb4f3f7e8be88e5f16a7cc7671cdb2dc",
   "public/fonts/rajdhani-latin-600-normal.woff2": "433a7007e4747a02a790167a6efa2625855f013970ba49b9b739a5d3db8b2601",
   "public/fonts/rajdhani-latin-700-normal.woff2": "5b7e4a6f97163c2636724d4de90304fc895653dcfe64c67a7a22f26331ca5c5f",
-  "public/i18n/en.json": "92f04e7474b39d85dcd73fd3ef8f066204103bb3143f2dee7b8f90df598cb937",
+  "public/i18n/en.json": "f2d2db90c5a8ceeb47cb4bcf7f6d6ceccafb34ad02afbc6f03838ad8b5be7b7f",
   "public/img/logo-180.png": "05c354d3bc6bb222a872c1f17469884be20f9d4ebe2f085f3a16bbdb6be98437",
   "public/img/logo-32.png": "285e0debe8df5530c7b22f62c5001e665b475fb0c2795dd3c9e41cf271b4a17f",
   "public/img/logo-512.png": "d4c707080b9c2a9235308356f34ceceae9041717c15d33a130d771fa78496e77",
   "public/img/og-image.png": "b6a1d70cb9decebc4029b6cceba08f459ab4b443f1823420b0d95288d3708599",
-  "public/index.html": "80b8d7fd7c7df36cc9e0c270d1dafb59727ae5fa012c18299110a222f2aad1b4",
+  "public/index.html": "baa531b80e7c4345ec88604ef0ca5632a00eeffc96eb55de8bc5de2e4c4b3ed9",
   "public/js/admin.js": "35efa85b176d05f575f7eb9401cba3dd198c61b7ccfd53c0378a980c375d6f7e",
   "public/js/agents3d.js": "5ef873d00657d79ab513a70125ae446cf98fd5eb2bbbe9db7292bc9c635509ac",
   "public/js/arch.js": "c03f1eb35b1971186eb72fa89bae54350725deb17ef84c743722a06668d88e82",
