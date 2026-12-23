@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { CELL } from '/shared/maps.js';
 import { raycastBoxes } from '/shared/physics.js';
 import { profile } from './store.js';
+import { Vfx } from './vfx.js';
 
 const ST = () => profile.settings;
 const tier = () => (ST().gfxPreset === 'low' || ST().quality === 'low' ? 0 : ST().quality === 'high' || ['ultra', 'extreme'].includes(ST().gfxPreset) ? 2 : 1);
@@ -34,7 +35,7 @@ export const themeOf = th => THEMES[th.wall] || THEMES.sand;
 export class Fx {
   constructor(game) {
     this.g = game; this.S = game.scene; this.th = game.map.theme; this.style = themeOf(this.th);
-    this.fixtures = []; this.lights = []; this.decals = []; this.sparks = []; this.puffs = []; this.casings = []; this.flick = [];
+    this.fixtures = []; this.lights = []; this.casings = []; this.flick = [];
     this.t = 0;
   }
   build() {
@@ -47,11 +48,9 @@ export class Fx {
     this.holeGeo = new THREE.PlaneGeometry(0.24, 0.24);
     this.casingMat = { brass: new THREE.MeshStandardMaterial({ color: '#d4a64a', metalness: 0.9, roughness: 0.3 }), red: new THREE.MeshStandardMaterial({ color: '#b3262e', metalness: 0.2, roughness: 0.5 }) };
     this.casingGeo = { small: new THREE.CylinderGeometry(0.006, 0.006, 0.024, 6), rifle: new THREE.CylinderGeometry(0.007, 0.007, 0.04, 6), big: new THREE.CylinderGeometry(0.009, 0.009, 0.06, 6), shell: new THREE.CylinderGeometry(0.012, 0.012, 0.045, 8) };
-    // étincelles : un nuage de points réutilisé
-    const N = 160; this.sparkPos = new Float32Array(N * 3).fill(-999); this.sparkVel = new Float32Array(N * 3); this.sparkLife = new Float32Array(N); this.sparkN = N; this.sparkI = 0;
-    const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(this.sparkPos, 3));
-    this.sparkPts = new THREE.Points(sg, new THREE.PointsMaterial({ map: this.g.softTex, color: '#ffcf7a', size: 0.06, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
-    this.sparkPts.frustumCulled = false; this.S.add(this.sparkPts);
+    // 1.94 : trous de balle dessinés ensemble (un seul appel), étincelles et poussière dans le nuage commun
+    this.maxHoles = lvl ? 90 : 30; this.holes = new THREE.InstancedMesh(this.holeGeo, this.holeMat, this.maxHoles); this.holes.count = 0; this.holes.frustumCulled = false; this.holes.userData.noAO = true; this.holeT = new Float32Array(this.maxHoles).fill(99); this.holeB = Array.from({ length: this.maxHoles }, () => new THREE.Matrix4()); this.holeI = 0; this.S.add(this.holes);
+    this.vfx = new Vfx(this.g, lvl);
   }
 
   // ---------- 1 : lampes, néons et torches, avec halo au sol et sur le mur ----------
@@ -79,6 +78,7 @@ export class Fx {
     const cp = this.g.camera.position;
     const near = this.fixtures.map(f => ({ f, d: (f.x - cp.x) ** 2 + (f.z - cp.z) ** 2 })).sort((a, b) => a.d - b.d);
     this.lights.forEach((l, i) => {
+      if (l.userData.lent) return;
       const f = near[i]?.f;
       if (!f) { l.intensity = 0; return; }
       l.position.set(f.x, f.y, f.z); l.color.copy(f.col); l.userData.f = f;
@@ -121,30 +121,13 @@ export class Fx {
     const r = raycastBoxes(origin, dir, len + 0.3, this.g.boxes);
     if (!r.box || Math.abs(r.t - len) > 0.25) return; // la balle s'est arrêtée sur un joueur, pas sur un mur
     const n = end[1] < 0.03 || r.box?.kind === 'floor' ? [0, 1, 0] : boxNormal(end, r.box);
-    // étincelles qui rebondissent
-    const nSp = lvl ? 7 : 3;
-    for (let k = 0; k < nSp; k++) {
-      const i = this.sparkI; this.sparkI = (this.sparkI + 1) % this.sparkN;
-      this.sparkPos.set([end[0] + n[0] * 0.03, end[1] + n[1] * 0.03, end[2] + n[2] * 0.03], i * 3);
-      const s = 2 + Math.random() * 3;
-      this.sparkVel.set([(n[0] + (Math.random() - 0.5) * 1.4) * s, (n[1] + Math.random() * 0.9) * s, (n[2] + (Math.random() - 0.5) * 1.4) * s], i * 3);
-      this.sparkLife[i] = 0.25 + Math.random() * 0.25;
-    }
-    // nuage de poussière
-    if (lvl) {
-      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.g.softTex, color: this.style.dust.color && !this.style.dust.add ? this.style.dust.color : '#c8c0b0', transparent: true, depthWrite: false, opacity: 0.55 }));
-      sp.position.set(end[0] + n[0] * 0.08, end[1] + n[1] * 0.08, end[2] + n[2] * 0.08); sp.scale.setScalar(0.15);
-      this.S.add(sp); this.puffs.push({ sp, t: 0, life: 0.6, vel: n.map(v => v * 0.6) });
-    }
-    // trou de balle (reste 10 s, disparaît en fondu)
-    {
-      const m = new THREE.Mesh(this.holeGeo, this.holeMat.clone());
-      m.position.set(end[0] + n[0] * 0.012, end[1] + n[1] * 0.012, end[2] + n[2] * 0.012);
-      m.lookAt(m.position.x + n[0], m.position.y + n[1], m.position.z + n[2]); m.rotateZ(Math.random() * 6.28);
-      m.scale.setScalar(0.7 + Math.random() * 0.5);
-      this.S.add(m); this.decals.push({ m, t: 0 });
-      if (this.decals.length > (lvl ? 90 : 30)) { const o = this.decals.shift(); this.S.remove(o.m); o.m.material.dispose(); }
-    }
+    const V = this.vfx, q = [end[0] + n[0] * 0.05, end[1] + n[1] * 0.05, end[2] + n[2] * 0.05], nSp = lvl ? 7 : 3, dust = V.c(this.style.dust.color && !this.style.dust.add ? this.style.dust.color : '#c8c0b0'), gold = V.c('#ffcf7a'), R = () => Math.random() - 0.5;
+    for (let k = 0; k < nSp; k++) { const s = 2 + Math.random() * 3.5; V.add.put(q[0], q[1], q[2], (n[0] + R() * 1.4) * s, (n[1] + Math.random() * 0.9) * s, (n[2] + R() * 1.4) * s, 0.25 + Math.random() * 0.25, 0.075, 0.02, gold, 1, 0, 9.8, 0, 0, 0.02); }
+    for (let k = 0; k < (lvl ? 2 : 1); k++) V.mat.put(q[0], q[1], q[2], n[0] * 0.8 + R() * 0.4, n[1] * 0.8 + 0.2, n[2] * 0.8 + R() * 0.4, 0.5 + Math.random() * 0.2, 0.14, 0.55, dust, 0.5, 1, 0, 1.5, R() * 2);
+    // trou de balle (reste 10 s, rétrécit avant de disparaître)
+    const h = this.holeO ||= new THREE.Object3D(), i = this.holeI; this.holeI = (i + 1) % this.maxHoles;
+    h.position.set(end[0] + n[0] * 0.012, end[1] + n[1] * 0.012, end[2] + n[2] * 0.012); h.lookAt(h.position.x + n[0], h.position.y + n[1], h.position.z + n[2]); h.rotateZ(Math.random() * 6.28); h.scale.setScalar(0.7 + Math.random() * 0.5); h.updateMatrix();
+    this.holeB[i].copy(h.matrix); this.holes.setMatrixAt(i, h.matrix); this.holeT[i] = 0; this.holes.count = Math.max(this.holes.count, i + 1); this.holes.instanceMatrix.needsUpdate = true;
   }
 
   // ---------- 4 : douilles éjectées (vue à la première personne) ----------
@@ -160,46 +143,16 @@ export class Fx {
     if (this.casings.length > 14) { const o = this.casings.shift(); this.g.vmScene.remove(o.m); }
   }
 
-  // ---------- 9 : effets de capacités plus riches ----------
-  decorateSmoke(g, sm) {
-    if (!tier()) return;
-    const puffs = [];
-    for (let k = 0; k < 14; k++) {
-      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.g.softTex, color: '#c9cee4', transparent: true, depthWrite: false, opacity: 0 }));
-      const a = Math.random() * 6.28, r = Math.random() * sm.r * 0.9;
-      sp.position.set(Math.cos(a) * r, (Math.random() - 0.2) * sm.r * 0.7, Math.sin(a) * r);
-      sp.scale.setScalar(sm.r * (0.9 + Math.random() * 0.7)); sp.userData = { a, r, sp: (Math.random() - 0.5) * 0.25, ph: Math.random() * 6 };
-      g.add(sp); puffs.push(sp);
+  shockwave(p, color = '#ffffff', size = 6) { this.vfx.wave(p, color, size); }
+
+  // les explosions et les feux éclairent le décor avec une des lampes déjà présentes (jamais de lumière en plus)
+  lendLights() {
+    const A = this.lights.length ? this.vfx.lights() : [], max = this.lights.length > 3 ? 2 : 1, N = this.lights.length;
+    for (let k = 0; k < max && k < N; k++) {
+      const l = this.lights[N - 1 - k], e = A[k];
+      if (e) { l.userData.lent = true; l.userData.f = null; l.position.set(e.p[0], e.p[1], e.p[2]); l.color.copy(e.c); l.intensity = e.i; l.distance = 22; }
+      else if (l.userData.lent) { l.userData.lent = false; l.distance = 13; l.intensity = 0; this.lightT = 0; }
     }
-    g.userData.puffs = puffs;
-  }
-  decorateFire(g, f) {
-    if (!tier()) return;
-    const col = f.k === 'shock' ? '#7fe4ff' : f.k === 'frost' ? '#d6f6ff' : '#ffb04a';
-    const embers = [];
-    for (let k = 0; k < Math.round(f.r * 5); k++) {
-      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.g.softTex, color: col, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
-      sp.scale.setScalar(0.08 + Math.random() * 0.06); sp.userData = { a: Math.random() * 6.28, r: Math.random() * f.r, y: Math.random() * 2.5, v: 0.6 + Math.random() * 0.9 };
-      g.add(sp); embers.push(sp);
-    }
-    g.userData.embers = embers;
-    // une vraie lumière qui vacille (meilleure qualité, 2 à la fois au plus)
-    if (tier() >= 2 && (this.fireLights = (this.fireLights || 0) + 1) <= 2) {
-      const l = new THREE.PointLight(f.k === 'shock' ? '#3fd0ff' : f.k === 'frost' ? '#9ee7ff' : '#ff6a1f', 3, f.r * 3.5, 2); l.position.y = 0.8; g.add(l); g.userData.light = l;
-      g.addEventListener('removed', () => { this.fireLights--; });
-    }
-  }
-  shockwave(p, color = '#ffffff', size = 6) {
-    if (!tier()) return;
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 48), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
-    ring.rotation.x = -Math.PI / 2; ring.position.set(p[0], (p[1] || 0) + 0.1, p[2]);
-    this.S.add(ring); this.puffs.push({ sp: ring, t: 0, life: 0.55, ring: size });
-  }
-  trail(p, color = '#ffffff') {
-    if (!tier()) return;
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.g.softTex, color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.6 }));
-    sp.position.set(p[0], p[1], p[2]); sp.scale.setScalar(0.18);
-    this.S.add(sp); this.puffs.push({ sp, t: 0, life: 0.35, vel: [0, 0.1, 0], op: 0.6 });
   }
 
   // ---------- mise à jour à chaque image ----------
@@ -207,35 +160,15 @@ export class Fx {
     this.t += dt;
     // lumières des lampes (et vacillement des torches)
     if ((this.lightT -= dt) <= 0) { this.lightT = 0.5; this.placeLights(); }
+    this.vfx.step(dt); this.lendLights();
     for (const l of this.lights) { const f = l.userData.f; if (!f) continue; l.intensity = l.userData.base * (f.torch ? 0.85 + Math.sin(now * 13 + f.x) * 0.1 + Math.sin(now * 7.3 + f.z) * 0.08 : 1); }
     for (const fl of this.flick) { const k = 1 + Math.sin(now * 14 + fl.ph) * 0.12 + Math.sin(now * 23 + fl.ph * 2) * 0.06; fl.sp.scale.set(0.35 * k, 0.55 * (2 - k), 1); }
     // ciel
     if (this.cloudTex) { this.cloudTex.offset.x += dt * 0.004; this.cloudTex.offset.y += dt * 0.0015; }
     if (this.stars) this.stars.material.opacity = 0.75 + Math.sin(now * 0.7) * 0.1;
     if (this.sky) { this.sky.position.x = this.g.camera.position.x; this.sky.position.z = this.g.camera.position.z; }
-    // étincelles
-    let alive = false;
-    for (let i = 0; i < this.sparkN; i++) {
-      if (this.sparkLife[i] <= 0) continue;
-      alive = true; this.sparkLife[i] -= dt;
-      if (this.sparkLife[i] <= 0) { this.sparkPos[i * 3 + 1] = -999; continue; }
-      this.sparkVel[i * 3 + 1] -= 9.8 * dt;
-      for (let a = 0; a < 3; a++) this.sparkPos[i * 3 + a] += this.sparkVel[i * 3 + a] * dt;
-      if (this.sparkPos[i * 3 + 1] < 0.02) { this.sparkPos[i * 3 + 1] = 0.02; this.sparkVel[i * 3 + 1] *= -0.4; }
-    }
-    if (alive || this.sparkWasAlive) this.sparkPts.geometry.attributes.position.needsUpdate = true;
-    this.sparkWasAlive = alive;
-    // poussière d'impact, ondes de choc, traînées
-    for (const p of this.puffs) {
-      p.t += dt; const k = p.t / p.life;
-      if (p.ring) { p.sp.scale.setScalar(1 + k * p.ring); p.sp.material.opacity = 0.8 * (1 - k); continue; }
-      p.sp.scale.setScalar(p.sp.scale.x + dt * 0.9); p.sp.material.opacity = (p.op ?? 0.55) * (1 - k);
-      if (p.vel) p.sp.position.add(new THREE.Vector3(...p.vel).multiplyScalar(dt));
-    }
-    this.puffs = this.puffs.filter(p => { if (p.t < p.life) return true; this.S.remove(p.sp); p.sp.material.dispose(); if (p.ring) p.sp.geometry.dispose(); return false; });
-    // trous de balle : fondu sur les 2 dernières secondes
-    for (const d of this.decals) { d.t += dt; if (d.t > 8) d.m.material.opacity = Math.max(0, 1 - (d.t - 8) / 2); }
-    this.decals = this.decals.filter(d => { if (d.t < 10) return true; this.S.remove(d.m); d.m.material.dispose(); return false; });
+    // trous de balle : rétrécissent sur la dernière seconde
+    { let ch = false; const M = this.holeM ||= new THREE.Matrix4(); for (let i = 0; i < this.holes.count; i++) { const t = this.holeT[i]; if (t > 10) continue; this.holeT[i] = t + dt; if (t > 9) { this.holeS ||= new THREE.Vector3(); const k = Math.max(0, 10 - this.holeT[i]); this.holes.setMatrixAt(i, M.copy(this.holeB[i]).scale(this.holeS.set(k, k, k))); ch = true; } } if (ch) this.holes.instanceMatrix.needsUpdate = true; }
     // douilles
     for (const c of this.casings) {
       c.t += dt; c.v[1] -= 9 * dt;
@@ -243,16 +176,5 @@ export class Fx {
       c.m.rotation.x += c.w[0] * dt; c.m.rotation.y += c.w[1] * dt;
     }
     this.casings = this.casings.filter(c => { if (c.t < 0.7) return true; this.g.vmScene.remove(c.m); return false; });
-    // fumées qui tourbillonnent, braises qui montent
-    for (const g of this.g.smokeMeshes?.values() || []) {
-      const ps = g.userData.puffs; if (!ps) continue;
-      const op = g.userData.mat?.opacity ?? 0.8;
-      for (const s of ps) { const u = s.userData; u.a += u.sp * dt; s.position.x = Math.cos(u.a) * u.r; s.position.z = Math.sin(u.a) * u.r; s.position.y += Math.sin(now * 0.6 + u.ph) * 0.05 * dt; s.material.opacity = op * 0.55; s.material.rotation += u.sp * dt; }
-    }
-    for (const g of this.g.fireMeshes?.values() || []) {
-      const em = g.userData.embers;
-      if (em) for (const s of em) { const u = s.userData; u.y += u.v * dt; if (u.y > 2.6) { u.y = 0; u.a = Math.random() * 6.28; } s.position.set(Math.cos(u.a) * u.r + Math.sin(now * 2 + u.a) * 0.1, u.y, Math.sin(u.a) * u.r); s.material.opacity = 1 - u.y / 2.6; }
-      if (g.userData.light) g.userData.light.intensity = 2.6 + Math.sin(now * 17) * 0.6 + Math.sin(now * 29) * 0.4;
-    }
   }
 }

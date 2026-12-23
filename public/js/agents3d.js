@@ -1,6 +1,7 @@
 // 1.90 : personnages sculptés (modèles de public/models/*.agt, fabriqués par scripts/sculpt/build.mjs) : lecture, matière peinte,
 // squelette souple, prise d'arme à deux mains (cinématique inverse), marche, course, accroupi, glissade et poses du salon.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { AGENTS, OUTFITS } from '/shared/data.js';
 
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion;
@@ -145,6 +146,7 @@ function reach(ch, i, grip, hq, pole) { // place la main i sur le point `grip` a
 }
 function gripQuat(q, down, back) { return aim(q, down, back); }
 export function poseHold(ch, pitch = 0, kick = 0, low = 0, sway = 0) {
+  if (ch.props) hideProps(ch);
   const h = HOLDS[ch.hold] || HOLDS.rifle, H = ch.hand; H.visible = true; const tw = h.twist * (1 - low * 0.75); ch.twist = tw;
   const px = h.p[0], py = h.p[1], pz = h.p[2] + kick * 0.035; _P.set(px, py, pz); _gq.setFromEuler(new THREE.Euler(pitch * 0.92 + kick * 0.05, 0, 0, 'YXZ'));
   _off.set(0, py - SY - 0.02, pz); _off.applyQuaternion(_gq); _P.set(px, SY + 0.02 + _off.y, _off.z); // l'arme tourne autour des épaules
@@ -199,18 +201,63 @@ export function poseIdle(ch, t, low = 1, look = 0) {
   stand(ch, 0, t, low); const U = ch.upper, br = Math.sin(t * 1.6), P = ch.b.pelvis; U.position.set(P.position.x * 0.9, P.position.y + br * 0.0025, 0); poseHold(ch, 0, 0, low, br * 0.0035);
   U.rotation.set(-0.015 + br * 0.008, ch.twist * (1 - low) + 0.05 * low, low * 0.035, 'YXZ'); ch.head.rotation.set(-0.02 + br * 0.006, look - ch.twist * (1 - low) - 0.06 * low, -0.03 * low, 'YXZ'); sway(ch, t, 0.4);
 }
-// émotes : les gestes (épaules, hanches) viennent de animateEmote ; ici on plie coudes et genoux et on pose les pieds
-const BEND = [0.25, 0.9, 0.35, 0.55, 1.9, 0.5, 0.7, 0.35, 1.5, 1.5, 0.3, 0.1, 1.2, 0.2, 0.9, 0.15, 0.7, 0.9, 1.0, 1.7];
-export function emoteJoints(ch, arms, legs, lx, rx, lz, rz, y) {
-  const b = ch.b, bend = BEND[arms] ?? 0.5; ch.hand.visible = false; b.foreL.rotation.set(bend, 0, 0); b.foreR.rotation.set(arms === 1 || arms === 13 ? 0.25 : bend, 0, 0); if (arms === 1 || arms === 13) ch.arms[1].rotation.set(0.05, 0, 0.12); b.handL.rotation.set(0, 0, 0); b.handR.rotation.set(0, 0, 0);
-  b.pelvis.position.set(0, HIP, 0); b.pelvis.rotation.set(0, 0, 0); ch.upper.position.set(0, HIP, 0); let a = [-lx, -rx];
-  for (const i of [0, 1]) { let th = a[i], kn; if (legs === 3 || (legs === 5 && y <= 0)) { th = Math.acos(Math.max(-1, 1 + y / 0.8)); kn = -2 * th; } else if (legs === 4) { th = 1.45; kn = -1.45; } else kn = th > 0 ? -th * 1.15 : th * 0.35; ch.legs[i].rotation.set(th, 0, i ? rz : lz); ch.knees[i].rotation.set(kn, 0, 0); b[i ? 'footR' : 'footL'].rotation.set(Math.max(-0.6, Math.min(0.6, -(th + kn))), 0, legs === 7 ? 0 : -(i ? rz : lz)); }
-  ch.lower.scale.y = 1; sway(ch, performance.now() / 1000, 2);
+// 1.94 : émotes. Une pose = où sont les mains (repère du buste : x à droite, y vers le haut depuis la taille, z négatif devant), où sont
+// les pieds (repère du personnage) et comment se tient le corps ; coudes et genoux se plient tout seuls (cinématique inverse).
+// e : { l, r : [x, y, z] mains ; lp, rp : direction des coudes ; lh, rh : [x, y, z] rotation de la main ; fl, fr : [x, y, z, lacet, tangage] pieds ;
+//       hip : [x, y (baisse), z] ; pelvis, up, head : [x, y, z] rotations }
+const REST_L = [-0.235, 0.0, -0.05], REST_R = [0.235, 0.0, -0.05], P_L = new V3(), P_R = new V3(), E1 = new THREE.Euler();
+export function emotePose(ch, e, t) {
+  const b = ch.b, P = b.pelvis, hip = e.hip || [0, 0.02, 0], pv = e.pelvis || [0, 0, 0], up = e.up || [0, 0, 0], hd = e.head || [0, 0, 0]; ch.hand.visible = false; ch.lower.scale.y = 1;
+  P.position.set(hip[0], HIP - hip[1], hip[2]); P.quaternion.setFromEuler(E1.set(pv[0], pv[1], pv[2], 'YXZ')); ch.upper.position.copy(P.position); ch.upper.rotation.set(up[0], up[1], up[2], 'YXZ'); ch.head.rotation.set(hd[0], hd[1], hd[2], 'YXZ');
+  const f = [e.fl || [-0.12, 0, -0.02, 0.15, 0], e.fr || [0.12, 0, 0.02, -0.15, 0]]; for (const i of [0, 1]) foot(ch, i, f[i][0], f[i][1], f[i][2], f[i][3] || 0, f[i][4] || 0, f[i][5] || 0);
+  const M = [e.l || REST_L, e.r || REST_R], po = [e.lp || [-0.7, -0.6, 0.45], e.rp || [0.7, -0.6, 0.45]], hr = [e.lh, e.rh];
+  for (const i of [0, 1]) { _S.copy(ch.arms[i].position); (i ? P_R : P_L).set(po[i][0], po[i][1], po[i][2]); solve(ch.arms[i], ch.elbows[i], _S, _T.set(M[i][0], M[i][1], M[i][2]), i ? P_R : P_L, UP, FO); const H = b[i ? 'handR' : 'handL']; if (hr[i]) H.quaternion.setFromEuler(E1.set(hr[i][0], hr[i][1], hr[i][2], 'XYZ')); else H.quaternion.identity(); }
+  sway(ch, t, 2); showProp(ch, e.prop, t);
 }
+// accessoires tenus pendant une émote (guitare, micro, trophée…) : formes simples, une matière, créées une fois puis partagées
+const PROPS = {}; let propMat = null;
+const pc = (g, c) => { if (g.index) g = g.toNonIndexed(); g.deleteAttribute('uv'); const k = new THREE.Color(c), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([k.r, k.g, k.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
+const bx = (w, h, d, x, y, z, c, rz = 0) => pc(new THREE.BoxGeometry(w, h, d).rotateZ(rz).translate(x, y, z), c), cy = (a, b, h, x, y, z, c, rx = 0, rz = 0, n = 14) => pc(new THREE.CylinderGeometry(a, b, h, n).rotateX(rx).rotateZ(rz).translate(x, y, z), c), sp = (r, x, y, z, c, sx = 1, sy = 1, sz = 1) => pc(new THREE.SphereGeometry(r, 14, 10).scale(sx, sy, sz).translate(x, y, z), c), HP = Math.PI / 2;
+const PROP = {
+  guitar: () => [sp(0.15, 0.14, -0.03, 0, '#d8431f', 1.1, 1, 0.3), sp(0.115, -0.03, 0.02, 0, '#d8431f', 1.1, 1, 0.38), cy(0.045, 0.045, 0.012, 0.03, 0.01, -0.046, '#1b1512', HP), bx(0.52, 0.045, 0.03, -0.35, 0.1, -0.01, '#5b3a22', -0.22), bx(0.12, 0.075, 0.03, -0.63, 0.165, -0.01, '#1b1512', -0.22), bx(0.05, 0.08, 0.02, 0.17, -0.03, -0.045, '#f4e7c8')],
+  mic: () => [cy(0.017, 0.013, 0.15, 0, 0, 0, '#22262f'), sp(0.034, 0, 0.09, 0, '#c9d2dc'), cy(0.03, 0.03, 0.012, 0, 0.068, 0, '#19e3c4')],
+  trophy: () => [cy(0.085, 0.045, 0.14, 0, 0.13, 0, '#ffc93c', 0, 0, 18), cy(0.018, 0.018, 0.07, 0, 0.04, 0, '#ffc93c'), cy(0.06, 0.07, 0.04, 0, -0.01, 0, '#3a2a1e'), pc(new THREE.TorusGeometry(0.045, 0.011, 8, 16).translate(-0.095, 0.14, 0), '#ffdf7a'), pc(new THREE.TorusGeometry(0.045, 0.011, 8, 16).translate(0.095, 0.14, 0), '#ffdf7a')],
+  barbell: () => [cy(0.016, 0.016, 1.25, 0, 0, 0, '#b9c2cc', 0, HP), ...[-1, 1].flatMap(g => [cy(0.17, 0.17, 0.05, g * 0.5, 0, 0, '#d8431f', 0, HP, 20), cy(0.13, 0.13, 0.045, g * 0.555, 0, 0, '#22262f', 0, HP, 20)])],
+  violin: () => [sp(0.09, 0, 0, 0, '#a8501e', 1, 0.32, 1.1), sp(0.07, 0, 0, -0.12, '#a8501e', 1, 0.36, 1.1), bx(0.026, 0.026, 0.22, 0, 0.015, -0.27, '#2a1a10'), sp(0.02, 0, 0.02, -0.39, '#2a1a10')],
+  bow: () => [cy(0.007, 0.007, 0.6, 0, 0, 0, '#5b3a22', HP), bx(0.004, 0.012, 0.56, 0, -0.018, 0, '#f3ead8')],
+  trumpet: () => [cy(0.012, 0.012, 0.42, 0, 0, -0.1, '#ffc93c', HP), cy(0.014, 0.075, 0.14, 0, 0, -0.36, '#ffc93c', HP, 0, 18), bx(0.02, 0.09, 0.16, 0, -0.05, -0.08, '#e0a82a'), ...[0, 1, 2].map(i => cy(0.01, 0.01, 0.05, 0, 0.03, -0.03 - i * 0.04, '#fff3c8'))],
+  drum: () => [cy(0.15, 0.1, 0.34, 0, 0, 0, '#a8501e', 0, 0, 20), cy(0.152, 0.152, 0.03, 0, 0.17, 0, '#f3ead8', 0, 0, 20), cy(0.156, 0.15, 0.03, 0, 0.13, 0, '#d8431f', 0, 0, 20)],
+  stick: () => [cy(0.009, 0.007, 0.34, 0, 0.1, 0, '#e8cf9a'), sp(0.014, 0, 0.27, 0, '#e8cf9a')],
+  phone: () => [bx(0.075, 0.15, 0.01, 0, 0.05, 0, '#1b1f29'), bx(0.066, 0.135, 0.004, 0, 0.05, 0.007, '#7fe4ff'), cy(0.009, 0.009, 0.005, 0.02, 0.105, -0.007, '#c9d2dc', HP)],
+  broom: () => [cy(0.014, 0.014, 1.1, 0, 0.1, 0, '#c9905a'), bx(0.26, 0.05, 0.05, 0, -0.45, 0, '#d8431f'), pc(new THREE.CylinderGeometry(0.1, 0.17, 0.2, 4).rotateY(Math.PI / 4).scale(1.15, 1, 0.45).translate(0, -0.56, 0), '#e8c56a')],
+  pan: () => [cy(0.12, 0.095, 0.035, 0, 0, -0.24, '#2b2f38', 0, 0, 20), bx(0.03, 0.022, 0.2, 0, 0.005, -0.05, '#1b1512'), cy(0.07, 0.07, 0.012, 0, 0.022, -0.24, '#fff7e8', 0, 0, 16), sp(0.026, 0.01, 0.03, -0.24, '#ffb92e', 1, 0.6, 1)],
+  ball: () => [sp(0.11, 0, 0, 0, '#ffffff'), ...[[0, 1, 0], [0, -1, 0], [0.89, 0.45, 0], [-0.89, 0.45, 0], [0, 0.45, 0.89], [0, 0.45, -0.89], [0.6, -0.5, 0.6], [-0.6, -0.5, -0.6]].map(v => sp(0.036, v[0] * 0.084, v[1] * 0.084, v[2] * 0.084, '#22262f'))],
+  basket: () => [sp(0.13, 0, 0, 0, '#e8742a'), pc(new THREE.TorusGeometry(0.131, 0.005, 6, 24), '#22160e'), pc(new THREE.TorusGeometry(0.131, 0.005, 6, 24).rotateY(HP), '#22160e'), pc(new THREE.TorusGeometry(0.131, 0.005, 6, 24).rotateX(HP), '#22160e')],
+  bowl: () => [sp(0.12, 0, 0, 0, '#5a3cff'), ...[[-0.02, 0.03], [0.02, 0.03], [0, -0.01]].map(v => sp(0.014, v[0], 0.104 + v[1] * 0.2, v[1], '#120c2a'))],
+  paddle: () => [cy(0.085, 0.085, 0.016, 0, 0.14, 0, '#e8323f', HP, 0, 20), bx(0.03, 0.1, 0.022, 0, 0.03, 0, '#c9905a')],
+  club: () => [cy(0.009, 0.009, 0.95, 0, -0.4, 0, '#c9d2dc'), bx(0.13, 0.055, 0.045, 0.04, -0.87, 0, '#3a4252'), cy(0.014, 0.014, 0.2, 0, 0.02, 0, '#1b1512')],
+  crown: () => [cy(0.1, 0.09, 0.05, 0, 0, 0, '#ffc93c', 0, 0, 20), ...[0, 1, 2, 3, 4, 5].map(i => pc(new THREE.ConeGeometry(0.026, 0.08, 4).translate(0.09, 0.06, 0).rotateY(i * Math.PI / 3), '#ffc93c')), ...[0, 1, 2].map(i => pc(new THREE.OctahedronGeometry(0.014).translate(0.1, 0, 0).rotateY(i * Math.PI * 2 / 3 + HP), '#e8323f'))],
+  balloon: () => [sp(0.17, 0, 0.62, 0, '#ff4f6d', 1, 1.18, 1), pc(new THREE.ConeGeometry(0.025, 0.04, 8).translate(0, 0.41, 0), '#ff4f6d'), cy(0.003, 0.003, 0.44, 0, 0.19, 0, '#ffffff')],
+  cake: () => [cy(0.13, 0.13, 0.08, 0, 0.04, 0, '#ffd9e6', 0, 0, 22), cy(0.133, 0.133, 0.02, 0, 0.085, 0, '#ff7aa8', 0, 0, 22), ...[0, 1, 2, 3, 4].map(i => cy(0.007, 0.007, 0.07, Math.cos(i * 1.257) * 0.07, 0.13, Math.sin(i * 1.257) * 0.07, '#7fe4ff')), ...[0, 1, 2, 3, 4].map(i => sp(0.011, Math.cos(i * 1.257) * 0.07, 0.178, Math.sin(i * 1.257) * 0.07, '#ffb92e', 1, 1.5, 1))],
+  wand: () => [cy(0.009, 0.013, 0.34, 0, 0.12, 0, '#3a2416'), sp(0.028, 0, 0.31, 0, '#c58bff')],
+  heart: () => [sp(0.055, -0.04, 0.02, 0, '#ff3a5e', 1, 1, 0.6), sp(0.055, 0.04, 0.02, 0, '#ff3a5e', 1, 1, 0.6), pc(new THREE.ConeGeometry(0.088, 0.12, 14).rotateX(Math.PI).scale(1, 1, 0.55).translate(0, -0.05, 0), '#ff3a5e')],
+  poles: () => [cy(0.008, 0.008, 0.85, 0, -0.3, 0, '#c9d2dc'), cy(0.035, 0.035, 0.008, 0, -0.68, 0, '#d8431f'), cy(0.016, 0.016, 0.12, 0, 0.05, 0, '#1b1512')],
+  board: () => [pc(new THREE.SphereGeometry(0.5, 20, 8).scale(0.36, 0.05, 1.35), '#ffb92e'), pc(new THREE.SphereGeometry(0.5, 20, 8).scale(0.09, 0.056, 1.33), '#e8323f')],
+  keys: () => [bx(0.86, 0.05, 0.2, 0, 0, 0, '#1b1f29'), ...Array.from({ length: 14 }, (_, i) => bx(0.052, 0.02, 0.12, -0.377 + i * 0.058, 0.03, 0.03, '#f7f4ec')), ...[0, 1, 3, 4, 5, 7, 8, 10, 11, 12].map(i => bx(0.028, 0.02, 0.07, -0.348 + i * 0.058, 0.046, 0.005, '#0d0f14'))],
+  decks: () => [bx(0.8, 0.07, 0.36, 0, 0, 0, '#1b1f29'), ...[-1, 1].flatMap(g => [cy(0.13, 0.13, 0.015, g * 0.23, 0.045, 0, '#3a4252', 0, 0, 22), cy(0.045, 0.045, 0.02, g * 0.23, 0.05, 0, '#19e3c4', 0, 0, 14)]), bx(0.05, 0.02, 0.2, 0, 0.045, 0, '#ff4f6d')],
+  kit: () => [cy(0.17, 0.15, 0.16, -0.2, 0, 0, '#d8431f', 0, 0, 22), cy(0.172, 0.172, 0.015, -0.2, 0.085, 0, '#f3ead8', 0, 0, 22), cy(0.17, 0.15, 0.16, 0.2, 0, 0, '#d8431f', 0, 0, 22), cy(0.172, 0.172, 0.015, 0.2, 0.085, 0, '#f3ead8', 0, 0, 22), pc(new THREE.CylinderGeometry(0.02, 0.18, 0.02, 22).translate(0.46, 0.28, -0.05), '#ffc93c'), cy(0.008, 0.008, 1, 0.46, -0.24, -0.05, '#c9d2dc')],
+  oars: () => [cy(0.014, 0.014, 1.1, 0, 0, 0, '#c9905a', 0, HP), bx(0.24, 0.12, 0.02, -0.62, 0, 0, '#e8323f'), bx(0.24, 0.12, 0.02, 0.62, 0, 0, '#e8323f')],
+};
+function showProp(ch, list, t) { // list : [[accessoire, os ('L', 'R', 'U' buste, 'H' tête, 'W' personnage), [x, y, z], [rx, ry, rz], échelle], …]
+  const C = ch.props ||= {}; for (const k in C) C[k].visible = false; if (!list) return;
+  propMat ||= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.12 });
+  list.forEach(([n, bone, p, r, s], i) => { const k = n + bone + i; let m = C[k]; if (!m) { const g = PROPS[n] ||= mergeGeometries(PROP[n]()); m = C[k] = new THREE.Mesh(g, propMat); m.castShadow = true; m.userData.shared = true; (bone === 'L' ? ch.b.handL : bone === 'R' ? ch.b.handR : bone === 'H' ? ch.b.head : bone === 'W' ? ch.root : ch.upper).add(m); } m.visible = true; m.position.set(p[0], p[1], p[2]); m.rotation.set(r?.[0] || 0, r?.[1] || 0, r?.[2] || 0); m.scale.setScalar(s || 1); });
+}
+export function hideProps(ch) { if (ch.props) for (const k in ch.props) ch.props[k].visible = false; }
 // chute : les genoux cèdent, les bras s'ouvrent, le corps s'étale (k : 0 → 1) ; le corps entier est couché par le jeu
 export function poseDead(ch, k) {
   const e = sm(Math.min(1, k)), P = ch.b.pelvis, r = (o, x, y, z) => { _q2.setFromEuler(new THREE.Euler(x, y, z)); o.quaternion.slerp(_q2, Math.min(1, 0.12 + e * 0.5)); }; ch.hand.visible = false;
-  P.position.set(0, HIP, 0); P.quaternion.identity(); ch.upper.position.set(0, HIP, 0); r(ch.upper, -0.05, 0.18, 0.05); r(ch.head, 0.1, 0.7, 0.1); const s = Math.sin(e * Math.PI);
+  P.position.set(0, HIP, 0); P.quaternion.identity(); ch.upper.position.set(0, HIP, 0); if (ch.props) hideProps(ch); r(ch.upper, -0.05, 0.18, 0.05); r(ch.head, 0.1, 0.7, 0.1); const s = Math.sin(e * Math.PI);
   r(ch.arms[0], 0.35 + s, 0, -1.35); r(ch.elbows[0], 0.7, 0, 0); r(ch.arms[1], 0.2 + s * 0.8, 0, 0.75); r(ch.elbows[1], 0.95, 0, 0); r(ch.b.handL, 0, 0, 0); r(ch.b.handR, 0, 0, 0);
   r(ch.legs[0], 0.12 + s * 0.5, 0, -0.16); r(ch.knees[0], -0.15 - s, 0, 0); r(ch.legs[1], 0.35 + s * 0.4, 0, 0.3); r(ch.knees[1], -0.85 - s * 0.4, 0, 0); r(ch.b.footL, -0.7, 0, 0); r(ch.b.footR, -0.6, 0, 0);
 }

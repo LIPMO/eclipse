@@ -9,6 +9,61 @@ export const CRATE_LOW = 1.2;
 export const CRATE_HIGH = 2.6;
 
 const RAW = {
+  // Battle Royale (1.94) : station de montagne sous la neige : lac gelé, église, mairie, école, gare et chalets
+  hauteneige: {
+    name: 'HAUTE-NEIGE', subtitle: 'Village de montagne enneigé et lac gelé (Battle Royale)',
+    theme: { sky: '#a9d2f2', fog: '#dbe9f5', fogNear: 70, fogFar: 250, wall: 'ice', floor: 'snow', crate: 'icecrate', sun: '#fff0dc', sunInt: 2.4, hemiSky: '#e0f0ff', hemiGround: '#8fa8c4', hemiInt: 1.1, accent: '#4aa8ff', night: false },
+    disp: [[13, 9], [36, 14], [7, 21], [25, 13], [18, 25], [28, 26], [15, 38]],
+    buildings: [["maison", 3, 3, 0], ["villa", 8, 3, 0], ["cafe", 14, 5, 0], ["eglise", 19, 3, 0], ["mairie", 26, 3, 0], ["magasin", 33, 4, 0], ["maison", 38, 3, 0], ["maison", 3, 10, 3], ["villa", 3, 16, 3], ["maison", 3, 23, 3], ["bungalow", 3, 29, 3], ["maison", 38, 10, 1], ["villa", 38, 16, 1], ["maison", 38, 23, 1], ["bungalow", 39, 29, 1], ["maison", 10, 11, 0], ["villa", 15, 13, 0], ["maison", 33, 11, 0], ["immeuble", 28, 14, 0], ["grange", 10, 19, 3], ["immeuble", 30, 21, 1], ["maison", 11, 27, 2], ["villa", 17, 28, 2], ["garage", 23, 29, 2], ["maison", 27, 28, 2], ["ecole", 5, 34, 0], ["gare", 18, 36, 0], ["entrepot", 31, 33, 0]],
+    props: [["pond", 81.5, 82, 0], ["pond", 90.5, 82, 0], ["pond", 81.5, 88, 0], ["pond", 90.5, 88, 0], ["gazebo", 72, 74, 0], ["bench", 76, 76, 0], ["bench", 96, 76, 0], ["bench", 76, 96, 0], ["bench", 96, 96, 0], ["snowman", 100, 88, 0], ["snowman", 68, 88, 0], ["snowman", 52, 40, 0], ["snowman", 100, 36, 0], ["snowman", 40, 128, 0], ["rail", 8, 166, 0], ["rail", 12, 166, 0], ["rail", 16, 166, 0], ["rail", 20, 166, 0], ["rail", 24, 166, 0], ["rail", 28, 166, 0], ["rail", 32, 166, 0], ["rail", 36, 166, 0], ["rail", 40, 166, 0], ["rail", 44, 166, 0], ["rail", 48, 166, 0], ["rail", 52, 166, 0], ["rail", 56, 166, 0], ["rail", 60, 166, 0], ["rail", 64, 166, 0], ["rail", 68, 166, 0], ["rail", 72, 166, 0], ["rail", 76, 166, 0], ["rail", 80, 166, 0], ["rail", 84, 166, 0], ["rail", 88, 166, 0], ["rail", 92, 166, 0], ["rail", 96, 166, 0], ["rail", 100, 166, 0], ["rail", 104, 166, 0], ["rail", 108, 166, 0], ["rail", 112, 166, 0], ["rail", 116, 166, 0], ["rail", 120, 166, 0], ["rail", 124, 166, 0], ["rail", 128, 166, 0], ["rail", 132, 166, 0], ["rail", 136, 166, 0], ["rail", 140, 166, 0], ["rail", 144, 166, 0], ["rail", 148, 166, 0], ["rail", 152, 166, 0], ["rail", 156, 166, 0], ["rail", 160, 166, 0], ["rail", 164, 166, 0], ["rail", 168, 166, 0], ["wagon", 52, 166, 1], ["wagon", 112, 166, 1], ["car", 56, 44, 1], ["car", 128, 40, 1], ["car", 28, 100, 0], ["car", 148, 108, 0], ["car", 104, 112, 0], ["car", 64, 124, 1], ["car", 116, 144, 0], ["car", 44, 152, 1], ["streetlamp", 60, 40, 0], ["streetlamp", 100, 40, 0], ["streetlamp", 28, 60, 0], ["streetlamp", 148, 60, 0], ["streetlamp", 60, 72, 0], ["streetlamp", 108, 72, 0], ["streetlamp", 60, 104, 0], ["streetlamp", 108, 104, 0], ["streetlamp", 28, 128, 0], ["streetlamp", 68, 140, 0], ["streetlamp", 100, 140, 0], ["streetlamp", 148, 128, 0], ["tree", 32, 120, 0], ["tree", 84, 44, 0], ["tree", 120, 48, 0], ["tree", 56, 140, 0], ["tree", 132, 8, 0], ["tree", 32, 108, 0], ["tree", 32, 80, 0], ["tree", 112, 36, 0], ["tree", 40, 68, 0], ["tree", 160, 152, 0], ["tree", 80, 104, 0], ["tree", 84, 64, 0], ["tree", 168, 148, 0], ["tree", 32, 32, 0], ["tree", 112, 132, 0], ["tree", 60, 12, 0], ["tree", 144, 100, 0], ["tree", 12, 132, 0], ["tree", 104, 156, 0], ["tree", 92, 104, 0], ["tree", 104, 64, 0], ["tree", 68, 44, 0], ["tree", 56, 128, 0], ["tree", 52, 64, 0], ["tree", 12, 144, 0], ["tree", 164, 132, 0], ["tree", 136, 72, 0], ["tree", 32, 156, 0], ["tree", 8, 32, 0], ["tree", 136, 112, 0], ["tree", 104, 48, 0], ["tree", 112, 80, 0], ["tree", 44, 36, 0], ["tree", 84, 136, 0], ["tree", 144, 76, 0], ["tree", 68, 100, 0], ["tree", 96, 60, 0], ["tree", 44, 100, 0], ["tree", 112, 96, 0], ["tree", 60, 156, 0], ["tree", 72, 132, 0], ["tree", 32, 48, 0], ["tree", 52, 148, 0], ["tree", 160, 32, 0], ["tree", 112, 152, 0], ["tree", 132, 124, 0], ["tree", 140, 36, 0], ["tree", 92, 132, 0], ["tree", 128, 108, 0], ["tree", 8, 152, 0], ["tree", 88, 52, 0], ["tree", 140, 120, 0], ["tree", 32, 92, 0], ["tree", 144, 88, 0], ["tree", 160, 140, 0], ["tree", 20, 156, 0], ["tree", 64, 148, 0], ["tree", 92, 68, 0]],
+    canopies: [],
+    grid: [
+      '############################################',
+      '#..........................................#',
+      '#..........................................#',
+      '#..........................................#',
+      '#..........................................#',
+      '#..........................................#',
+      '#..........................................#',
+      '#..........................................#',
+      '#.......H...........................H.....H#',
+      '#................H.............H...........#',
+      '#.......................H..................#',
+      '#..........................................#',
+      '#..........................................#',
+      '#..........................................#',
+      '#.......H..................................#',
+      '#..........................................#',
+      '#..........................................#',
+      '#........................H.................#',
+      '#...................H...............H......#',
+      '#..........................................#',
+      '#..........................................#',
+      '#..........................................#',
+      '#.......H..................................#',
+      '#...............H..........................#',
+      '#..........................................#',
+      '#.........................H................#',
+      '#.....................H....................#',
+      '#...................................H......#',
+      '#..........................................#',
+      '#..........................................#',
+      '#..........................................#',
+      '#..........................................#',
+      '#.......H..................................#',
+      '#..............H.........H.................#',
+      '#..........................................#',
+      '#..........................................#',
+      '#............................H.............#',
+      '#..........................................#',
+      '#..........................................#',
+      '#..........................................#',
+      '#.............H............H............H..#',
+      '#..........................................#',
+      '#..........................................#',
+      '############################################',
+    ],
+  },
   // Battle Royale (1.59) : la ville la plus développée (192 m) : quartier résidentiel, église et cimetière, parc et étang,
   // centre-ville (mairie, place, fontaine, marché, boutiques), immeubles, école, gare, port industriel, silos, station-service
   bellevue: {
@@ -391,6 +446,66 @@ const RAW = {
       '##################################',
     ],
   },
+  // 1.94 : village blanc et bleu à flanc de falaise
+  azur: {
+    name: 'AZUR', subtitle: 'Village blanc au bord de la mer',
+    theme: { sky: '#8fcdf2', fog: '#dcebf2', fogNear: 55, fogFar: 200, wall: 'sand', floor: 'sandfloor', crate: 'crate', sun: '#fff4dc', sunInt: 2.7, hemiSky: '#dcefff', hemiGround: '#b8a888', hemiInt: 1.05, accent: '#2f8fe0', night: false },
+    grid: [
+      '##################################',
+      '##############DDDDDDD#############',
+      '########......DDDDDDD..c...#######',
+      '##AAAACAA..c..DDDDDDD......#######',
+      '##AAAAAAA#####DDDDDDD####BBBBBBB##',
+      '##AAcAAAA#######..#######BBBBBBB##',
+      '##AAAAAAA#######..#######BBcBBBB##',
+      '##AAAAAAA#######..#######BBBBBBB##',
+      '##ACAAAcA.........c.#####BBBBBBB##',
+      '##AAAAAAA................BCBBBCB##',
+      '####..########...........BBBBBBB##',
+      '####..########C.##..########..####',
+      '###..c..######..##.C########..####',
+      '###........c...................###',
+      '###...................c........###',
+      '####..########.c....########..####',
+      '####..##########..#######......###',
+      '###.....C.######..#######......###',
+      '###.......######..#######C.....###',
+      '###...c...######..#######...c..###',
+      '###..........TTTTTTTT..........###',
+      '###..........TTTTTTTT..........###',
+      '#############TTTTTTTT#############',
+      '##################################',
+    ],
+  },
+  // 1.94 : citadelle de basalte au pied d'un volcan, au crépuscule
+  braise: {
+    name: 'BRAISE', subtitle: 'Citadelle au pied du volcan',
+    theme: { sky: '#b87a94', fog: '#c89a94', fogNear: 45, fogFar: 180, wall: 'temple', floor: 'stone', crate: 'stonecrate', sun: '#ffb27a', sunInt: 2.3, hemiSky: '#dcc8d8', hemiGround: '#8a5a4a', hemiInt: 1.05, accent: '#ff5a2a', night: false },
+    grid: [
+      '####################################',
+      '##############AAAAAAAA##############',
+      '##############AAAACAAA##############',
+      '##............AAcAAAAA#######DDDDDD#',
+      '##.......c....AAAAAAAA.......DDDDDD#',
+      '##..##########AAAAAAcA...c...DDDDDD#',
+      '##..##########ACAAAAAA#######DDDDDD#',
+      '#....C##########..###########DDDDDD#',
+      '#..c..##########..###########DDDDDD#',
+      '#.....####............C......DDDDDD#',
+      '##..######..C...........c.....#..###',
+      '##.....c......##....###########..###',
+      '##............##..C.###########c.###',
+      '##..######....c...........#......###',
+      '#TTTTT####................#......###',
+      '#TTTTT#################BBBBBBBB#####',
+      '#TTTTT#####..C.########BBBBCBBB#####',
+      '#TTTTT.................BBcBBBBB#####',
+      '#TTTTT...c........c....BBBBBBBB#####',
+      '#TTTTT.................BCBBBBcB#####',
+      '#######################BBBBBBBB#####',
+      '####################################',
+    ],
+  },
   // ---------- petites cartes (Duel 1v1) ----------
   fosse: {
     name: 'FOSSE', subtitle: 'Arène de duel — ruines', small: true,
@@ -448,12 +563,32 @@ const RAW = {
       '####################',
     ],
   },
+  patio: {
+    name: 'PATIO', subtitle: 'Arène de duel — jardin andalou', small: true,
+    theme: { sky: '#f3b48c', fog: '#f4cfae', fogNear: 35, fogFar: 130, wall: 'sand', floor: 'sandfloor', crate: 'crate', sun: '#ffd9a8', sunInt: 2.6, hemiSky: '#ffe0c8', hemiGround: '#9a6048', hemiInt: 1.05, accent: '#e8557a', night: false },
+    grid: [
+      '##################',
+      '#TTT....##....c..#',
+      '#TTT.c..##..C....#',
+      '#TTT..........#..#',
+      '#....##.cc.##.#..#',
+      '#..#.#......#....#',
+      '#..#....CC....c..#',
+      '#..c....CC....#..#',
+      '#....#......#.#..#',
+      '#..#.##.cc.##....#',
+      '#..#..........DDD#',
+      '#....C..##..c.DDD#',
+      '#..c....##....DDD#',
+      '##################',
+    ],
+  },
 };
 
-export const MAP_ORDER = ['dune', 'neon', 'glacier', 'temple', 'fosse', 'cube', 'igloo'];
-export const LARGE_MAPS = ['dune', 'neon', 'glacier', 'temple'];
-export const SMALL_MAPS = ['fosse', 'cube', 'igloo'];
-export const BR_MAPS = ['ville', 'vallee', 'sapins', 'bellevue', 'valfleuri'];
+export const MAP_ORDER = ['dune', 'neon', 'glacier', 'temple', 'azur', 'braise', 'fosse', 'cube', 'igloo', 'patio'];
+export const LARGE_MAPS = ['dune', 'neon', 'glacier', 'temple', 'azur', 'braise'];
+export const SMALL_MAPS = ['fosse', 'cube', 'igloo', 'patio'];
+export const BR_MAPS = ['hauteneige', 'ville', 'vallee', 'sapins', 'bellevue', 'valfleuri'];
 export const mapsForMode = mode => mode === 'br' || mode === 'br2' || mode === 'br4' ? BR_MAPS : mode === 'duel' ? SMALL_MAPS : mode === 'assault' ? LARGE_MAPS : MAP_ORDER;
 export const MAP_INFO = Object.fromEntries([...MAP_ORDER, ...BR_MAPS].map(id => [id, { id, name: RAW[id].name, subtitle: RAW[id].subtitle, theme: RAW[id].theme, small: !!RAW[id].small }]));
 
@@ -473,7 +608,7 @@ export const PROP_SIZE = { ...FURNITURE_SIZE, // largeur (x), profondeur (z), ha
   pew: [2.6, 0.6, 0.95], altar: [2, 1, 1.1], schooldesk: [1.1, 0.6, 0.75], blackboard: [3, 0.12, 1.3, 1], tractor: [1.9, 3.3, 2.4], hay: [1.2, 1.2, 1.0], cafetable: [0.8, 0.8, 0.75], fountain: [3.4, 3.4, 1.1],
   silo: [4.2, 4.2, 11], well: [1.6, 1.6, 1.1], wheat: [7.6, 7.6, 0.9, 1], fence: [4, 0.15, 1.1, 1], rail: [4, 2.2, 0.2, 1], wagon: [3, 12, 3.6], gazebo: [6, 6, 3.4, 1], streetlamp: [0.3, 0.3, 5], goal: [7.3, 1.8, 2.4, 1],
   // 1.91 : abris des grandes pelouses
-  rock: [2.2, 1.8, 1.5], boulder: [2.6, 2.3, 2.4], log: [3.2, 0.85, 0.85], muret: [3.6, 0.6, 1.15],
+  snowman: [1.2, 1.2, 1.9], rock: [2.2, 1.8, 1.5], boulder: [2.6, 2.3, 2.4], log: [3.2, 0.85, 0.85], muret: [3.6, 0.6, 1.15],
   pond: [9, 6, 0.06, 1], stall: [2.8, 1.6, 2.4], tomb: [0.9, 2, 0.9], bush: [1.4, 1.4, 1.1], crane: [3, 3, 14],
 };
 export { BUILDINGS }; // 1.92 : plans intérieurs dans interiors.js
@@ -598,7 +733,7 @@ function settleProps(out, bx, bz, sw, sh) {
   for (const e of extraBlocked) out.edges.push(e);
 }
 // 1.91 : abris placés dans les zones trop vides des cartes Battle Royale. Tirage fixe : même résultat sur le serveur et chez chaque joueur.
-const COVER = { valfleuri: ['muret', 'rock', 'hedge', 'log', 'rock'], vallee: ['hay', 'muret', 'rock', 'log', 'hay'], sapins: ['boulder', 'log', 'rock', 'boulder', 'rock'], bellevue: ['muret', 'rock', 'hedge', 'muret', 'boulder'], ville: ['muret', 'hedge', 'rock', 'muret', 'log'] };
+const COVER = { hauteneige: ['boulder', 'log', 'rock', 'muret', 'boulder'], valfleuri: ['muret', 'rock', 'hedge', 'log', 'rock'], vallee: ['hay', 'muret', 'rock', 'log', 'hay'], sapins: ['boulder', 'log', 'rock', 'boulder', 'rock'], bellevue: ['muret', 'rock', 'hedge', 'muret', 'boulder'], ville: ['muret', 'hedge', 'rock', 'muret', 'log'] };
 function coverHash(a, b, s) { let h = (a * 374761393 + b * 668265263 + s * 1442695041) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return (h ^ (h >>> 16)) >>> 0; }
 export function placeCover(id, w, h, ch, st, chests, disp, max = 46) {
   const types = COVER[id]; if (!types) return []; const seed = id.length * 31 + id.charCodeAt(0), cells = [], out = [];

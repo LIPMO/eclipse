@@ -1,7 +1,7 @@
 // Logique de partie autoritaire côté serveur
 import { brTeamSize, WEAPONS, AGENTS, ROUND, FFA, DUEL, PLAYER, MOVE, TICK_RATE, ARMOR, REWARDS, sideOf, AGENT_ORDER, isFfa, isLastStand, BR, GUN_LADDER, KIT, WEAPON_RULES, cleanCustomOpts, SNAP_EVERY, STATS_EVERY, KNIFE_THROW, lossBonus, knifePower, TIMEOUT, reloadTime, partialShells, FALL, BASH } from '../shared/data.js';
 import { parseMap, CELL } from '../shared/maps.js';
-import { raycastT, indexBoxes, boxesNear, raycastBoxes, rayAABB, raySphere, hitboxes, norm, groundHeight, depenetrate } from '../shared/physics.js';
+import { raycastT, withBoxes, boxNormal, flyNade, throwState, THROW, boxesNear, raycastBoxes, rayAABB, raySphere, hitboxes, norm, groundHeight, depenetrate } from '../shared/physics.js';
 import { BotBrain } from './bot.js';
 import { WEAPON_UNLOCK } from '../shared/progress.js';
 // retard de la retransmission pour les amis spectateurs (ms)
@@ -12,14 +12,7 @@ const MOVE_LAG = 2;
 const r2 = v => Math.round(v * 100) / 100;
 const r3 = v => Math.round(v * 1000) / 1000;
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
-// normale de la face d'une boîte la plus proche d'un point (rebond des grenades)
-function boxNormal(pt, b) {
-  if (!b || !b.min) return [0, 1, 0]; // sol de la carte
-  const d = [[pt[0] - b.min[0], [-1, 0, 0]], [b.max[0] - pt[0], [1, 0, 0]], [pt[1] - b.min[1], [0, -1, 0]], [b.max[1] - pt[1], [0, 1, 0]], [pt[2] - b.min[2], [0, 0, -1]], [b.max[2] - pt[2], [0, 0, 1]]];
-  let best = d[0];
-  for (const x of d) if (Math.abs(x[0]) < Math.abs(best[0])) best = x;
-  return best[1];
-}
+const REWIND_MAX = 0.35; // compensation du délai : retour en arrière maximal (s)
 const finite = v => typeof v === 'number' && Number.isFinite(v);
 // distance de sortie d'un rayon qui traverse une boîte (méthode des « tranches »)
 function rayExit(o, d, min, max) {
@@ -202,7 +195,7 @@ export class Match {
   eye(p) { return [p.pos[0], p.pos[1] + (p.crouch ? PLAYER.eyeCrouch : PLAYER.eye), p.pos[2]]; }
 
   allBoxes() {
-    if (!this.wallBoxesCache) this.wallBoxesCache = indexBoxes(this.map.boxes.concat(this.walls)); // 1.60 : grille spatiale
+    if (!this.wallBoxesCache) this.wallBoxesCache = this.walls.length ? withBoxes(this.map.boxes, this.walls) : this.map.boxes; // 1.94 : la grille de la carte n'est plus refaite à chaque mur
     return this.wallBoxesCache;
   }
 
@@ -303,7 +296,7 @@ export class Match {
     // le client continue d'envoyer son ancienne position tant qu'il n'a pas reçu la téléportation
     p.tpGrace = this.time + 1.5; p.tpPos = p.pos.slice();
     p.lastValid = { pos: p.pos.slice(), t: this.time };
-    p.fallTop = null;
+    p.fallTop = null; p.trk = null;
     this.send(p, { type: 'teleport', p: p.pos, y: yaw });
   }
 
@@ -624,8 +617,7 @@ export class Match {
     const dir = Array.isArray(d) && d.length === 3 && d.every(Number.isFinite) ? norm(d) : [-Math.sin(p.yaw), 0, -Math.cos(p.yaw)];
     p.pots.nade--; p.nadeT = this.time;
     const eye = this.eye(p);
-    this.projectiles.push({ id: this.nextId++, kind: 'frag', owner: p.id, team: p.team, pos: [eye[0] + dir[0] * 0.6, eye[1] + dir[1] * 0.6 - 0.1, eye[2] + dir[2] * 0.6],
-      vel: [dir[0] * 17, dir[1] * 17 + 3.2, dir[2] * 17], fuse: this.time + 2, stopped: false });
+    this.projectiles.push({ id: this.nextId++, owner: p.id, team: p.team, ...throwState(eye, dir, 'frag'), fuse: this.time + THROW.frag[2] });
   }
   useDispenser(p, i) {
     const d = this.dispensers?.[i];
@@ -1142,6 +1134,23 @@ export class Match {
     if (rows.length) this.send(p, { type: 'dmgReport', rows: rows.sort((a, b) => b.dealt + b.recv - a.dealt - a.recv).slice(0, 8) });
   }
 
+  // 1.94 : compensation du délai. Un joueur voit les autres là où ils étaient un court instant plus tôt (temps du réseau et de
+  // l'affichage). Son message de tir dit quel instant il voyait ; on compare le tir à la position des cibles à cet instant,
+  // jamais plus loin que ce que permet son ping, et jamais au-delà de REWIND_MAX.
+  seenTime(p, vt) {
+    if (p.isBot || !finite(vt)) return 0;
+    const t = vt / 1000, max = Math.min(REWIND_MAX, (p.ping || 60) / 1000 + 0.19);
+    return t >= this.time ? 0 : Math.max(t, this.time - max);
+  }
+  rewind(q, t) {
+    const h = q.trk; if (!h?.length || t >= h[h.length - 1][0]) return [q.pos, q.crouch];
+    let i = h.length - 1; while (i > 0 && h[i - 1][0] > t) i--;
+    if (i === 0) return [h[0][1], h[0][2]];
+    const a = h[i - 1], b = h[i], k = (t - a[0]) / Math.max(1e-3, b[0] - a[0]);
+    if (Math.hypot(b[1][0] - a[1][0], b[1][2] - a[1][2]) > 4) return [b[1], b[2]]; // téléportation : on n'invente pas de position entre les deux
+    return [a[1].map((v, j) => v + (b[1][j] - v) * k), b[2]];
+  }
+
   handleShoot(p, msg) {
     if (p.drinkEnd > this.time || p.inBus || p.downed) return; // en train de boire, dans le dirigeable, ou à terre
     if (!p.alive || this.phase === 'buy' || this.phase === 'over' || this.phase === 'warmup') return;
@@ -1172,7 +1181,8 @@ export class Match {
     const dirs = (Array.isArray(msg.d) ? msg.d : []).slice(0, d.pellets || 1)
       .filter(v => Array.isArray(v) && v.length === 3 && v.every(finite)).map(norm);
     if (!dirs.length) return;
-    const boxes = this.allBoxes();
+    const boxes = this.allBoxes(), seen = this.seenTime(p, msg.vt), past = new Map();
+    const at = q => { let r = past.get(q); if (!r) past.set(q, r = seen ? this.rewind(q, seen) : [q.pos, q.crouch]); return r; };
     const ends = [];
     const range = d.type === 'melee' ? d.range : 400;
     const dmgAcc = new Map();
@@ -1182,8 +1192,9 @@ export class Match {
       const findTarget = (from, to) => {
         for (const q of this.players.values()) {
           if (!q.alive || q === p || (!this.isEnemy(p, q) && !this.opts.friendlyFire)) continue;
-          if (Math.hypot(q.pos[0] - origin[0], q.pos[2] - origin[2]) > to + 2) continue;
-          for (const hb of hitboxes(q.pos, q.crouch)) {
+          const [qp, qc] = at(q);
+          if (Math.hypot(qp[0] - origin[0], qp[2] - origin[2]) > to + 2) continue;
+          for (const hb of hitboxes(qp, qc)) {
             const t = rayAABB(origin, dir, hb.min, hb.max);
             if (t > from && t < to && t < (target ? bestT : Infinity)) { bestT = t; target = q; zone = hb.zone; }
           }
@@ -1474,15 +1485,11 @@ export class Match {
       pt[1] = groundHeight(pt[0], pt[2], pt[1], this.map.boxes);
       return pt;
     };
-    const throwProj = (kind, speed, up, fuse) => {
-      this.projectiles.push({ id: this.nextId++, kind, owner: p.id, team: p.team, shock,
-        pos: [eye[0] + dir[0] * 0.6, eye[1] + dir[1] * 0.6 - 0.1, eye[2] + dir[2] * 0.6],
-        vel: [dir[0] * speed, dir[1] * speed + up, dir[2] * speed], fuse: T + fuse, stopped: false });
-    };
+    const throwProj = kind => this.projectiles.push({ id: this.nextId++, owner: p.id, team: p.team, shock, ...throwState(eye, dir, kind), fuse: T + THROW[kind][2] });
     switch (ab.type) {
-      case 'smoke': throwProj('smoke', 17, 3, 2.2); break;
-      case 'molotov': throwProj('molotov', 15, 3.5, 2.5); break;
-      case 'flash': throwProj('flash', 20, 2, 0.7); break;
+      case 'smoke': throwProj('smoke'); break;
+      case 'molotov': throwProj('molotov'); break;
+      case 'flash': throwProj('flash'); break;
       case 'heal': p.healEnd = T + 3; p.healRate = 20; break;
       case 'shield': p.armor = Math.max(p.armor, 50); break;
       case 'invis': p.invisEnd = T + 4; break;
@@ -1508,7 +1515,7 @@ export class Match {
       case 'overdrive': p.buffEnd = T + 10; p.buffSpeed = 1.25; p.rateMul = 1.3; p.hp = 100; break;
       case 'phantom': p.buffEnd = T + 10; p.buffSpeed = 1.15; p.rateMul = 1; p.invisEnd = T + 10; break;
       case 'haste': p.hasteEnd = T + 4; break;
-      case 'cryo': throwProj('cryo', 17, 3, 2.2); break;
+      case 'cryo': throwProj('cryo'); break;
       case 'blizzard': {
         const pt = aimPoint(45);
         this.fires.push({ id: this.nextId++, pos: pt, r: 8, end: T + 8, dps: 12, slow: true, owner: p.id, kind: 'frost' });
@@ -1540,7 +1547,8 @@ export class Match {
         this.traps ||= [];
         const mine = this.traps.filter(x => x.owner === p.id);
         if (mine.length >= 2) { this.traps = this.traps.filter(x => x !== mine[0]); this.broadcast({ type: 'trapGone', id: mine[0].id }); }
-        const tr = { id: this.nextId++, owner: p.id, team: p.team, pos: [p.pos[0] + dir[0] * 0.8, p.pos[1], p.pos[2] + dir[2] * 0.8], armAt: T + 1 };
+        const flat = norm([dir[0], 0, dir[2]]), wr = raycastBoxes([p.pos[0], p.pos[1] + 0.5, p.pos[2]], flat, 1.3, this.allBoxes()), td = Math.max(0, Math.min(0.8, wr.t - 0.45)); // 1.94 : jamais dans un mur, toujours posé sur le sol
+        const tx = p.pos[0] + flat[0] * td, tz = p.pos[2] + flat[2] * td, tr = { id: this.nextId++, owner: p.id, team: p.team, pos: [tx, groundHeight(tx, tz, p.pos[1] + 0.4, this.map.boxes), tz], armAt: T + 1 };
         this.traps.push(tr);
         for (const q of this.players.values()) if (!q.isBot && !this.isEnemy(p, q)) this.send(q, { type: 'trap', id: tr.id, p: tr.pos.map(r2) });
         break;
@@ -1565,7 +1573,7 @@ export class Match {
         break;
       }
     }
-    this.broadcast({ type: 'ability', i: p.id, k: ab.type, p: p.pos.map(r2) });
+    this.broadcast({ type: 'ability', i: p.id, k: ab.type, p: p.pos.map(r2), ...(ab.type === 'grapple' || ab.type === 'dash' || ab.type === 'blink' ? { d: dir.map(r2) } : {}) });
   }
 
   tickTraps(T) {
@@ -1583,14 +1591,6 @@ export class Match {
     }
   }
   // rebond (1.28) : la vitesse repart en miroir de la surface touchée, amortie ; au sol, la grenade roule puis s'arrête
-  bounceProjectile(pr, n) {
-    const dot = pr.vel[0] * n[0] + pr.vel[1] * n[1] + pr.vel[2] * n[2];
-    if (dot >= 0) return;
-    pr.vel = pr.vel.map((v, i) => (v - 2 * dot * n[i]) * 0.45);
-    if (n[1] > 0.5) { pr.vel[0] *= 0.7; pr.vel[2] *= 0.7; if (Math.hypot(...pr.vel) < 1.2) { pr.stopped = true; pr.vel = [0, 0, 0]; } }
-    pr.bounces = (pr.bounces || 0) + 1;
-    if (pr.bounces === 1 || pr.bounces % 3 === 0) this.broadcast({ type: 'bounce', p: pr.pos.map(r2) });
-  }
   deployProjectile(pr) {
     const T = this.time;
     const g = groundHeight(pr.pos[0], pr.pos[2], pr.pos[1] + 0.3, this.map.boxes);
@@ -1679,28 +1679,9 @@ export class Match {
     const boxes = this.allBoxes();
     for (const pr of this.projectiles) {
       if (pr.kind === 'knife') { this.tickKnife(pr, dt, boxes); continue; }
-      if (!pr.stopped) {
-        pr.vel[1] -= 18 * dt;
-        const step = pr.vel.map(v => v * dt);
-        const len = Math.hypot(...step);
-        if (len > 0) {
-          const dir = step.map(v => v / len);
-          const r = raycastBoxes(pr.pos, dir, len, boxes);
-          if (r.t < len) {
-            const t = Math.max(0, r.t - 0.08);
-            pr.pos = pr.pos.map((v, i) => v + dir[i] * t);
-            const n = boxNormal(pr.pos, r.box);
-            if (pr.kind === 'molotov' && n[1] > 0.5) { pr.done = true; this.deployProjectile(pr); continue; }
-            this.bounceProjectile(pr, n);
-          } else pr.pos = pr.pos.map((v, i) => v + step[i]);
-          // sol de la carte
-          if (pr.pos[1] <= 0.06 && pr.vel[1] < 0) {
-            pr.pos[1] = 0.06;
-            if (pr.kind === 'molotov') { pr.done = true; this.deployProjectile(pr); continue; }
-            this.bounceProjectile(pr, [0, 1, 0]);
-          }
-        }
-      }
+      const ev = flyNade(pr, dt, boxes);
+      if (ev === 'land') { pr.done = true; this.deployProjectile(pr); continue; }
+      if (ev === 'bounce') { pr.bounces = (pr.bounces || 0) + 1; if (pr.bounces === 1 || pr.bounces % 3 === 0) this.broadcast({ type: 'bounce', p: pr.pos.map(r2) }); }
       if (T >= pr.fuse) { pr.done = true; this.deployProjectile(pr); }
     }
     this.projectiles = this.projectiles.filter(p => !p.done);
@@ -1901,6 +1882,7 @@ export class Match {
 
   sendSnapshots() {
     const T = this.time;
+    for (const p of this.players.values()) { if (!p.alive) { p.trk = null; continue; } (p.trk ||= []).push([T, p.pos.slice(), p.crouch]); if (p.trk.length > 14) p.trk.shift(); } // 1.94 : positions envoyées, pour la compensation du délai
     // vitesse sur ~0,1 s (bruit de pas) : indépendante de la fréquence des snapshots
     for (const p of this.players.values()) {
       if (p.snapT == null || T - p.snapT >= 0.099) {
@@ -1931,7 +1913,7 @@ export class Match {
     const common = {
       // st : temps de simulation (ms), régulier à 33,3 ms près (1.69)
       t: Date.now(), st: Math.round(this.time * 1000), ph: this.phase, tm: Math.max(0, r2(this.phaseEnd - T)), rd: this.round, hf: this.half, sc: this.score,
-      proj: this.projectiles.map(p => ({ i: p.id, k: p.kind, p: p.pos.map(r2), ...(p.kind === 'knife' ? { s: p.stopped ? 1 : 0, o: p.owner, d: p.dir.map(r2) } : {}) })),
+      proj: this.projectiles.map(p => ({ i: p.id, k: p.kind, p: p.pos.map(r2), o: p.owner, ...(p.stopped ? { s: 1 } : {}), ...(p.kind === 'knife' ? { d: p.dir.map(r2) } : {}) })),
       smokes: this.smokes.map(s => ({ i: s.id, p: s.pos.map(r2), r: s.r, u: r2(s.end - T) })),
       fires: this.fires.map(f => ({ i: f.id, p: f.pos.map(r2), r: f.r, k: f.kind, u: r2(f.end - T) })),
       walls: this.walls.map(w => ({ i: w.wallId, min: w.min.map(r2), max: w.max.map(r2), hp: w.hp })),

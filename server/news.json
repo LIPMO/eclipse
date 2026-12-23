@@ -1,5 +1,23 @@
 [
   {
+    "version": "1.94.0",
+    "date": "2026-12-23",
+    "title": "Quatre nouvelles cartes, bombes refaites et 90 émotes",
+    "items": [
+      "Nouvelle carte AZUR (Assaut, Mêlée, Gun Game) : un village blanc et bleu au bord de la mer.",
+      "Nouvelle carte BRAISE (Assaut, Mêlée, Gun Game) : une citadelle au pied d'un volcan, avec des coulées de lave.",
+      "Nouvelle carte PATIO (Duel) : une petite arène aux murs colorés, au soleil couchant.",
+      "Nouvelle carte HAUTE-NEIGE (Battle Royale) : un village de montagne sous la neige, avec son lac gelé, ses chalets, son école et sa gare.",
+      "Grenades, fumées, feu, givre, pièges et murs de glace : effets refaits, plus beaux, et sans gros ralentissement quand on les utilise.",
+      "Ta grenade part tout de suite quand tu la lances, sans attendre le serveur.",
+      "Tirs plus justes : le serveur tient compte de ta connexion quand tu vises un ennemi qui bouge.",
+      "Les mouvements des autres joueurs s'affichent avec le moins de retard possible selon ta connexion.",
+      "Les 90 émotes sont refaites une par une, avec des accessoires : guitare, haltères, trophée, ballon, gâteau…",
+      "L'écran ne tremble plus pour une explosion à l'autre bout de la carte.",
+      "Les pièges se posent bien au sol, jamais dans un mur."
+    ]
+  },
+  {
     "version": "1.93.0",
     "date": "2026-12-23",
     "title": "Plus rapide, plus fluide",

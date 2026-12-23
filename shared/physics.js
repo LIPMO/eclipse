@@ -25,6 +25,12 @@ export function indexBoxes(boxes) {
   Object.defineProperty(boxes, '_grid', { value: { x0, z0, nx, nz, cells, n: boxes.length, stamp: new Uint32Array(boxes.length), q: 0 }, configurable: true, writable: true, enumerable: false });
   return boxes;
 }
+// 1.94 : ajoute quelques boîtes mobiles (murs de glace) à une carte déjà indexée, sans refaire la grille : elles sont testées à part
+export function withBoxes(base, extra) {
+  const all = base.concat(extra), g = gridOf(base);
+  if (g) Object.defineProperty(all, '_grid', { value: { ...g, n: all.length, fixed: base.length, stamp: new Uint32Array(all.length), q: 0 }, configurable: true, writable: true, enumerable: false });
+  return all;
+}
 function gridOf(boxes) { const g = boxes && boxes._grid; return g && g.n === boxes.length ? g : null; }
 function nextStamp(g) { if (++g.q > 4e9) { g.stamp.fill(0); g.q = 1; } return g.q; }
 // boîtes pouvant toucher la zone [x0..x1] × [z0..z1], dans l'ordre d'origine
@@ -32,11 +38,12 @@ export function boxesNear(boxes, x0, z0, x1, z1) {
   const g = gridOf(boxes); if (!g) return boxes;
   const i0 = Math.max(0, Math.floor((x0 - g.x0) / GRID)), i1 = Math.min(g.nx - 1, Math.floor((x1 - g.x0) / GRID));
   const j0 = Math.max(0, Math.floor((z0 - g.z0) / GRID)), j1 = Math.min(g.nz - 1, Math.floor((z1 - g.z0) / GRID));
-  if (!(i1 >= i0 && j1 >= j0)) return [];
+  if (!(i1 >= i0 && j1 >= j0)) return g.fixed === undefined ? [] : boxes.slice(g.fixed);
   if ((i1 - i0 + 1) * (j1 - j0 + 1) * 3 > g.nx * g.nz) return boxes;
   const q = nextStamp(g), ks = [];
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) for (const k of g.cells[j * g.nx + i]) if (g.stamp[k] !== q) { g.stamp[k] = q; ks.push(k); }
   ks.sort((a, b) => a - b);
+  if (g.fixed !== undefined) for (let k = g.fixed; k < g.n; k++) ks.push(k);
   return ks.map(k => boxes[k]);
 }
 
@@ -155,6 +162,7 @@ export function raycastT(o, d, maxT, boxes) {
       if (t < best) { best = t; hit = b; }
     }
   }
+  if (g && g.fixed !== undefined) for (let k = g.fixed; k < g.n; k++) { const b = boxes[k], t = rayAABB(o, d, b.min, b.max); if (t < best) { best = t; hit = b; } }
   if (d[1] < 0) { const t = -o[1] / d[1]; if (t >= 0 && t < best) { best = t; hit = FLOOR_HIT; } }
   castHit = hit;
   return best;
@@ -164,6 +172,43 @@ const FLOOR_HIT = Object.freeze({ kind: 'floor' });
 export function raycastBoxes(o, d, maxT, boxes) {
   const best = raycastT(o, d, maxT, boxes), hit = castHit;
   return { t: best, box: hit === FLOOR_HIT ? { kind: 'floor' } : hit };
+}
+
+// 1.94 : vol d'une grenade, partagé : le joueur voit sa grenade partir tout de suite, le serveur calcule la même trajectoire
+export function boxNormal(pt, b) {
+  if (!b || !b.min) return [0, 1, 0]; // sol de la carte
+  const d = [[pt[0] - b.min[0], [-1, 0, 0]], [b.max[0] - pt[0], [1, 0, 0]], [pt[1] - b.min[1], [0, -1, 0]], [b.max[1] - pt[1], [0, 1, 0]], [pt[2] - b.min[2], [0, 0, -1]], [b.max[2] - pt[2], [0, 0, 1]]];
+  let best = d[0];
+  for (const x of d) if (Math.abs(x[0]) < Math.abs(best[0])) best = x;
+  return best[1];
+}
+export const THROW = { smoke: [17, 3, 2.2], molotov: [15, 3.5, 2.5], flash: [20, 2, 0.7], cryo: [17, 3, 2.2], frag: [17, 3.2, 2] }; // vitesse, élan vers le haut, mèche (s)
+export function throwState(eye, dir, kind) {
+  const [v, up] = THROW[kind];
+  return { kind, pos: [eye[0] + dir[0] * 0.6, eye[1] + dir[1] * 0.6 - 0.1, eye[2] + dir[2] * 0.6], vel: [dir[0] * v, dir[1] * v + up, dir[2] * v], stopped: false };
+}
+// avance d'un pas ; rend 'land' quand un cocktail touche le sol, 'bounce' à chaque rebond, sinon null
+export function flyNade(pr, dt, boxes) {
+  if (pr.stopped) return null;
+  const bounce = n => {
+    const dot = pr.vel[0] * n[0] + pr.vel[1] * n[1] + pr.vel[2] * n[2];
+    if (dot >= 0) return null;
+    pr.vel = pr.vel.map((v, i) => (v - 2 * dot * n[i]) * 0.45);
+    if (n[1] > 0.5) { pr.vel[0] *= 0.7; pr.vel[2] *= 0.7; if (Math.hypot(...pr.vel) < 1.2) { pr.stopped = true; pr.vel = [0, 0, 0]; } }
+    return 'bounce';
+  };
+  let ev = null; pr.vel[1] -= 18 * dt;
+  const step = pr.vel.map(v => v * dt), len = Math.hypot(...step);
+  if (!(len > 0)) return null;
+  const dir = step.map(v => v / len), r = raycastBoxes(pr.pos, dir, len, boxes);
+  if (r.t < len) {
+    const t = Math.max(0, r.t - 0.08); pr.pos = pr.pos.map((v, i) => v + dir[i] * t);
+    const n = boxNormal(pr.pos, r.box);
+    if (pr.kind === 'molotov' && n[1] > 0.5) return 'land';
+    ev = bounce(n);
+  } else pr.pos = pr.pos.map((v, i) => v + step[i]);
+  if (pr.pos[1] <= 0.06 && pr.vel[1] < 0) { pr.pos[1] = 0.06; if (pr.kind === 'molotov') return 'land'; ev = bounce([0, 1, 0]) || ev; }
+  return ev;
 }
 
 export function raySphere(o, d, c, r) {

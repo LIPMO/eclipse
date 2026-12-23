@@ -69,16 +69,21 @@ export function buildDecor(S, m, { quality = 'medium', softTex = null } = {}) {
   const garland = (l, y0, c) => { const N = 9; for (let k = 0; k < N; k++) { const at = u => { const x = (u - 0.5) * CELL; return [l.ax === 'x' ? l.x + x : l.x, y0 - (1 - (2 * u - 1) ** 2) * 0.5, l.ax === 'x' ? l.z : l.z + x]; }, a = at(k / N), b = at((k + 1) / N), L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), g = new THREE.BoxGeometry(L, 0.025, 0.025); g.rotateZ(Math.atan2(b[1] - a[1], CELL / N)); if (l.ax !== 'x') g.rotateY(-Math.PI / 2); g.translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2); B.solid.push(col(g, '#3a2e2a')); if (k) { const s = new THREE.OctahedronGeometry(0.075, 1); s.translate(a[0], a[1] - 0.11, a[2]); B.glow.push(col(s, c)); } } };
   // ===== carte par carte =====
   const id = m.id;
-  if (id === 'dune') {
+  if (id === 'dune' || id === 'azur' || id === 'patio') {
     // voiles d'ombrage tendues au-dessus des ruelles et guirlandes d'ampoules
-    const CL = [['#f6ead2', '#d9643c'], ['#f6ead2', '#1f8f96'], ['#fff6e2', '#e0a03c'], ['#f6ead2', '#3f74b0']], cg = [];
+    const CL = id === 'azur' ? [['#ffffff', '#2a7fd0'], ['#ffffff', '#5ab4e8'], ['#ffffff', '#e8b53a']] : id === 'patio' ? [['#fff3e0', '#e8557a'], ['#fff3e0', '#2f9a8a'], ['#fff3e0', '#e0a03c']] : [['#f6ead2', '#d9643c'], ['#f6ead2', '#1f8f96'], ['#fff6e2', '#e0a03c'], ['#f6ead2', '#3f74b0']], cg = [];
     lanes.filter((_, k) => k % 2 === 0).slice(0, 18).forEach((l, n) => { const c = CL[n % CL.length], y0 = 5.7 + (n % 3) * 0.45, L = CELL, Wd = 2.9, N = 8, Q = 6;
       for (let a = 0; a < N; a++) for (let b = 0; b < Q; b++) { const P = (u, v) => { const x = (u / N - 0.5) * L, z = (v / Q - 0.5) * Wd, y = y0 - (1 - (2 * u / N - 1) ** 2) * 0.55 - Math.sin(v / Q * Math.PI) * 0.12 + (v / Q - 0.5) * 0.5 * (n % 2 ? 1 : -1); return l.ax === 'x' ? [l.x + x, y, l.z + z] : [l.x + z, y, l.z + x]; }; const q = [P(a, b), P(a + 1, b), P(a + 1, b + 1), P(a, b + 1)], g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([...q[0], ...q[1], ...q[2], ...q[0], ...q[2], ...q[3]], 3)); g.computeVertexNormals(); cg.push(col(g, c[b % 2])); } });
     if (cg.length) { const ms = new THREE.Mesh(mergeGeometries(cg), new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.95, emissive: '#3a2a1a', emissiveIntensity: 0.35 })); ms.castShadow = ms.receiveShadow = true; ms.userData.noAO = true; S.add(ms); }
     lanes.filter((_, k) => k % 2 === 1).slice(0, 16).forEach(l => garland(l, 5.1, '#ffd48a'));
+    if (id === 'dune') {
     const t = wallTops.find(w => w.edge && w.i === Math.floor(m.w / 2)) || wallTops[0];
     for (let k = 0; k < 8; k++) { const s = 1.4 - k * 0.15; for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) B.solid.push(box(0.09, 1.6, 0.09, t.x + dx * s / 2, WALL_H + 2 + k * 1.6, t.z + dz * s / 2, '#e8e4da')); B.solid.push(box(s, 0.07, s, t.x, WALL_H + 1.3 + k * 1.6, t.z, k % 2 ? '#d9533a' : '#e8e4da')); }
     const light = new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 6), new THREE.MeshBasicMaterial({ color: '#ff3b2a', toneMapped: false })); light.position.set(t.x, WALL_H + 14.4, t.z); S.add(light); anim.push(T => { light.visible = Math.floor(T * 1.2) % 2 === 0; });
+    }
+  }
+  if (id === 'braise') { // coulées de lave au pied des murs et dans les fissures, braseros sur les murs
+    faces.forEach((f, k) => { const r = (f.i * 7 + f.j * 13 + k) % 5; if (r < 2) { const c = r ? '#ff5a1e' : '#ff8a2a'; B.glow.push(onFace(f, CELL * 0.96, 0.07, 0.05, 0, 0.05, 0.03, c)); for (let q = 0; q < 3; q++) B.glow.push(onFace(f, 0.045 + q * 0.01, 0.5 + ((f.i + q * 3) % 4) * 0.42, 0.03, (q - 1) * 1.1 + ((f.j * 3 + q) % 5) * 0.12, 0.3 + ((f.i + q * 3) % 4) * 0.21, 0.015, c)); } });
   }
   if (id === 'neon' || id === 'cube') {
     const NEON = ['#ff2fd0', '#19e3ff', '#fff200', '#ff6a3d', '#7cff6b', '#b26bff'];
@@ -111,7 +116,7 @@ export function buildDecor(S, m, { quality = 'medium', softTex = null } = {}) {
       anim.push((T, game) => { const sc0 = game?.snap?.sc, txt = sc0 ? `${sc0.atk ?? sc0[0] ?? 0}  —  ${sc0.def ?? sc0[1] ?? 0}` : 'ECLIPSE'; const key = txt + Math.floor(T * 2); if (key === last) return; last = key; const g = sc.getContext('2d'); g.fillStyle = '#07050f'; g.fillRect(0, 0, 512, 256); g.strokeStyle = NEON[Math.floor(T * 2) % 2]; g.lineWidth = 8; g.strokeRect(8, 8, 496, 240); g.font = 'bold 110px Chakra Petch, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffffff'; g.shadowColor = '#19e3ff'; g.shadowBlur = 30; g.fillText(txt, 256, 120); g.shadowBlur = 0; g.font = 'bold 30px Chakra Petch'; g.fillStyle = '#ff2fd0'; g.fillText('CUBE · DUEL', 256, 210); st.needsUpdate = true; });
     }
   }
-  if (id === 'glacier' || id === 'igloo') {
+  if (id === 'glacier' || id === 'igloo' || id === 'hauteneige') {
     // aurore boréale
     if (hi) {
       const tex = canvasTex(512, 128, (g, w, h) => { const gr = g.createLinearGradient(0, h, 0, 0); gr.addColorStop(0, 'rgba(60,255,170,.0)'); gr.addColorStop(0.25, 'rgba(60,255,170,.55)'); gr.addColorStop(0.7, 'rgba(120,120,255,.25)'); gr.addColorStop(1, 'rgba(180,90,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
