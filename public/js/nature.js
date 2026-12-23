@@ -119,8 +119,9 @@ export function buildChests(S, list) {
   const lidG = mergeGeometries([bx(1.1, 0.05, 0.7, 0, 0.02, 0.35, dark), arc(1.08, 1, wood), arc(0.1, 1.05, iron, -0.42), arc(0.1, 1.05, iron, 0.42)]);
   const glowG = mergeGeometries([new THREE.BoxGeometry(1.13, 0.035, 0.73).translate(0, 0.0, 0.35), new THREE.BoxGeometry(0.09, 0.09, 0.03).translate(0, -0.12, 0.725)]);
   const std = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.15 }), B = inst(S, base, std, n), L = inst(S, lidG, std, n), K = inst(S, glowG, new THREE.MeshBasicMaterial({ toneMapped: false }), n), halo = halos(S, list, 0.7, 2.6, '#ffc95c'), M = new THREE.Matrix4(), on = new THREE.Color('#ffcf5a'), off = new THREE.Color('#6a4a1c');
-  const lid = (i, open) => { M.makeRotationX(open ? -1.9 : 0).setPosition(list[i][0], 0.52, list[i][1] - 0.35); L.setMatrixAt(i, M); K.setMatrixAt(i, M); K.setColorAt(i, open ? off : on); L.instanceMatrix.needsUpdate = K.instanceMatrix.needsUpdate = true; K.instanceColor.needsUpdate = true; halo(i, !open); };
-  return list.map(([x, z], i) => { B.setMatrixAt(i, M.makeTranslation(x, 0, z)); lid(i, false); return { position: new THREE.Vector3(x, 0, z), userData: { open: false }, open() { this.userData.open = true; lid(i, true); } }; });
+  const lid = (i, open) => { { const a = -(list[i][2] || 0) * Math.PI / 2; M.makeRotationY(a).multiply(new THREE.Matrix4().makeRotationX(open ? -1.9 : 0).setPosition(0, 0.52, -0.35)); M.elements[12] += list[i][0]; M.elements[14] += list[i][1]; } // 1.92 : le coffre s'ouvre vers la pièce
+    L.setMatrixAt(i, M); K.setMatrixAt(i, M); K.setColorAt(i, open ? off : on); L.instanceMatrix.needsUpdate = K.instanceMatrix.needsUpdate = true; K.instanceColor.needsUpdate = true; halo(i, !open); };
+  return list.map(([x, z, r], i) => { B.setMatrixAt(i, M.makeRotationY(-(r || 0) * Math.PI / 2).setPosition(x, 0, z)); lid(i, false); return { position: new THREE.Vector3(x, 0, z), userData: { open: false }, open() { this.userData.open = true; lid(i, true); } }; });
 }
 export function buildDispensers(S, list) {
   const n = list.length; if (!n) return []; const W = '#eef2f6', G = '#2f3b4a', T = '#1fae86';

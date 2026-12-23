@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { pathMap } from './nature.js';
 
-export const K = { PAINT: 0, PLASTER: 1, STONE: 2, WOOD: 3, METAL: 4, PAVE: 5, CLOTH: 6, LEAF: 7, SNOW: 8, GLASS: 9, RUIN: 10, LAWN: 11, ROAD: 12, MOSAIC: 13, TILES: 14, TOWER: 15, ICEFLOOR: 16, SHOP: 17, BRICK: 18, CHECK: 19 };
+export const K = { PAINT: 0, PLASTER: 1, STONE: 2, WOOD: 3, METAL: 4, PAVE: 5, CLOTH: 6, LEAF: 7, SNOW: 8, GLASS: 9, RUIN: 10, LAWN: 11, ROAD: 12, MOSAIC: 13, TILES: 14, TOWER: 15, ICEFLOOR: 16, SHOP: 17, BRICK: 18, CHECK: 19, INDOOR: 20 };
 
 // ---------- bruit répétable (R : doux, G : fin, B : cellules, A : coulures verticales) ----------
 let noiseTex = null;
@@ -101,7 +101,7 @@ const BODY = /* glsl */`
     vec2 s = vec2(1.7, 1.5), g = floor(q / s), f = fract(q / s); float id = h21(g + floor(vLoc.z)), on = step(0.62, id), w = step(0.18, f.x) * step(f.x, 0.82) * step(0.22, f.y) * step(f.y, 0.78); c *= 0.85 + 0.3 * n1.r; vec3 lc = mix(uLit, vec3(1.0, 0.72, 0.38), step(0.8, id)); c = mix(c, c * 0.5 + 0.01, w); gEc = lc * w * on * (0.3 + 0.7 * h21(g + 7.0)); gE = 1.0; gR = mix(0.8, 0.15, w); }
   else { c *= 0.94 + 0.1 * n1.r; }
   // arêtes éclaircies (objets de petite taille : vLoc.zw = dimensions de la face)
-  if (vLoc.w > 0.0 && (k == 0 || k == 3 || k == 4 || k == 2)) { vec2 e = min(vLoc.xy, vLoc.zw - vLoc.xy); float d = min(e.x, e.y), sz = min(0.03, min(vLoc.z, vLoc.w) * 0.22), ed = (1.0 - smoothstep(sz * 0.35, sz, d + (n2.g - 0.5) * sz * 0.9)) * (1.0 - far); c = mix(c, c * 1.22 + 0.025, ed * 0.75); }
+  if (vLoc.w > 0.0 && (k == 0 || k == 3 || k == 4 || k == 2 || k == 20)) { vec2 e = min(vLoc.xy, vLoc.zw - vLoc.xy); float d = min(e.x, e.y), sz = min(0.03, min(vLoc.z, vLoc.w) * 0.22), ed = (1.0 - smoothstep(sz * 0.35, sz, d + (n2.g - 0.5) * sz * 0.9)) * (1.0 - far); c = mix(c, c * 1.22 + 0.025, ed * 0.75); }
   // sable, mousse ou neige accumulés
   if (k <= 4 || k == 13 || k == 18) { float y = wp.y, f = flatUp ? 0.75 : 0.0; dust = max(smoothstep(0.62, 0.0, y - n1.r * 0.45 + 0.12) * 0.62, f * smoothstep(0.35, 0.7, n1.r * 0.6 + n2.r * 0.4 + 0.12)); if ((k == 1 || k == 3) && vSurf.x < 0.86) dust *= flatUp ? 0.0 : 0.35; }
   dust *= uDustK; if (dust > 0.0) { c = mix(c, mix(uDust, uDust2, n2.g), dust); gR = mix(gR, 0.95, dust); gM *= 1.0 - dust; gH = mix(gH, n2.g * 0.008 * (1.0 - far), dust * 0.8); }

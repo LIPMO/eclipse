@@ -1,12 +1,12 @@
 {
   "name": "eclipse-tactics",
-  "version": "1.91.0",
+  "version": "1.92.0",
   "description": "Shooter tactique multijoueur web original (5v5, agents, capacités)",
   "type": "module",
   "main": "server/server.js",
   "scripts": {
     "start": "node server/server.js",
-    "test": "node tests/smoke.mjs && node tests/anticheat.mjs && node tests/debutant.mjs && node tests/qualite.mjs"
+    "test": "node tests/interieurs.mjs && node tests/smoke.mjs && node tests/anticheat.mjs && node tests/debutant.mjs && node tests/qualite.mjs"
   },
   "engines": {
     "node": ">=18"

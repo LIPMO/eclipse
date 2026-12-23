@@ -1,5 +1,21 @@
 [
   {
+    "version": "1.92.0",
+    "date": "2026-12-23",
+    "title": "Des maisons où l'on pourrait vivre",
+    "items": [
+      "Tous les intérieurs des cartes de Battle Royale sont refaits : 14 types de bâtiments, de la maison à la mairie.",
+      "Chaque logement a maintenant une chambre, une vraie salle de bain, une cuisine équipée et un salon avec le canapé face à la télé.",
+      "Les immeubles ont deux appartements complets, avec un plafond à la bonne hauteur.",
+      "École, église, café, magasin, station, gare et mairie : les meubles sont tournés du bon côté et chaque pièce a son usage.",
+      "Les fenêtres du rez-de-chaussée sont ouvertes : on voit, on tire et on peut entrer par là en sautant accroupi. Les vitraux de l'église restent fermés.",
+      "Garages, granges et entrepôts ont une grande porte.",
+      "Murs peints, carrelage, plinthes, rideaux et lampes dans les pièces.",
+      "Les coffres sont rangés contre les murs et s'ouvrent vers la pièce.",
+      "Correction : on ne peut plus atterrir dans un étal, un arbre ou un banc."
+    ]
+  },
+  {
     "version": "1.91.0",
     "date": "2026-12-23",
     "title": "Des cartes plus belles et un jeu plus léger",

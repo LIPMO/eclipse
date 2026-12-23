@@ -2,6 +2,7 @@
 // Légende : '#' ou ' ' mur | '.' sol | 'c' caisse basse | 'C' caisse haute
 //           'A' / 'B' zone de pose | 'T' spawn attaquants | 'D' spawn défenseurs | 'H' coffre (Battle Royale)
 import { indexBoxes } from './physics.js';
+import { BUILDINGS, FURNITURE_SIZE } from './interiors.js';
 export const CELL = 4;
 export const WALL_H = 9;
 export const CRATE_LOW = 1.2;
@@ -464,8 +465,8 @@ const cache = {};
 // Les modèles sont décrits en cases (4 m), porte d'entrée au sud (z = h). Les murs suivent les bords des cases :
 // les bots savent ainsi par où passer (une porte = un passage entre deux cases).
 // Meubles : [type, x, z, rot] en mètres dans le bâtiment (rot en quarts de tour).
-export const PROP_SIZE = { // largeur (x), profondeur (z), hauteur ; 4e valeur = décor sans collision
-  sofa: [2.2, 0.95, 0.85], armchair: [1, 0.95, 0.85], table: [1.6, 0.95, 0.76], chair: [0.5, 0.5, 0.9, 1], bed: [1.2, 2.05, 0.6], wardrobe: [1.3, 0.6, 2.05],
+export const PROP_SIZE = { ...FURNITURE_SIZE, // largeur (x), profondeur (z), hauteur ; 4e valeur = décor sans collision
+  sofa: [2.2, 0.95, 0.85], armchair: [1, 0.95, 0.85], table: [1.6, 0.95, 0.76], chair: [0.5, 0.5, 0.9, 1], wardrobe: [1.3, 0.6, 2.05],
   counter: [2.6, 0.65, 0.92], fridge: [0.8, 0.72, 1.85], tv: [1.7, 0.45, 0.55], shelf: [1.6, 0.4, 1.95], bathtub: [1.75, 0.8, 0.6], desk: [1.4, 0.7, 0.76], lamp: [0.4, 0.4, 1.6, 1], plant: [0.5, 0.5, 1.1, 1], rug: [2.4, 1.6, 0.02, 1],
   rack: [4, 1.2, 3.3], pallet: [1.3, 1.3, 1.25], forklift: [1.3, 2.4, 2.1], container: [2.5, 6, 2.6], pump: [0.9, 0.55, 1.7], pillar: [0.5, 0.5, 4.6], cashier: [2.2, 0.75, 1.05], storeshelf: [3, 0.85, 1.7], drinks: [2.4, 0.75, 2], car: [2, 4.3, 1.45], tree: [0.6, 0.6, 6], hedge: [3.6, 0.8, 1.2], bench: [1.8, 0.6, 0.85], trashbin: [0.7, 0.7, 1.1],
   // 1.63
@@ -475,66 +476,7 @@ export const PROP_SIZE = { // largeur (x), profondeur (z), hauteur ; 4e valeur =
   rock: [2.2, 1.8, 1.5], boulder: [2.6, 2.3, 2.4], log: [3.2, 0.85, 0.85], muret: [3.6, 0.6, 1.15],
   pond: [9, 6, 0.06, 1], stall: [2.8, 1.6, 2.4], tomb: [0.9, 2, 0.9], bush: [1.4, 1.4, 1.1], crane: [3, 3, 14],
 };
-// chambres d'une case avec leur propre porte (sinon le lit coupe le passage entre deux cases)
-export const BUILDINGS = {
-  maison: { w: 3, h: 3, wallH: 3.4, roof: 'gable', floor: 'wood',
-    doors: [['S', 1]], windows: [['N', 0], ['N', 2], ['E', 0], ['E', 2], ['W', 0], ['W', 2], ['S', 0], ['S', 2]],
-    inner: [[0, 1, 3, 1, [0, 1, 2]], [1, 0, 1, 1, []], [2, 0, 2, 1, []]], chests: [[0, 2], [2, 0]],
-    furn: [['bed', 0.85, 1.3, 0], ['wardrobe', 3.2, 0.55, 0], ['bathtub', 6, 0.65, 0], ['plant', 7.5, 3.4, 0], ['bed', 11.15, 1.3, 0], ['lamp', 8.6, 0.6, 0],
-      ['sofa', 0.75, 8, 1], ['tv', 3.6, 8, 3], ['rug', 2.2, 8, 1], ['armchair', 4, 11.3, 2], ['plant', 0.6, 11.4, 0],
-      ['counter', 11.4, 8, 3], ['fridge', 11.45, 5.2, 3], ['table', 8, 8, 0], ['chair', 7.4, 7.2, 0], ['chair', 8.6, 8.9, 2]] },
-  villa: { w: 4, h: 3, wallH: 3.6, roof: 'gable', floor: 'wood',
-    doors: [['S', 1], ['N', 3]], windows: [['N', 0], ['N', 1], ['E', 0], ['E', 1], ['E', 2], ['W', 0], ['W', 1], ['W', 2], ['S', 0], ['S', 2], ['S', 3]],
-    inner: [[0, 1, 4, 1, [0, 1, 2, 3]], [1, 0, 1, 1, []], [2, 0, 2, 1, []], [3, 0, 3, 1, []], [3, 1, 3, 3, [1]]], chests: [[0, 0], [3, 2], [2, 2], [3, 0]],
-    furn: [['bed', 0.85, 1.3, 0], ['wardrobe', 3.2, 0.55, 0], ['bathtub', 6, 0.65, 0], ['bed', 11.15, 1.3, 0], ['wardrobe', 8.8, 0.55, 0], ['desk', 12.6, 2, 1], ['shelf', 15.55, 2.4, 3],
-      ['sofa', 0.75, 8, 1], ['tv', 3.6, 8, 3], ['rug', 2.2, 8, 1], ['armchair', 4, 11.3, 2], ['plant', 0.6, 11.4, 0], ['table', 8, 8, 0], ['chair', 7.4, 7.2, 0], ['chair', 8.6, 8.9, 2], ['lamp', 11.4, 4.6, 0],
-      ['counter', 15.4, 9, 3], ['fridge', 15.45, 5.2, 3], ['shelf', 14, 11.55, 2]] },
-  bungalow: { w: 2, h: 2, wallH: 3.2, roof: 'gable', floor: 'wood',
-    doors: [['S', 0]], windows: [['N', 0], ['N', 1], ['E', 0], ['W', 1], ['S', 1]], inner: [[0, 1, 2, 1, [0, 1]], [1, 0, 1, 1, []]], chests: [[1, 1]],
-    furn: [['bed', 0.85, 1.3, 0], ['wardrobe', 6.9, 0.55, 0], ['shelf', 4.6, 0.45, 0], ['sofa', 7.25, 6, 3], ['tv', 4, 7.55, 2], ['counter', 0.6, 5.5, 1], ['plant', 0.6, 7.4, 0]] },
-  entrepot: { w: 7, h: 5, wallH: 7, roof: 'flat', floor: 'concrete', color: '#9aa3ad', roofColor: '#6c747e',
-    doors: [['S', 1], ['S', 5], ['W', 2], ['E', 2], ['N', 3]], windows: [], winRows: [], inner: [], chests: [[0, 0], [3, 2], [6, 4], [6, 0]],
-    furn: [['rack', 6, 2.2, 0], ['rack', 14, 2.2, 0], ['rack', 22, 2.2, 0], ['rack', 6, 10, 0], ['rack', 22, 10, 0], ['rack', 6, 17.8, 0], ['rack', 14, 17.8, 0], ['rack', 22, 17.8, 0],
-      ['pallet', 2.2, 12.5, 0], ['pallet', 25.8, 5.5, 0], ['pallet', 25.8, 14.5, 0], ['forklift', 9.8, 14.2, 1], ['container', 17.6, 10.2, 1]] },
-  station: { w: 3, h: 2, wallH: 3.6, roof: 'flat', floor: 'tiles', color: '#f2f2ee', roofColor: '#d93a2b',
-    doors: [['S', 1]], windows: [['S', 0], ['S', 2], ['E', 0], ['W', 0]], inner: [], chests: [[0, 0], [2, 1]],
-    furn: [['cashier', 9.6, 5.6, 0], ['storeshelf', 4.0, 2.4, 0], ['storeshelf', 4.0, 5.2, 0], ['drinks', 6.8, 0.65, 0], ['drinks', 10.6, 0.65, 0], ['plant', 0.6, 7.3, 0]] },
-  garage: { w: 2, h: 2, wallH: 3.2, roof: 'flat', floor: 'concrete', color: '#c9c3b8', roofColor: '#555b63',
-    doors: [['S', 0], ['S', 1]], windows: [['E', 0]], inner: [], chests: [[0, 0]],
-    furn: [['car', 4, 4, 0], ['shelf', 0.45, 2.0, 1], ['shelf', 7.55, 2.0, 3]] },
-  eglise: { w: 4, h: 6, wallH: 7.5, roof: 'gable', floor: 'tiles', color: '#e6dccb', roofColor: '#5a5f68',
-    doors: [['S', 1], ['S', 2], ['W', 3]], windows: [['E', 0], ['E', 1], ['E', 2], ['E', 3], ['E', 4], ['E', 5], ['W', 0], ['W', 1], ['W', 2], ['W', 4], ['W', 5], ['N', 0], ['N', 3]], winRows: [1.4, 4.2], inner: [], chests: [[1, 0], [2, 0], [0, 3], [3, 5]],
-    furn: [['altar', 8, 1.1, 0], ['lamp', 6.6, 1.0, 0], ['lamp', 9.4, 1.0, 0], ['plant', 0.6, 0.6, 0], ['plant', 15.4, 0.6, 0],
-      ...[7.3, 8.7, 11.3, 12.7, 15.3, 16.7, 19.3, 20.7].flatMap(z => [['pew', 4, z, 0], ['pew', 12, z, 0]])] },
-  mairie: { w: 5, h: 4, wallH: 5, roof: 'gable', floor: 'tiles', color: '#efe6d6', roofColor: '#4c5563',
-    doors: [['S', 2], ['N', 2]], windows: [['S', 0], ['S', 1], ['S', 3], ['S', 4], ['E', 0], ['E', 1], ['E', 2], ['E', 3], ['W', 0], ['W', 1], ['W', 2], ['W', 3], ['N', 0], ['N', 1], ['N', 3], ['N', 4]], winRows: [1.1, 3.0],
-    inner: [[0, 1, 5, 1, [0, 2, 4]], [1, 1, 1, 4, [2]], [4, 1, 4, 4, [2]]], chests: [[0, 0], [4, 0], [0, 3], [4, 3], [2, 2]],
-    furn: [['desk', 4, 0.65, 0], ['desk', 8, 0.65, 0], ['desk', 12, 0.65, 0], ['desk', 16, 0.65, 0], ['shelf', 1.05, 0.45, 0], ['shelf', 18.95, 0.45, 0],
-      ['desk', 0.6, 8, 1], ['shelf', 0.45, 12, 1], ['desk', 19.4, 8, 3], ['shelf', 19.55, 12, 3],
-      ['table', 8, 8, 0], ['table', 12, 12, 0], ['chair', 7.4, 7.2, 0], ['chair', 12.6, 12.8, 2], ['bench', 8, 15.3, 2], ['bench', 12, 4.7, 0], ['plant', 4.6, 15.4, 0], ['plant', 15.4, 15.4, 0], ['rug', 10, 10, 1]] },
-  cafe: { w: 3, h: 2, wallH: 3.6, roof: 'gable', floor: 'wood', color: '#f3e3c3', roofColor: '#8a3a3a',
-    doors: [['S', 1]], windows: [['S', 0], ['S', 2], ['E', 0], ['W', 0], ['N', 2]], inner: [], chests: [[2, 0]],
-    furn: [['counter', 6, 0.6, 0], ['drinks', 10.6, 0.65, 0], ['cafetable', 4, 4, 0], ['cafetable', 8, 4, 0], ['cafetable', 0.9, 4, 0], ['cafetable', 11.1, 4, 0],
-      ['chair', 3.4, 4, 1], ['chair', 4.6, 4, 3], ['chair', 7.4, 4, 1], ['chair', 8.6, 4, 3], ['plant', 0.6, 7.4, 0], ['plant', 11.4, 7.4, 0]] },
-  magasin: { w: 3, h: 3, wallH: 3.6, roof: 'flat', floor: 'tiles', color: '#f2efe6', roofColor: '#2e7d4f',
-    doors: [['S', 1]], windows: [['S', 0], ['S', 2], ['E', 1], ['W', 1]], inner: [], chests: [[0, 0], [2, 2]],
-    furn: [['storeshelf', 4, 4, 1], ['storeshelf', 8, 4, 1], ['storeshelf', 4, 8, 1], ['storeshelf', 8, 8, 1], ['cashier', 9.6, 10.9, 0], ['drinks', 2, 0.65, 0], ['drinks', 10, 0.65, 0], ['storeshelf', 0.7, 8, 1]] },
-  ecole: { w: 6, h: 3, wallH: 4, roof: 'flat', floor: 'wood', color: '#f0d9b5', roofColor: '#6b4a3a',
-    doors: [['S', 1], ['S', 4]], windows: [['N', 0], ['N', 1], ['N', 2], ['N', 3], ['N', 4], ['N', 5], ['E', 0], ['E', 1], ['E', 2], ['W', 0], ['W', 1], ['W', 2], ['S', 0], ['S', 2], ['S', 3], ['S', 5]],
-    inner: [[3, 0, 3, 3, []]], chests: [[0, 0], [5, 2], [2, 2]],
-    furn: [...[0, 12].flatMap(ox => [['desk', ox + 6, 1.0, 0], ['blackboard', ox + 6, 0.12, 0], ...[3.2, 4.8, 7.2, 8.8].flatMap(x => [3.3, 4.7, 7.3, 8.7].map(z => ['schooldesk', ox + x, z, 2]))])] },
-  grange: { w: 4, h: 5, wallH: 6.5, roof: 'gable', floor: 'concrete', color: '#a5423a', roofColor: '#4a3326',
-    doors: [['S', 1], ['S', 2], ['N', 1]], windows: [['E', 1], ['E', 3], ['W', 1], ['W', 3]], winRows: [2.2], inner: [], chests: [[0, 0], [3, 0], [0, 4], [3, 3]],
-    furn: [['tractor', 8, 11, 0], ['hay', 0.9, 4, 0], ['hay', 0.9, 8, 0], ['hay', 0.9, 12, 0], ['hay', 15.1, 4, 0], ['hay', 15.1, 12, 0], ['hay', 4, 0.9, 0], ['hay', 12, 0.9, 0], ['hay', 15.1, 16, 0], ['pallet', 4, 16, 0]] },
-  immeuble: { w: 4, h: 4, wallH: 9, roof: 'flat', floor: 'wood', color: '#d8cfc3', roofColor: '#555b63',
-    doors: [['S', 0], ['S', 3]], windows: [['N', 0], ['N', 1], ['N', 2], ['N', 3], ['E', 0], ['E', 1], ['E', 2], ['E', 3], ['W', 0], ['W', 1], ['W', 2], ['W', 3], ['S', 1], ['S', 2]], winRows: [1.1, 4.1, 7.0],
-    inner: [[0, 2, 4, 2, [1, 2]], [2, 0, 2, 4, []]], chests: [[0, 0], [3, 0], [0, 3], [3, 3]],
-    furn: [['bed', 0.85, 1.3, 0], ['wardrobe', 3.2, 0.55, 0], ['sofa', 0.75, 5.6, 1], ['tv', 4, 7.55, 2], ['bed', 15.15, 1.3, 0], ['wardrobe', 12.8, 0.55, 0], ['sofa', 15.25, 5.6, 3], ['counter', 10, 7.6, 2],
-      ['table', 4, 12, 0], ['counter', 0.55, 12, 1], ['fridge', 0.6, 14.6, 1], ['table', 12, 12, 0], ['shelf', 15.55, 12, 3], ['armchair', 15.3, 14.8, 3]] },
-  gare: { w: 5, h: 2, wallH: 5, roof: 'flat', floor: 'tiles', color: '#e4d6bf', roofColor: '#3c4a5a',
-    doors: [['S', 1], ['S', 3], ['N', 2]], windows: [['S', 0], ['S', 2], ['S', 4], ['E', 0], ['W', 0], ['N', 0], ['N', 4]], winRows: [1.2, 3.1], inner: [], chests: [[0, 0], [4, 1]],
-    furn: [['cashier', 4, 0.8, 0], ['bench', 8, 4, 0], ['bench', 12, 4, 0], ['bench', 16, 4, 0], ['drinks', 18, 0.65, 0], ['plant', 0.6, 7.4, 0], ['plant', 19.4, 7.4, 0]] },
-};
+export { BUILDINGS }; // 1.92 : plans intérieurs dans interiors.js
 const HOUSE_COLORS = ['#efe4cf', '#f3d9c2', '#dfe8ef', '#f1ecdc', '#e8d6d0', '#dbe6d3', '#f6efe2'];
 const ROOF_COLORS = ['#a63d2f', '#7a4031', '#4c5563', '#8a3a3a', '#5e4b3c', '#b5523b'];
 const WT = 0.4, DOOR_W = 1.6, DOOR_H = 2.3;
@@ -548,12 +490,14 @@ export function placeBuilding(def, bx, bz, rot, seed) {
   const P = (x, z) => { const [a, b] = tp(x, z, W * CELL, Hc * CELL); return [bx * CELL + a, bz * CELL + b]; };
   const C = (x, z) => { const [a, b] = tp(x, z, W, Hc); return [bx + a, bz + b]; };
   const color = T.color || HOUSE_COLORS[seed % HOUSE_COLORS.length], roofColor = T.roofColor || ROOF_COLORS[(seed * 3 + 1) % ROOF_COLORS.length];
-  const out = { walls: [], wins: [], doors: [], edges: [], props: [], chests: [], roof: null, floor: null, wallH: T.wallH, color, roofColor };
+  const out = { walls: [], wins: [], doors: [], edges: [], props: [], chests: [], rooms: [], roof: null, floor: null, wallH: T.wallH, color, roofColor };
   // segments : périmètre + cloisons. Un segment = suite de morceaux d'une case ; chaque morceau est plein, porte ou fenêtre.
   const segs = [];
   const side = (s, idx) => s === 'S' ? [idx, Hc, idx + 1, Hc] : s === 'N' ? [idx, 0, idx + 1, 0] : s === 'W' ? [0, idx, 0, idx + 1] : [W, idx, W, idx + 1];
   const kindAt = new Map();
   for (const [s, i] of T.doors) kindAt.set(side(s, i).join(), 'door');
+  const gateOf = new Map(); // 1.92 : grandes portes (garage, grange, entrepôt) : ouverture [a, b] en mètres le long d'un côté, sur une ou deux cases
+  for (const g of T.gates || []) for (let i = Math.floor(g[1] / CELL); i * CELL < g[2]; i++) { const k = side(g[0], i).join(); kindAt.set(k, 'gate'); gateOf.set(k, g); }
   for (const [s, i] of T.windows) if (!kindAt.has(side(s, i).join())) kindAt.set(side(s, i).join(), 'win');
   for (let i = 0; i < W; i++) { segs.push(side('N', i)); segs.push(side('S', i)); }
   for (let i = 0; i < Hc; i++) { segs.push(side('W', i)); segs.push(side('E', i)); }
@@ -567,15 +511,21 @@ export function placeBuilding(def, bx, bz, rot, seed) {
     const vert = Math.abs(ax - cx) < 0.01, lo = vert ? Math.min(az, cz) : Math.min(ax, cx), hi = lo + CELL, fix = vert ? ax : az, mid = (lo + hi) / 2;
     const box = (a, b, y0, y1) => ({ min: vert ? [fix - WT / 2, y0, a] : [a, y0, fix - WT / 2], max: vert ? [fix + WT / 2, y1, b] : [b, y1, fix + WT / 2], kind: 'hwall', vis: 'hwall' });
     const ext = WT / 2; // les murs se rejoignent aux coins
-    if (kind === 'door') {
+    if (kind === 'gate') {
+      const [sd, a, b, gh] = gateOf.get(s.join()), q = v => sd === 'S' ? P(v, Hc * CELL) : sd === 'N' ? P(v, 0) : sd === 'W' ? P(0, v) : P(W * CELL, v), A = q(a)[vert ? 1 : 0], B = q(b)[vert ? 1 : 0], g0 = Math.min(A, B), g1 = Math.max(A, B), o0 = Math.max(lo, g0), o1 = Math.min(hi, g1);
+      if (o0 > lo) out.walls.push(box(lo - ext, o0, 0, T.wallH)); if (o1 < hi) out.walls.push(box(o1, hi + ext, 0, T.wallH)); out.walls.push(box(o0, o1, gh, T.wallH));
+      out.doors.push({ x: vert ? fix : mid, z: vert ? mid : fix, vert, gate: [g0, g1], h: gh, main: g0 >= lo, lo: o0, hi: o1 });
+    } else if (kind === 'door') {
       out.walls.push(box(lo - ext, mid - DOOR_W / 2, 0, T.wallH), box(mid + DOOR_W / 2, hi + ext, 0, T.wallH), box(mid - DOOR_W / 2, mid + DOOR_W / 2, DOOR_H, T.wallH));
       out.doors.push({ x: vert ? fix : mid, z: vert ? mid : fix, vert });
     } else {
-      out.walls.push(box(lo - ext, hi + ext, 0, T.wallH));
-      if (kind === 'win') for (const y of (T.winRows || [1.0])) out.wins.push({ x: vert ? fix : mid, z: vert ? mid : fix, vert, y, h: 1.3, w: 1.6 });
+      // 1.92 : vraies fenêtres. La rangée du bas est ouverte : on voit, on tire et on peut l'enjamber accroupi. Les rangées du haut et les vitraux sont fermés.
+      const rows = kind === 'win' ? (T.winRows || [1.0]) : [], y0 = rows[0], y1 = y0 + 1.3;
+      if (rows.length && !T.shut) out.walls.push(box(lo - ext, hi + ext, 0, y0), box(lo - ext, mid - 0.8, y0, y1), box(mid + 0.8, hi + ext, y0, y1), box(lo - ext, hi + ext, y1, T.wallH)); else out.walls.push(box(lo - ext, hi + ext, 0, T.wallH));
+      rows.forEach((y, k) => out.wins.push({ x: vert ? fix : mid, z: vert ? mid : fix, vert, y, h: 1.3, w: 1.6, open: !k && !T.shut }));
     }
     // passage pour les bots : bloqué sauf porte
-    if (kind !== 'door') {
+    if (kind !== 'door' && kind !== 'gate') {
       const [c1, c2] = [C(s[0], s[1]), C(s[2], s[3])];
       const ci = Math.min(c1[0], c2[0]), cj = Math.min(c1[1], c2[1]);
       out.edges.push(vert ? [ci - 1, cj, ci, cj] : [ci, cj - 1, ci, cj]);
@@ -592,8 +542,11 @@ export function placeBuilding(def, bx, bz, rot, seed) {
     const inset = span / 2 * k / steps, y = T.wallH + 0.25 + rise * (k - 1) / steps;
     out.walls.push(ridgeX ? { min: [x0, y, z0 + inset], max: [x1, y + rise / steps, z1 - inset], kind: 'roof', vis: false } : { min: [x0 + inset, y, z0], max: [x1 - inset, y + rise / steps, z1], kind: 'roof', vis: false });
   }
-  for (const [ci, cj] of T.chests) { const [a, b] = C(ci + 0.5, cj + 0.5); out.chests.push([a * CELL, b * CELL]); }
-  for (const [type, fx, fz, frot] of T.furn) { const [px, pz] = P(fx, fz); out.props.push(makeProp(type, px, pz, (frot + rot) % 4)); }
+  if (T.ceil) out.walls.push({ min: [x0, T.ceil, z0], max: [x1, T.ceil + 0.2, z1], kind: 'roof', vis: false }); // plafond du rez-de-chaussée (immeubles)
+  out.ceil = T.ceil || T.wallH;
+  for (const [a, b, c, d, fl, wl] of T.rooms || []) { const p = P(a, b), q = P(c, d); out.rooms.push({ x0: Math.min(p[0], q[0]), z0: Math.min(p[1], q[1]), x1: Math.max(p[0], q[0]), z1: Math.max(p[1], q[1]), floor: fl, wall: wl }); }
+  for (const [x, z, r] of T.loot) out.chests.push([...P(x, z), (r + rot) % 4]); // coffre : position et côté vers lequel il s'ouvre
+  for (const [type, fx, fz, frot, fy] of T.furn) { const [px, pz] = P(fx, fz); out.props.push(makeProp(type, px, pz, (frot + rot) % 4, fy || 0)); }
   settleProps(out, bx, bz, sw, sh);
   return out;
 }
@@ -607,7 +560,7 @@ function settleProps(out, bx, bz, sw, sh) {
     if (j + 1 < bz + sh && open(i, j, i, j + 1)) lanes.push({ r: [(i + 0.5) * CELL - PAD, (j + 0.5) * CELL - PAD, (i + 0.5) * CELL + PAD, (j + 1.5) * CELL + PAD], e: [i, j, i, j + 1] });
   }
   // portes : jamais encombrées (couloir de 2,2 m de chaque côté)
-  const doorL = out.doors.map(d => d.vert ? [d.x - 1.4, d.z - DOOR_W / 2 - 0.15, d.x + 1.4, d.z + DOOR_W / 2 + 0.15] : [d.x - DOOR_W / 2 - 0.15, d.z - 1.4, d.x + DOOR_W / 2 + 0.15, d.z + 1.4]);
+  const doorL = out.doors.map(d => d.gate ? (d.vert ? [d.x - 1.4, d.lo, d.x + 1.4, d.hi] : [d.lo, d.z - 1.4, d.hi, d.z + 1.4]) : d.vert ? [d.x - 1.4, d.z - DOOR_W / 2 - 0.15, d.x + 1.4, d.z + DOOR_W / 2 + 0.15] : [d.x - DOOR_W / 2 - 0.15, d.z - 1.4, d.x + DOOR_W / 2 + 0.15, d.z + 1.4]);
   const walls = out.walls.filter(w => w.kind === 'hwall' && w.min[1] < 0.5);
   const X0 = bx * CELL + 0.25, Z0 = bz * CELL + 0.25, X1 = (bx + sw) * CELL - 0.25, Z1 = (bz + sh) * CELL - 0.25;
   const hitR = (b, r) => b.min[0] < r[2] && b.max[0] > r[0] && b.min[2] < r[3] && b.max[2] > r[1];
@@ -637,6 +590,7 @@ function settleProps(out, bx, bz, sw, sh) {
     // 2) sinon : on le garde (au plus près) et les passages qu'il coupe sont retirés pour les bots, si toutes les pièces restent accessibles
     if (!o) for (const o2 of OFFS) { const c = shift(b, o2); if (!base(c)) continue; const cut = lanes.filter(l => hitR(c, l.r)).map(l => l.e); if (connected([...extraBlocked, ...cut])) { o = o2; block = cut; break; } }
     if (!o) continue;
+    if (o[0] || o[1]) pr.moved = Math.hypot(...o); // ne doit pas arriver : voir tests/interieurs.mjs
     pr.x += o[0]; pr.z += o[1]; b.min[0] += o[0]; b.max[0] += o[0]; b.min[2] += o[1]; b.max[2] += o[1];
     placed.push(b); keep.push(pr); extraBlocked.push(...block);
   }
@@ -736,7 +690,7 @@ export function parseMap(id) {
     // un coffre ne doit jamais être sous un meuble : on le décale dans sa pièce
     const hit = (x, z) => structures.props.some(pr => pr.box && x > pr.box.min[0] - 0.75 && x < pr.box.max[0] + 0.75 && z > pr.box.min[2] - 0.55 && z < pr.box.max[2] + 0.55);
     const OFF = [[0, 0], [0, 0.9], [0, -0.9], [0.9, 0], [-0.9, 0], [0.9, 0.9], [-0.9, 0.9], [0.9, -0.9], [-0.9, -0.9], [0, 1.4], [0, -1.4], [1.4, 0], [-1.4, 0]];
-    for (const c of chests) { const o = OFF.find(([dx, dz]) => !hit(c[0] + dx, c[1] + dz)); if (o) { c[0] += o[0]; c[1] += o[1]; } }
+    for (const c of chests) { if (c.length > 2) continue; const o = OFF.find(([dx, dz]) => !hit(c[0] + dx, c[1] + dz)); if (o) { c[0] += o[0]; c[1] += o[1]; } }
   }
   const cover = structures ? placeCover(id, w, h, ch, structures, chests, raw.disp) : [];
   for (const c of cover) { structures.props.push(c.pr); boxes.push(c.pr.box); solid.add(c.i + ',' + c.j); } // les bots les contournent
@@ -747,6 +701,7 @@ export function parseMap(id) {
     for (const [i, j] of cells) { x += (i + 0.5) * CELL; z += (j + 0.5) * CELL; }
     return [x / cells.length, z / cells.length];
   };
+  if (structures) { const free = open.filter(([i, j]) => { const x = (i + 0.5) * CELL, z = (j + 0.5) * CELL; return !boxes.some(b => b.min[1] < 1.8 && b.max[1] > 0.3 && x + 0.45 > b.min[0] && x - 0.45 < b.max[0] && z + 0.45 > b.min[2] && z - 0.45 < b.max[2]); }); open.length = 0; open.push(...free); } // 1.92 : on n'arrive jamais dans un étal, un arbre ou un banc
   const map = {
     id, name: raw.name, subtitle: raw.subtitle, theme: raw.theme, small: !!raw.small, w, h, grid, boxes: indexBoxes(boxes), crates, spawns, floor: open, cover: cover.map(c => [c.i, c.j]), chests, disp: raw.disp || null,
     sites: { A: { cells: sites.A, center: center(sites.A) }, B: { cells: sites.B, center: center(sites.B) } },
