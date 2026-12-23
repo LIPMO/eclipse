@@ -1,5 +1,21 @@
 [
   {
+    "version": "1.91.0",
+    "date": "2026-12-23",
+    "title": "Des cartes plus belles et un jeu plus léger",
+    "items": [
+      "Les 5 cartes Battle Royale ont chacune leur ambiance : printemps en fleurs, fin d'été et champs de blé, montagne et sapins, Sud et lavande, automne au coucher du soleil.",
+      "Sols refaits : chemins de terre, pavés, herbe, fleurs et feuilles mortes. Autour de la carte, on voit maintenant des villages, des forêts et des monuments : moulins, château, clocher, grande roue.",
+      "Cartes d'arène : guirlandes, lanternes et plantes au-dessus des ruelles, et de nouveaux monuments à l'horizon.",
+      "Battle Royale : environ 45 nouveaux abris par carte (rochers, troncs, murets) pour ne plus traverser à découvert.",
+      "Nouveau dirigeable de départ.",
+      "Jeu plus léger : la carte graphique reçoit 3 à 4 fois moins d'ordres de dessin sur les grandes cartes.",
+      "Réapparition : tu ne reviens plus collé à un adversaire, et encore moins souvent dans son champ de vision.",
+      "Tablette et téléphone : les messages en partie nomment le bouton à toucher au lieu d'une touche de clavier.",
+      "Corrections : écran noir possible sur La Vallée, roues et bottes de paille dessinées à l'envers, aide des premiers pas qui cachait le résumé des dégâts."
+    ]
+  },
+  {
     "version": "1.90.0",
     "date": "2026-12-22",
     "title": "Nouveaux personnages, nouvelles couleurs et jeu fluide sur tablette",

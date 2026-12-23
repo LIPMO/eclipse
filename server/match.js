@@ -477,7 +477,7 @@ export class Match {
   pickSpawn(p) {
     const others = [...this.players.values()].filter(o => o !== p && o.alive && !o.inBus), boxes = this.allBoxes();
     let best = null, bestS = -Infinity;
-    for (let k = 0; k < 18; k++) {
+    for (let k = 0; k < 18 || (k < 48 && bestS < 12); k++) { // 1.91 : on cherche plus longtemps tant que rien de correct n'est trouvé
       const [i, j] = this.map.floor[(Math.random() * this.map.floor.length) | 0];
       const x = (i + 0.5) * CELL, z = (j + 0.5) * CELL;
       let near = Infinity, seen = 0;
@@ -489,7 +489,7 @@ export class Match {
         if (raycastBoxes(e, [dx / len, dy / len, dz / len], len, boxes).t >= len - 0.3) seen++;
       }
       for (const f of this.fires) if (Math.hypot(f.pos[0] - x, f.pos[2] - z) < f.r + 1) near = 0;
-      const s = Math.min(near, 40) - seen * 25;
+      const s = Math.min(near, 40) - seen * 40 - Math.max(0, 12 - near) * 6; // jamais collé à un adversaire
       if (s > bestS) { bestS = s; best = [x, 0, z]; }
       if (!seen && near > 24) break; // assez loin et invisible : inutile de chercher plus
     }

@@ -471,6 +471,8 @@ export const PROP_SIZE = { // largeur (x), profondeur (z), hauteur ; 4e valeur =
   // 1.63
   pew: [2.6, 0.6, 0.95], altar: [2, 1, 1.1], schooldesk: [1.1, 0.6, 0.75], blackboard: [3, 0.12, 1.3, 1], tractor: [1.9, 3.3, 2.4], hay: [1.2, 1.2, 1.0], cafetable: [0.8, 0.8, 0.75], fountain: [3.4, 3.4, 1.1],
   silo: [4.2, 4.2, 11], well: [1.6, 1.6, 1.1], wheat: [7.6, 7.6, 0.9, 1], fence: [4, 0.15, 1.1, 1], rail: [4, 2.2, 0.2, 1], wagon: [3, 12, 3.6], gazebo: [6, 6, 3.4, 1], streetlamp: [0.3, 0.3, 5], goal: [7.3, 1.8, 2.4, 1],
+  // 1.91 : abris des grandes pelouses
+  rock: [2.2, 1.8, 1.5], boulder: [2.6, 2.3, 2.4], log: [3.2, 0.85, 0.85], muret: [3.6, 0.6, 1.15],
   pond: [9, 6, 0.06, 1], stall: [2.8, 1.6, 2.4], tomb: [0.9, 2, 0.9], bush: [1.4, 1.4, 1.1], crane: [3, 3, 14],
 };
 // chambres d'une case avec leur propre porte (sinon le lit coupe le passage entre deux cases)
@@ -641,6 +643,26 @@ function settleProps(out, bx, bz, sw, sh) {
   out.props = keep;
   for (const e of extraBlocked) out.edges.push(e);
 }
+// 1.91 : abris placés dans les zones trop vides des cartes Battle Royale. Tirage fixe : même résultat sur le serveur et chez chaque joueur.
+const COVER = { valfleuri: ['muret', 'rock', 'hedge', 'log', 'rock'], vallee: ['hay', 'muret', 'rock', 'log', 'hay'], sapins: ['boulder', 'log', 'rock', 'boulder', 'rock'], bellevue: ['muret', 'rock', 'hedge', 'muret', 'boulder'], ville: ['muret', 'hedge', 'rock', 'muret', 'log'] };
+function coverHash(a, b, s) { let h = (a * 374761393 + b * 668265263 + s * 1442695041) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return (h ^ (h >>> 16)) >>> 0; }
+export function placeCover(id, w, h, ch, st, chests, disp, max = 46) {
+  const types = COVER[id]; if (!types) return []; const seed = id.length * 31 + id.charCodeAt(0), cells = [], out = [];
+  for (let j = 2; j < h - 2; j++) for (let i = 2; i < w - 2; i++) if (ch(i, j) === '.') cells.push([coverHash(i, j, seed), i, j]);
+  cells.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
+  const gap = (x, z, x0, z0, x1, z1) => Math.max(x0 - x, x - x1, z0 - z, z - z1);
+  for (const [k, i, j] of cells) {
+    if (out.length >= max) break; const x = (i + 0.5) * CELL, z = (j + 0.5) * CELL;
+    if (Math.abs(x - w * CELL / 2) < 8 && Math.abs(z - h * CELL / 2) < 8) continue;
+    if (st.buildings.some(b => gap(x, z, b.floor.x0, b.floor.z0, b.floor.x1, b.floor.z1) < 4.6)) continue;
+    if (st.canopies.some(c => gap(x, z, c.x0, c.z0, c.x1, c.z1) < 4)) continue;
+    if (st.props.some(p => { const r = p.rot % 2; return gap(x, z, p.x - (r ? p.d : p.w) / 2, p.z - (r ? p.w : p.d) / 2, p.x + (r ? p.d : p.w) / 2, p.z + (r ? p.w : p.d) / 2) < 4; })) continue;
+    if (chests.some(c => Math.max(Math.abs(c[0] - x), Math.abs(c[1] - z)) < 5) || (disp || []).some(d => Math.max(Math.abs(d[0] - i), Math.abs(d[1] - j)) < 2)) continue;
+    if (out.some(o => Math.max(Math.abs(o.i - i), Math.abs(o.j - j)) < 3)) continue;
+    out.push({ i, j, pr: makeProp(types[k % types.length], x, z, (k >>> 8) % 2) });
+  }
+  return out;
+}
 export function makeProp(type, x, z, rot = 0, y = 0) {
   const [w, d, h, nocol] = PROP_SIZE[type]; const sx = rot % 2 ? d : w, sz = rot % 2 ? w : d;
   return { type, x, z, y, rot, w, d, h, box: nocol ? null : { min: [x - sx / 2, y, z - sz / 2], max: [x + sx / 2, y + h, z + sz / 2], kind: 'prop', vis: false } };
@@ -716,6 +738,9 @@ export function parseMap(id) {
     const OFF = [[0, 0], [0, 0.9], [0, -0.9], [0.9, 0], [-0.9, 0], [0.9, 0.9], [-0.9, 0.9], [0.9, -0.9], [-0.9, -0.9], [0, 1.4], [0, -1.4], [1.4, 0], [-1.4, 0]];
     for (const c of chests) { const o = OFF.find(([dx, dz]) => !hit(c[0] + dx, c[1] + dz)); if (o) { c[0] += o[0]; c[1] += o[1]; } }
   }
+  const cover = structures ? placeCover(id, w, h, ch, structures, chests, raw.disp) : [];
+  for (const c of cover) { structures.props.push(c.pr); boxes.push(c.pr.box); solid.add(c.i + ',' + c.j); } // les bots les contournent
+  const taken = new Set(cover.map(c => c.i + ',' + c.j)), open = cover.length ? floor.filter(([i, j]) => !taken.has(i + ',' + j)) : floor; // personne n'apparaît dans un abri
   const center = cells => {
     if (!cells.length) return null;
     let x = 0, z = 0;
@@ -723,7 +748,7 @@ export function parseMap(id) {
     return [x / cells.length, z / cells.length];
   };
   const map = {
-    id, name: raw.name, subtitle: raw.subtitle, theme: raw.theme, small: !!raw.small, w, h, grid, boxes: indexBoxes(boxes), crates, spawns, floor, chests, disp: raw.disp || null,
+    id, name: raw.name, subtitle: raw.subtitle, theme: raw.theme, small: !!raw.small, w, h, grid, boxes: indexBoxes(boxes), crates, spawns, floor: open, cover: cover.map(c => [c.i, c.j]), chests, disp: raw.disp || null,
     sites: { A: { cells: sites.A, center: center(sites.A) }, B: { cells: sites.B, center: center(sites.B) } },
     size: [w * CELL, h * CELL],
     cellAt(x, z) { return ch(Math.floor(x / CELL), Math.floor(z / CELL)); },

@@ -3,6 +3,7 @@
 // Le dessin (joints, usure des bords, coulures, sable ou mousse au pied des murs, ombres douces) est calculé dans le shader :
 // aucune texture répétée, et très peu d'appels de dessin.
 import * as THREE from 'three';
+import { pathMap } from './nature.js';
 
 export const K = { PAINT: 0, PLASTER: 1, STONE: 2, WOOD: 3, METAL: 4, PAVE: 5, CLOTH: 6, LEAF: 7, SNOW: 8, GLASS: 9, RUIN: 10, LAWN: 11, ROAD: 12, MOSAIC: 13, TILES: 14, TOWER: 15, ICEFLOOR: 16, SHOP: 17, BRICK: 18, CHECK: 19 };
 
@@ -28,13 +29,14 @@ export function occlusionMap(m, ppm = 3) {
   for (const b of m.boxes) { if (b.min[1] > 0.4) continue; const tall = b.max[1] - b.min[1]; if (tall > 2) fill(wide, b, b.kind === 'wall' ? 1 : 0.6); fill(near, b, Math.min(1, 0.45 + tall * 0.4)); }
   const blur = (A, r) => { const B = new Float32Array(A.length); for (let k = 0; k < 2; k++) { for (let z = 0; z < h; z++) { let s = 0; for (let x = -r; x <= r; x++) s += A[z * w + Math.min(w - 1, Math.max(0, x))]; for (let x = 0; x < w; x++) { B[z * w + x] = s / (2 * r + 1); s += A[z * w + Math.min(w - 1, x + r + 1)] - A[z * w + Math.max(0, x - r)]; } } for (let x = 0; x < w; x++) { let s = 0; for (let z = -r; z <= r; z++) s += B[Math.min(h - 1, Math.max(0, z)) * w + x]; for (let z = 0; z < h; z++) { A[z * w + x] = s / (2 * r + 1); s += B[Math.min(h - 1, z + r + 1) * w + x] - B[Math.max(0, z - r) * w + x]; } } } };
   blur(wide, Math.round(1.7 * ppm)); blur(near, Math.max(1, Math.round(0.42 * ppm)));
-  const d = new Uint8Array(w * h * 4); for (let i = 0; i < w * h; i++) { d[i * 4] = wide[i] * 255; d[i * 4 + 1] = near[i] * 255; d[i * 4 + 3] = 255; }
+  const d = new Uint8Array(w * h * 4); for (let i = 0; i < w * h; i++) { d[i * 4] = wide[i] * 255; d[i * 4 + 1] = near[i] * 255; }
+  const P = pathMap(m, ppm); if (P && P.w === w && P.h === h) for (let i = 0; i < w * h; i++) { d[i * 4 + 2] = P.path[i] * 255; d[i * 4 + 3] = P.paved[i] * 255; } // 1.91 : B = chemin, A = pavé
   const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 }
 
 const PARS = /* glsl */`
 varying vec3 vWP; varying vec3 vWN; varying vec4 vLoc; varying vec4 vCol; varying vec4 vSurf;
-uniform sampler2D tN; uniform sampler2D tOcc; uniform vec2 uInv; uniform vec3 uDust; uniform vec3 uDust2; uniform float uDustK; uniform vec3 uShade; uniform vec3 uGrout; uniform vec3 uLit; uniform float uWet;
+uniform sampler2D tN; uniform sampler2D tOcc; uniform vec2 uInv; uniform vec3 uDust; uniform vec3 uDust2; uniform float uDustK; uniform vec3 uShade; uniform vec3 uGrout; uniform vec3 uLit; uniform float uWet; uniform vec3 uRoad; uniform vec3 uPath;
 float gR, gM, gE, gH; vec3 gEc;
 float h21(vec2 p) { p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
 vec3 toLin(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
@@ -44,7 +46,7 @@ const BODY = /* glsl */`
 {
   int k = int(vSurf.w * 255.0 + 0.5); vec3 c = toLin(vCol.rgb); gR = vSurf.x; gM = vSurf.y; gE = vSurf.z * 4.0; gH = 0.0; gEc = vec3(0.0);
   vec2 q = vLoc.xy; bool flatUp = vWN.y > 0.6; vec3 wp = vWP; vec4 n1 = texture2D(tN, (k == 5 || k >= 10 && k <= 12 || k == 16 ? wp.xz : q + wp.xz * 0.13) * 0.085), n2 = texture2D(tN, (k == 5 || k >= 10 && k <= 12 || k == 16 ? wp.xz : q) * 0.43 + 0.37);
-  vec2 occ = texture2D(tOcc, (wp.xz + vWN.xz * 0.55) * uInv).rg; float far = smoothstep(18.0, 60.0, length(vViewPosition));
+  vec4 occT = texture2D(tOcc, (wp.xz + vWN.xz * 0.55) * uInv); vec2 occ = occT.rg; float far = smoothstep(18.0, 60.0, length(vViewPosition));
   float dust = 0.0;
   if (k == 1) { // enduit : nuances larges, usure basse, coulures sous les corniches
     c *= 0.93 + 0.14 * n1.r; c = mix(c, c * vec3(0.86, 0.83, 0.82), smoothstep(0.55, 0.85, n1.a) * smoothstep(1.0, 8.5, wp.y) * 0.55);
@@ -65,7 +67,18 @@ const BODY = /* glsl */`
     c *= 0.84 + 0.24 * id; c *= 0.9 + 0.2 * n1.r; c = mix(c, c * 1.12, (1.0 - smoothstep(0.05, 0.13, ed)) * 0.6); float gs = smoothstep(0.5, 0.75, (1.0 - smoothstep(0.0, 0.14, ed)) * 0.55 + n2.r * 0.5); vec3 gc = mix(uDust, uDust2, n2.g); c = mix(mix(c, uGrout, j * 0.7), gc, gs * 0.85); gH = (1.0 - j) * 0.018 * (1.0 - far); gR = 0.92;
     dust = smoothstep(0.42, 0.62, occ.g * 0.75 + occ.r * 0.3 + n1.r * 0.62 + (n2.r - 0.5) * 0.3);
   } else if (k == 11) { // pelouse
-    float s = n1.r * 0.6 + n2.r * 0.4, st = texture2D(tN, wp.xz * 0.021).r; c = mix(c * 0.82, uDust2, s * 0.75); c = mix(c, c * vec3(1.18, 1.12, 0.86), smoothstep(0.45, 0.8, st) * 0.7); c *= 0.9 + 0.2 * n2.g; float w = smoothstep(0.66, 0.74, st * 0.5 + n1.r * 0.5); c = mix(c, uDust, w * 0.55); gH = n2.g * 0.03 * (1.0 - far); gR = 0.96;
+    #ifdef LITE
+    c = mix(c * 0.88, uDust2, (n1.r * 0.6 + n2.r * 0.4) * 0.62); c *= 0.9 + 0.2 * n2.g; if (occT.b > 0.35) c = mix(c, mix(uPath * (0.9 + 0.2 * n2.r), uRoad * (0.86 + 0.24 * h21(floor(wp.xz / vec2(0.62, 0.46)))), step(0.5, occT.a)), smoothstep(0.4, 0.52, occT.b + (n1.r - 0.5) * 0.35));
+#else
+    float s = n1.r * 0.6 + n2.r * 0.4, st = texture2D(tN, wp.xz * 0.021).r, st2 = texture2D(tN, wp.xz * 0.0093 + 0.4).g; c = mix(c * 0.84, uDust2, s * 0.62); c = mix(c, c * vec3(1.14, 1.1, 0.84), smoothstep(0.45, 0.8, st) * 0.6); c = mix(c, c * vec3(0.78, 0.9, 0.86), smoothstep(0.5, 0.72, st2) * 0.55);
+    float bl = texture2D(tN, vec2(wp.x * 1.9 + wp.z * 0.6, wp.z * 1.9 - wp.x * 0.6)).g; c *= 0.86 + 0.28 * mix(bl, 0.5, far); gH = (n2.g * 0.02 + bl * 0.012) * (1.0 - far); gR = 0.96;
+    float e = occT.b + ((n1.r - 0.5) * 0.42 + (n2.r - 0.5) * 0.26) * step(0.01, occT.b); // chemins au bord irrégulier
+    if (e > 0.18) { float rim = smoothstep(0.2, 0.4, e), dirt = smoothstep(0.4, 0.5, e); c = mix(c, c * 0.72, rim * (1.0 - dirt)); vec3 dc = uPath * (0.86 + 0.26 * n1.r) * (0.92 + 0.16 * n2.g); dc = mix(dc, dc * 0.8, smoothstep(0.6, 0.45, e) * 0.5); vec2 pq = wp.xz * 3.1; float peb = step(0.83, h21(floor(pq))) * smoothstep(0.42, 0.26, length(fract(pq) - 0.5)); dc = mix(dc, dc * 1.28 + 0.03, peb * (1.0 - far)); 
+      float pv = smoothstep(0.42, 0.62, occT.a + (n2.r - 0.5) * 0.35); if (pv > 0.0) { // pavés arrondis, posés en rangées décalées
+        vec2 ps = vec2(0.62, 0.46), pp = wp.xz + (n1.gb - 0.5) * 0.14; float r = floor(pp.y / ps.y); vec2 g = vec2(pp.x / ps.x + mod(r, 2.0) * 0.5, r), f = (vec2(fract(g.x), fract(pp.y / ps.y)) - 0.5) * ps; float id = h21(vec2(floor(g.x), r)); vec2 qq = abs(f) - ps * 0.5 + 0.12; float sd = length(max(qq, 0.0)) + min(max(qq.x, qq.y), 0.0) - 0.12, fw = max(fwidth(wp.x), fwidth(wp.z)), jf = 1.0 - smoothstep(0.03, 0.16, fw), jn = smoothstep(-0.045 - fw, -0.012, sd);
+        vec3 pc = uRoad * (0.84 + 0.3 * id) * (0.93 + 0.14 * n2.r); pc = mix(pc, pc * 1.14, smoothstep(-0.05, -0.12, sd) * 0.5 * jf); pc = mix(pc, mix(uGrout * 0.8, uDust2 * 0.7, smoothstep(0.55, 0.7, n1.r)), jn * mix(0.35, 0.8, jf)); dc = mix(dc, pc, pv); gH = mix(gH, (1.0 - jn) * 0.016 * jf * (1.0 - far), pv); gR = mix(gR, 0.84, pv); }
+      c = mix(c, dc, dirt); }
+#endif
   } else if (k == 12) { // chaussée humide
     c *= 0.86 + 0.24 * n1.r; c *= 0.93 + 0.14 * n2.g; vec2 e = abs(fract(wp.xz / 4.0) - 0.5) * 4.0; float j = jointLine(2.0 - max(e.x, e.y), 0.02); c = mix(c, c * 0.45, j); float pud = smoothstep(0.52, 0.62, texture2D(tN, wp.xz * 0.04 + 0.3).r + (n1.r - 0.5) * 0.2) * uWet; gR = mix(0.62 - n2.g * 0.12, 0.06, pud); c = mix(c, c * 0.5, pud); gM = pud * 0.25; gH = (1.0 - j) * 0.006 + (1.0 - pud) * n2.g * 0.004 * (1.0 - far);
   } else if (k == 16) { // neige tassée, plaques de métal dégagées
@@ -101,17 +114,18 @@ const BODY = /* glsl */`
 // params : { dust, dust2, dustK, shade, grout, lit, wet, size, occ, low }
 export function paintMaterial(o) {
   const c = h => new THREE.Color(h), m = o.low ? new THREE.MeshLambertMaterial() : new THREE.MeshStandardMaterial({ roughness: 1, metalness: 1, envMapIntensity: 1 }); // préréglage Bas : éclairage simple, bien plus léger
-  const U = m.userData.U = { tN: { value: paintNoise() }, tOcc: { value: o.occ }, uInv: { value: new THREE.Vector2(1 / o.size[0], 1 / o.size[1]) }, uDust: { value: c(o.dust) }, uDust2: { value: c(o.dust2 || o.dust) }, uDustK: { value: o.dustK ?? 1 }, uShade: { value: new THREE.Vector3(...(o.shade || [0.36, 0.33, 0.46])) }, uGrout: { value: c(o.grout || '#8a7a66') }, uLit: { value: c(o.lit || '#ffb347') }, uWet: { value: o.wet || 0 } };
+  const U = m.userData.U = { tN: { value: paintNoise() }, tOcc: { value: o.occ }, uInv: { value: new THREE.Vector2(1 / o.size[0], 1 / o.size[1]) }, uDust: { value: c(o.dust) }, uDust2: { value: c(o.dust2 || o.dust) }, uDustK: { value: o.dustK ?? 1 }, uShade: { value: new THREE.Vector3(...(o.shade || [0.36, 0.33, 0.46])) }, uGrout: { value: c(o.grout || '#8a7a66') }, uLit: { value: c(o.lit || '#ffb347') }, uWet: { value: o.wet || 0 }, uRoad: { value: c(o.road || '#c9b698') }, uPath: { value: c(o.path || o.dust) } };
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aCol; attribute vec4 aLoc; attribute vec4 aSurf; varying vec3 vWP; varying vec3 vWN; varying vec4 vLoc; varying vec4 vCol; varying vec4 vSurf;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP = (modelMatrix * vec4(position, 1.0)).xyz; vWN = mat3(modelMatrix) * normal; vLoc = aLoc; vCol = aCol; vSurf = aSurf;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + PARS).replace('#include <color_fragment>', BODY)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gR;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = gM;')
       .replace('#include <normal_fragment_maps>', o.low ? '' : '{ vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1); vec3 gd = sign(det) * (dFdx(gH) * r1 + dFdy(gH) * r2); vec3 nn = abs(det) * normal - gd; float l2 = dot(nn, nn); if (l2 > 1e-30) normal = nn * inversesqrt(l2); }')
-      .replace('#include <opaque_fragment>', 'outgoingLight = min(outgoingLight, vec3(2.6)); if (!(outgoingLight.x + outgoingLight.y + outgoingLight.z < 1000.0)) outgoingLight = diffuseColor.rgb * 0.5; // jamais de valeur invalide (le halo en ferait une tache noire)\n#include <opaque_fragment>')
+      .replace('#include <opaque_fragment>', 'outgoingLight = clamp(outgoingLight, vec3(0.0), vec3(2.6)); if (!(outgoingLight.x + outgoingLight.y + outgoingLight.z < 1000.0)) outgoingLight = vec3(0.2); // jamais de valeur invalide (le halo en ferait une tache noire)\n#include <opaque_fragment>')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += (dot(gEc, gEc) > 0.0 ? gEc : diffuseColor.rgb) * gE;');
   };
-  m.customProgramCacheKey = () => 'paint190' + (o.low ? 'L' : ''); return m;
+  if (o.low) m.defines = { ...(m.defines || {}), LITE: 1 };
+  m.customProgramCacheKey = () => 'paint191' + (o.low ? 'L' : ''); return m;
 }
 
 // ---------- constructeur de géométrie : pièces regroupées par zones de 32 m (tri rapide hors champ) ----------

@@ -3704,7 +3704,12 @@
 "Récompense de l'album": "Album reward",
 "posséder 10 skins d'armes.": "own 10 weapon skins.",
 "ton adversaire fait une émote, puis disparaît avec cet effet": "your opponent does an emote, then vanishes with this effect",
-"— Aucun titre —": "— No title —"
+"— Aucun titre —": "— No title —",
+"BOUTON ⤒": "⤒ BUTTON",
+"BOUTON ⤓": "⤓ BUTTON",
+"BOUTON F": "F BUTTON",
+"DISTRIBUTEUR : TU AS DÉJÀ TOUS TES PV": "DISPENSER: YOU ARE ALREADY AT FULL HEALTH",
+"⚠ HORS DE LA ZONE : RETOURNE DANS LE CERCLE !": "⚠ OUT OF THE ZONE: GET BACK IN THE CIRCLE!"
 },
 "patterns": [
 [
@@ -4374,6 +4379,38 @@
 [
 "^\\+(\\d+) Éclats !$",
 "+$1 Shards!"
+],
+[
+"^(.+) POUR SAUTER · SAUT AUTOMATIQUE DANS (\\d+) s$",
+"$t1 TO JUMP · AUTO JUMP IN $2 s"
+],
+[
+"^LES PORTES S'OUVRENT DANS (\\d+) s$",
+"DOORS OPEN IN $1 s"
+],
+[
+"^PARACHUTE · (.+) POUR TE DIRIGER · (.+) POUR DESCENDRE PLUS VITE · (-?\\d+) m$",
+"PARACHUTE · $1 TO STEER · $t2 TO DIVE · $3 m"
+],
+[
+"^(.+) — OUVRIR LE COFFRE$",
+"$t1 — OPEN THE CHEST"
+],
+[
+"^(.+) — DISTRIBUTEUR : SOIN COMPLET$",
+"$t1 — DISPENSER: FULL HEAL"
+],
+[
+"^DISTRIBUTEUR EN RECHARGE · (\\d+) s$",
+"DISPENSER RECHARGING · $1 s"
+],
+[
+"^MAINTIENS (.+) POUR RELEVER (.+)$",
+"HOLD $t1 TO REVIVE $2"
+],
+[
+"^(.+) EST ÉLIMINÉ · (\\d+) JOUEUR\\(S\\) EN VIE$",
+"$1 IS ELIMINATED · $2 PLAYER(S) ALIVE"
 ]
 ]
 }

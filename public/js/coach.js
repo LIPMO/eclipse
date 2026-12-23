@@ -33,7 +33,7 @@ export class Coach {
   // appelé à chaque mise à jour de l'interface (15 fois par seconde)
   update(now) {
     const g = this.g, L = g.local; if (!L || g.ended || this.over) return;
-    const l = this.last;
+    const l = this.last; this.el.style.visibility = g.me && !g.me.al ? 'hidden' : ''; // 1.91 : ne recouvre pas le résumé des dégâts
     if (l && g.me?.al) {
       const d = Math.hypot(L.pos[0] - l.x, L.pos[2] - l.z); if (d < 3) this.c.dist += d; // un grand saut = réapparition
       this.c.turn += Math.abs(Math.atan2(Math.sin(L.yaw - l.yaw), Math.cos(L.yaw - l.yaw)));

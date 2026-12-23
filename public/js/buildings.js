@@ -3,11 +3,13 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Builder, K } from './paint.js';
+import { TREES, plant, garlands } from './scenery.js';
+import { lookOf } from './arch.js';
 const col = c => new THREE.Color(c);
 // boîte : taille, centre, couleur (coordonnées locales du meuble)
 const P = (w, h, d, x, y, z, c, b = 'solid') => ({ w, h, d, x, y, z, c, b });
 const FABRIC = ['#5a6b8c', '#8c5a5a', '#5f7d5a', '#7a6a55', '#454d5c', '#9a7b4f', '#6b5a8c'], BLANKET = ['#c94f4f', '#4f7fc9', '#d9b54a', '#5aa37a', '#a35aa3', '#e07a4f'];
-const CARS = ['#c92a2a', '#2a5ac9', '#e8e8e8', '#222428', '#d9a62a', '#3a8a5a', '#7a7f88'], BOOKS = ['#b33', '#36a', '#3a6', '#c93', '#639', '#e64', '#2aa'];
+const CARS = ['#d8503c', '#3f7fc4', '#f2eee4', '#4a5466', '#ecb43c', '#4f9f78', '#9fb4c4'], BOOKS = ['#b33', '#36a', '#3a6', '#c93', '#639', '#e64', '#2aa'];
 function parts(type, seed) {
   const f = FABRIC[seed % FABRIC.length], wd = '#8a5a34', wdd = '#5a3a20', W = '#f2f0ea', st = '#c8ccd2', dk = '#26282c';
   switch (type) {
@@ -29,7 +31,7 @@ function parts(type, seed) {
     case 'rack': { const o = []; for (const x of [-1.95, 1.95]) for (const z of [-0.55, 0.55]) o.push(P(0.1, 3.3, 0.1, x, 1.65, z, '#2f5fb3')); for (const y of [0.15, 1.25, 2.35]) { o.push(P(4, 0.08, 1.2, 0, y, 0, '#e8762a')); for (let k = 0; k < 3; k++) if ((seed + k + y * 3 | 0) % 4) { const h = 0.6 + ((seed + k) % 3) * 0.12; o.push(P(1.1, h, 0.95, -1.3 + k * 1.3, y + 0.04 + h / 2, 0, (seed + k) % 2 ? '#b98a55' : '#a87a48')); } } return o; }
     case 'pallet': return [P(1.3, 0.15, 1.3, 0, 0.075, 0, '#c9a46a'), P(1.2, 1.05, 1.2, 0, 0.67, 0, '#b98a55'), P(1.22, 0.06, 1.22, 0, 0.95, 0, '#e8e2d0')];
     case 'forklift': return [P(1.3, 1.1, 1.5, 0, 0.75, 0.35, '#f2b705'), P(1.1, 0.06, 1.1, 0, 2.08, 0.4, dk), ...[[-0.55, -0.05], [0.55, -0.05], [-0.55, 0.85], [0.55, 0.85]].map(([x, z]) => P(0.06, 1.0, 0.06, x, 1.55, z, dk)), P(1.0, 2.1, 0.12, 0, 1.05, -0.65, '#3a3d42'), P(0.14, 0.06, 1.0, -0.3, 0.12, -1.2, dk), P(0.14, 0.06, 1.0, 0.3, 0.12, -1.2, dk), ...[[-0.62, -0.2], [0.62, -0.2], [-0.62, 0.95], [0.62, 0.95]].map(([x, z]) => P(0.25, 0.55, 0.55, x, 0.28, z, '#111'))];
-    case 'container': { const c = ['#c0392b', '#2471a3', '#1e8449', '#b9770e', '#7d3c98'][seed % 5], o = [P(2.5, 2.6, 6, 0, 1.3, 0, c)]; for (let k = -2.7; k <= 2.7; k += 0.45) { o.push(P(2.54, 2.5, 0.06, 0, 1.3, k, col(c).multiplyScalar(0.75).getStyle())); } return o; }
+    case 'container': { const c = ['#d0603c', '#3d86b0', '#4f9a6c', '#d9a040', '#8f9aa8'][seed % 5], o = [P(2.5, 2.6, 6, 0, 1.3, 0, c)]; for (let k = -2.7; k <= 2.7; k += 0.45) { o.push(P(2.54, 2.5, 0.06, 0, 1.3, k, mixC(c, '#1c1a2a', 0.3))); } return o; }
     case 'pump': return [P(0.9, 0.15, 0.55, 0, 0.075, 0, '#8a8f96'), P(0.8, 1.55, 0.45, 0, 0.9, 0, W), P(0.82, 0.25, 0.47, 0, 1.45, 0, '#d93a2b'), P(0.4, 0.22, 0.02, 0, 1.1, 0.235, '#7fe0ff', 'glow'), P(0.08, 0.6, 0.08, 0.45, 0.85, 0, dk)];
     case 'pillar': return [P(0.5, 4.6, 0.5, 0, 2.3, 0, W), P(0.52, 0.4, 0.52, 0, 3.6, 0, '#d93a2b')];
     case 'cashier': return [P(2.2, 1.0, 0.75, 0, 0.5, 0, wd), P(2.24, 0.05, 0.79, 0, 1.02, 0, '#ececec'), P(0.4, 0.22, 0.35, 0.5, 1.15, 0, dk), P(0.3, 0.2, 0.02, 0.5, 1.33, -0.1, '#7fe0ff', 'glow')];
@@ -72,7 +74,7 @@ const WOODC = new Set(['#8a5a34', '#5a3a20', '#c9a46a', '#b98a55', '#a8774a', '#
 // cylindre couché (roues, bottes de foin) : axe horizontal d'angle a
 function drum(B, x, y, z, r, len, a, o, seg = 14) {
   const c = Math.cos(a), s = Math.sin(a), P = (k, t) => { const q = k / seg * Math.PI * 2, u = Math.cos(q) * r; return [x + c * t - s * u, y + Math.sin(q) * r, z - s * t - c * u]; }, N = k => { const q = k / seg * Math.PI * 2; return [-s * Math.cos(q), Math.sin(q), -c * Math.cos(q)]; }, h = len / 2, w = 6.283 * r / seg;
-  for (let k = 0; k < seg; k++) B.quad([P(k, -h), P(k, h), P(k + 1, h), P(k + 1, -h)], [N(k), N(k), N(k + 1), N(k + 1)], { ...o, uv: [[0, k * w], [len, k * w], [len, k * w + w], [0, k * w + w]] });
+  for (let k = 0; k < seg; k++) B.quad([P(k + 1, -h), P(k + 1, h), P(k, h), P(k, -h)], [N(k + 1), N(k + 1), N(k), N(k)], { ...o, uv: [[0, k * w + w], [len, k * w + w], [len, k * w], [0, k * w]] });
   for (const t of [-1, 1]) { const Q = Array.from({ length: seg }, (_, k) => P(k, h * t)); if (t < 0) Q.reverse(); B.quad(Q, [c * t, 0, -s * t], { ...o, c: o.cap || o.c, k: o.capK ?? o.k, uv: Q.map((_, k) => [Math.cos(k / seg * 6.283) * r, Math.sin(k / seg * 6.283) * r]) }); }
 }
 // volume défini par un profil latéral [z, y] (sens horaire vu de +X), de largeur variable w(y)
@@ -91,32 +93,37 @@ function car(B, W, a, c, hi) {
   bx(0, 0.36, -2.13, 1.76, 0.2, 0.12, dk); bx(0, 0.36, 2.12, 1.76, 0.2, 0.12, dk); bx(0, 0.62, -2.15, 0.9, 0.13, 0.05, dk);
   for (const s of [-1, 1]) { bx(s * 0.7, 0.7, -2.14, 0.38, 0.13, 0.06, { c: '#fff3cf', e: 0.9 }); bx(s * 0.72, 0.74, 2.12, 0.36, 0.12, 0.05, { c: '#ff3b30', e: 0.8 }); for (const z of [-1.35, 1.35]) { const p = W(s * 0.9, 0.35, z); drum(B, p[0], p[1], p[2], 0.35, 0.24, a, { c: '#16171c', k: K.PAINT, r: 0.9, cap: '#c9ced6' }, hi ? 14 : 8); if (hi) { const q = W(s * 1.022, 0.35, z); drum(B, q[0], q[1], q[2], 0.12, 0.012, a, { c: '#3a3f48' }, 8); } } }
 }
-function tree(B, x, z, seed, hi, big = 1) {
-  const R = k => (Math.sin(seed * 12.9 + k * 78.2) * 43758.5) % 1, r = k => Math.abs(R(k)), G = [['#4f9440', '#6bb04c'], ['#5f9f3c', '#86bd4e'], ['#3f8748', '#5fa85c']][seed % 3];
-  B.lathe(x, z, [[0.34, 0], [0.22, 0.5], [0.18, 2.2], [0.12, 3.6]], hi ? 8 : 5, { c: '#7d5a3e', k: K.WOOD });
-  const n = hi ? 11 : 4; for (let k = 0; k < n; k++) { const a = k * 2.4 + seed, up = k / n, d = 1.35 * Math.sin(Math.PI * (0.25 + up * 0.62)); B.blob(x + Math.cos(a) * d * big, 3.55 + up * 2.3 + r(k) * 0.25, z + Math.sin(a) * d * big, (hi ? 0.92 + r(k + 9) * 0.3 : 1.45) * big, { c: G[k % 2] }, 0.88, seed + k * 3, hi ? 9 : 6); }
-  B.blob(x, 4.5, z, 1.5 * big, { c: G[0] }, 0.95, seed + 31, hi ? 9 : 6);
-}
-export function buildStructures(scene, map, { mat, q = 2 } = {}) {
-  const S = map.structures; if (!S) return; const hi = q > 0, B = new Builder(40), C = new Builder(1e6), glass = [], net = [];
+export function buildStructures(scene, map, { mat, q = 2, look = {} } = {}) {
+  const S = map.structures; if (!S) return null; const hi = q > 0, nat = look.nat || {}, OUT = new Builder(40), IN = new Builder(24), indoor = new Set(S.buildings.flatMap(b => b.props)), GR = (TREES[nat.tree === 'cypress' || nat.tree === 'blossom' ? 'round' : nat.tree] || TREES.round)[0]; let B = OUT; const C = new Builder(1e6), glass = [], net = [];
   const sh = (x, y, z, w, h, d, ry = 0) => { if (hi) C.box(x, y, z, w, h, d, { c: '#ffffff' }, ry, 'xXzZYy'); };
   // --- meubles et décor ---
   S.props.forEach((pr, n) => {
+    B = indoor.has(pr) ? IN : OUT; // 1.91 : meubles à part, dessinés seulement quand on est assez près pour les voir
     const seed = Math.abs(Math.round(pr.x * 7 + pr.z * 13)) + n, a = -pr.rot * Math.PI / 2, c = Math.cos(a), s = Math.sin(a), y0 = pr.y || 0, W = (x, y, z) => [pr.x + x * c + z * s, y0 + y, pr.z - x * s + z * c]; W.n = (x, y, z) => { const l = Math.hypot(x, y, z) || 1; return [(x * c + z * s) / l, y / l, (-x * s + z * c) / l]; }; W.ry = a;
     if (pr.type === 'car') { car(B, W, a, CARS[seed % CARS.length], hi); sh(pr.x, 0.65, pr.z, 1.8, 0.7, 4.2, a); sh(pr.x, 1.25, pr.z, 1.4, 0.5, 1.9, a); return; }
-    if (pr.type === 'tree') { tree(B, pr.x, pr.z, seed, hi); sh(pr.x, 1.8, pr.z, 0.36, 3.6, 0.36); if (hi) for (const [dx, dy, dz, r] of [[0, 4.3, 0, 2.05], [0.3, 5.6, -0.1, 1.2]]) C.blob(pr.x + dx, dy, pr.z + dz, r, { c: '#ffffff' }, 0.85, seed, 8); return; }
-    if (pr.type === 'bush') { for (const [dx, dz, r, k] of [[0, 0, 0.62, 0], [0.4, 0.2, 0.45, 1], [-0.38, -0.1, 0.48, 0]]) B.blob(pr.x + dx, r * 0.75, pr.z + dz, r, { c: ['#4f9440', '#6bb04c'][k] }, 0.85, seed + dx * 9, hi ? 8 : 5); sh(pr.x, 0.45, pr.z, 1.1, 0.8, 0.9); return; }
-    if (pr.type === 'hedge') { const p = W(0, 0.6, 0); B.box(p[0], p[1], p[2], 3.56, 1.2, 0.74, { c: '#4f9440', k: K.LEAF, lo: 0.55 }, a); for (let k = 0; k < (hi ? 9 : 5); k++) { const u = (k / (hi ? 8 : 4) - 0.5) * 3.2, p2 = W(u, 1.15, (k % 2 - 0.5) * 0.12); B.blob(p2[0], p2[1], p2[2], 0.36, { c: k % 2 ? '#6bb04c' : '#5aa044' }, 0.6, k + seed, 6); } sh(p[0], 0.65, p[2], 3.5, 1.25, 0.7, a); return; }
+    if (pr.type === 'tree') { const ty = nat.mix && seed % 3 === 0 ? nat.mix : nat.tree || 'round'; plant(B, pr.x, pr.z, seed, ty, hi); sh(pr.x, 1.8, pr.z, 0.36, 3.6, 0.36); if (hi) for (const [dx, dy, dz, r] of ty === 'pine' ? [[0, 3.1, 0, 1.75], [0, 4.8, 0, 1.3], [0, 6.5, 0, 0.8]] : ty === 'cypress' ? [[0, 3.6, 0, 0.95], [0, 5.2, 0, 0.75]] : [[0, 4.3, 0, 2.05], [0.3, 5.6, -0.1, 1.2]]) C.blob(pr.x + dx, dy, pr.z + dz, r, { c: '#ffffff' }, 0.85, seed, 8); return; }
+    if (pr.type === 'bush') { for (const [dx, dz, r, k] of [[0, 0, 0.62, 0], [0.4, 0.2, 0.45, 1], [-0.38, -0.1, 0.48, 0]]) B.blob(pr.x + dx, r * 0.75, pr.z + dz, r, { c: GR[k] }, 0.85, seed + dx * 9, hi ? 8 : 5); sh(pr.x, 0.45, pr.z, 1.1, 0.8, 0.9); return; }
+    if (pr.type === 'hedge') { const p = W(0, 0.6, 0); B.box(p[0], p[1], p[2], 3.56, 1.2, 0.74, { c: GR[0], k: K.LEAF, lo: 0.55 }, a); for (let k = 0; k < (hi ? 9 : 5); k++) { const u = (k / (hi ? 8 : 4) - 0.5) * 3.2, p2 = W(u, 1.15, (k % 2 - 0.5) * 0.12); B.blob(p2[0], p2[1], p2[2], 0.36, { c: GR[k % 2] }, 0.6, k + seed, 6); } sh(p[0], 0.65, p[2], 3.5, 1.25, 0.7, a); return; }
+    if (pr.type === 'rock' || pr.type === 'boulder') { // rocher : bloc arrondi à facettes, mousse sur le dessus, exactement au gabarit de la collision
+      const sx = (pr.rot % 2 ? pr.d : pr.w) / 2, sz = (pr.rot % 2 ? pr.w : pr.d) / 2, H = pr.h, NA = 7, NV = 3, e = (v, p) => Math.sign(v) * Math.pow(Math.abs(v), p), rc = nat.tree === 'cypress' || nat.tree === 'autumn' ? '#d2c0a4' : nat.tree === 'pine' ? '#8f979f' : '#b0aca2', q = (a, b) => { const v = Math.sin(seed * 12.9 + a * 78.2 + b * 37.7) * 43758.5; return v - Math.floor(v); };
+      const RH = [-0.03, 0.42, 0.84, 1], RR = [1.06, 1.05, 0.72, 0], P = (i, j) => { const J = j % NA, t = (J + (i % 2) * 0.5 + (q(i, J) - 0.5) * 0.45) / NA * Math.PI * 2 + seed, k = RR[i] * (0.94 + q(J, i + 5) * 0.12); return i === NV ? [pr.x + (q(1, 1) - 0.5) * sx * 0.5, y0 + H, pr.z + (q(2, 2) - 0.5) * sz * 0.5] : [pr.x + e(Math.cos(t), 0.66) * sx * k, y0 + H * (RH[i] + (i ? (q(J, i + 9) - 0.5) * 0.2 : 0)), pr.z - e(Math.sin(t), 0.66) * sz * k]; }; // pans irréguliers, taillés
+      const tri = (A, D, G, n) => { const u = D.map((v, k) => v - A[k]), w = G.map((v, k) => v - A[k]); let N = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]; const l = Math.hypot(...N) || 1; N = N.map(x => x / l); const top = N[1] > 0.62 && nat.tree !== 'cypress' && nat.tree !== 'autumn'; B.quad([A, D, G], N, { c: top ? GR[1] : mixC(rc, N[1] > 0.3 ? '#ffffff' : '#5f5c70', 0.05 + n * 0.16), k: top ? K.LEAF : K.PLASTER, r: 0.92, ao: [A, D, G].map(p => p[1] < 0.1 ? 0.62 : 1), uv: [A, D, G].map(p => [p[0] + p[2], p[1]]) }); };
+      for (let i = 0; i < NV; i++) for (let j = 0; j < NA; j++) { const o = i % 2, a = P(i, j), b2 = P(i, j + 1), c2 = P(i + 1, j + o), d2 = P(i + 1, j + 1 + o); if (i === NV - 1) { tri(a, b2, c2, q(i, j)); continue; } if (o) { tri(a, b2, c2, q(i, j)); tri(b2, d2, c2, q(j, i)); } else { tri(a, b2, c2, q(i, j)); tri(b2, d2, c2, q(j, i)); } }
+      sh(pr.x, H * 0.45, pr.z, sx * 1.75, H * 0.9, sz * 1.75); return; }
+    if (pr.type === 'log') { const p = W(0, 0.42, 0); drum(B, p[0], p[1], p[2], 0.425, 3.2, a, { c: '#8a6242', k: K.WOOD, cap: '#e0bd8a' }, hi ? 14 : 8); for (const t of [-1.605, 1.605]) { const q2 = W(t, 0.42, 0); drum(B, q2[0], q2[1], q2[2], 0.24, 0.012, a, { c: '#c49a64' }, 10); } if (hi) for (const t of [-0.9, 0.2, 1.1]) { const q2 = W(t, 0.72, 0.1); B.blob(q2[0], q2[1], q2[2], 0.24, { c: GR[1] }, 0.55, seed + t * 9, 6); } sh(p[0], 0.42, p[2], 3.1, 0.8, 0.8, a); return; }
+    if (pr.type === 'muret') { const wl = nat.wall || '#d8c8aa', p = W(0, 0.5, 0); B.box(p[0], 0.5, p[2], 3.56, 1, 0.52, { c: wl, k: K.STONE }, a); const t = W(0, 1.07, 0); B.box(t[0], 1.07, t[2], 3.66, 0.16, 0.64, { c: mixC(wl, '#ffffff', 0.4), k: K.PLASTER }, a, 'xXzZYy'); for (const e of [-1.62, 1.62]) { const q2 = W(e, 0.58, 0); B.box(q2[0], 0.58, q2[2], 0.4, 1.16, 0.62, { c: mixC(wl, '#ffffff', 0.25), k: K.STONE }, a); } if (hi) for (const e of [-0.9, 0.5]) { const q2 = W(e + (seed % 5) * 0.1, 0.3, 0.2); B.blob(q2[0], 0.24, q2[2], 0.32, { c: GR[seed % 2] }, 0.8, seed + e, 6); } sh(p[0], 0.56, p[2], 3.5, 1.1, 0.55, a); return; }
     if (pr.type === 'hay') { const p = W(0, 0.6, 0); drum(B, p[0], p[1], p[2], 0.6, 1.2, a, { c: '#dcb452', k: K.CLOTH, cap: '#c99a3c' }, hi ? 16 : 9); for (const t of [-0.3, 0.3]) { const q2 = W(t, 0.6, 0); drum(B, q2[0], q2[1], q2[2], 0.612, 0.05, a, { c: '#a87a34' }, hi ? 16 : 9); } sh(p[0], 0.6, p[2], 1.15, 1.1, 1.1, a); return; }
     if (pr.type === 'plant') { const p = W(0, 0, 0); B.lathe(p[0], p[2], [[0.14, y0], [0.2, y0 + 0.36], [0.23, y0 + 0.36], [0.23, y0 + 0.42], [0.0, y0 + 0.4]], hi ? 10 : 6, { c: ['#d9835a', '#e8e2d4', '#4f8f9a'][seed % 3] }); for (let k = 0; k < 3; k++) B.blob(p[0] + Math.cos(k * 2.1 + seed) * 0.13, y0 + 0.66 + k * 0.17, p[2] + Math.sin(k * 2.1 + seed) * 0.13, 0.25, { c: k % 2 ? '#6bb04c' : '#4f9440' }, 1.1, seed + k, 6); return; }
     let top = 0, wd = 0, dp = 0; for (const o of parts(pr.type, seed)) {
       if (o.b === 'glass') { net.push([W(o.x, o.y, o.z), o, a]); continue; }
+      if (pr.type === 'wheat' && hi) { const h = 0.52; const p = W(o.x, h / 2, o.z); B.box(p[0], p[1], p[2], 7.4, h, 0.5, { c: o.c, k: K.LEAF, r: 0.95, lo: 0.5 }, a, 'xXzZY'); continue; } // les épis sont dessinés par nature.js
       if (o.ico) { const p = W(o.x, o.y, o.z); B.blob(p[0], p[1], p[2], o.ico, { c: o.c }, 0.85, seed, 7); continue; }
       if (o.cyl) { const p = W(o.x, o.y, o.z), [r1, r0, h] = o.cyl, y = p[1] - h / 2; B.lathe(p[0], p[2], [[r0, y], [r1, y + h], [0.001, y + h]], hi ? 16 : 9, { c: o.c, k: o.b === 'glow' ? K.GLASS : K.PAINT, r: 0.6, e: o.b === 'glow' ? 0.3 : 0 }); top = Math.max(top, o.y + h / 2); wd = Math.max(wd, r0 * 1.7); dp = Math.max(dp, r0 * 1.7); continue; }
       const p = W(o.x, o.y, o.z), glow = o.b === 'glow'; B.box(p[0], p[1], p[2], o.w, o.h, o.d, { c: o.c.length === 4 ? '#' + [...o.c.slice(1)].map(x => x + x).join('') : o.c, k: glow ? K.PAINT : WOODC.has(o.c) ? K.WOOD : FABRIC.includes(o.c) || BLANKET.includes(o.c) ? K.CLOTH : K.PAINT, r: glow ? 0.2 : 0.7, e: glow ? 0.8 : 0 }, a, o.y - o.h / 2 > 0.03 ? 'xXzZYy' : 'xXzZY');
       top = Math.max(top, o.y + o.h / 2); wd = Math.max(wd, Math.abs(o.x) * 2 + o.w); dp = Math.max(dp, Math.abs(o.z) * 2 + o.d); }
     if (top > 0.4 && !y0 && !['crane', 'fence', 'streetlamp', 'goal', 'gazebo', 'stall'].includes(pr.type)) { const p = W(0, top / 2, 0); sh(p[0], p[1], p[2], wd * 0.94, top, dp * 0.94, a); } else if (hi && ['crane', 'fence', 'streetlamp', 'gazebo', 'stall'].includes(pr.type)) for (const o of parts(pr.type, seed)) if (o.w && Math.min(o.w, o.d) > 0.09) { const p = W(o.x, o.y, o.z); C.box(p[0], p[1], p[2], o.w, o.h, o.d, { c: '#ffffff' }, a, 'xXzZYy'); }
   });
+  B = OUT;
   // --- bâtiments : façades et toits de couleurs variées (visuel seulement) ---
   const WALLS = ['#f7ecd6', '#f3d2a8', '#ecb491', '#d3e2da', '#f4e0dc', '#dbe5ee', '#f5dc9e'], ROOFS = ['#c25a3e', '#d0713f', '#8a4a50', '#5a7086', '#b04a3a', '#6f7a52'];
   S.buildings.forEach((b, i) => { if (['maison', 'villa', 'bungalow', 'cafe', 'immeuble'].includes(b.k)) { b.color = WALLS[(i * 5 + b.k.length) % WALLS.length]; b.roofColor = ROOFS[(i * 7 + b.k.length) % ROOFS.length]; } else if (b.k === 'grange') { b.color = '#b8503c'; b.roofColor = '#5f4a44'; } else if (b.k === 'eglise') { b.color = '#efe4cd'; b.roofColor = '#5a7086'; } else if (b.k === 'entrepot') { b.color = '#a9bcc8'; b.roofColor = '#7a8894'; } });
@@ -148,11 +155,14 @@ export function buildStructures(scene, map, { mat, q = 2 } = {}) {
       if (house && b.k !== 'eglise') { const cp = V(a0 + A * 0.28, 0, mid + half * 0.42); B.box(cp[0], ridge - R.rise * 0.42 + 0.5, cp[2], 0.75, R.rise * 0.5 + 1.5, 0.75, { c: '#b5654a', k: K.BRICK }); B.box(cp[0], ridge - R.rise * 0.42 + 0.5 + (R.rise * 0.5 + 1.5) / 2, cp[2], 0.92, 0.16, 0.92, { c: TRIM }); } }
   });
   for (const c of S.canopies) { const cx = (c.x0 + c.x1) / 2, cz = (c.z0 + c.z1) / 2, w = c.x1 - c.x0, d = c.z1 - c.z0; B.box(cx, c.y + 0.25, cz, w, 0.6, d, { c: '#fbf6ea', k: K.METAL }, 0, 'xXzZY'); B.box(cx, c.y + 0.28, cz, w + 0.08, 0.3, d + 0.08, { c: '#e0533a', k: K.METAL }, 0, 'xXzZ'); B.quad([[c.x0, c.y - 0.05, c.z0], [c.x1, c.y - 0.05, c.z0], [c.x1, c.y - 0.05, c.z1], [c.x0, c.y - 0.05, c.z1]], [0, -1, 0], { c: '#fff6dc', e: 0.7, uv: [[0, 0], [w, 0], [w, d], [0, d]] }); sh(cx, c.y + 0.25, cz, w, 0.6, d); }
-  B.build(scene, mat, { cast: false, receive: true });
+  if (hi) garlands(B, map, [nat.band || '#e0607e', '#fbf4e4', '#f6cc55', '#2f9a9a']);
+  B.build(scene, mat, { cast: false, receive: true }); const inner = IN.build(scene, mat, { cast: false, receive: true }); for (const o of inner) o.geometry.computeBoundingSphere();
   if (hi) for (const o of C.build(scene, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), { cast: true, receive: false })) { o.userData.noAO = true; o.frustumCulled = false; }
   // vitres transparentes (on voit et on tire au travers) et filets de but
   const gs = glass.map(w => { const g = new THREE.BoxGeometry(w.vert ? 0.05 : w.w, w.h, w.vert ? w.w : 0.05); g.translate(w.x, w.y + w.h / 2, w.z); return g; }); if (gs.length) { const m = new THREE.Mesh(mergeGeometries(gs), new THREE.MeshStandardMaterial({ color: '#bfe2f2', roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.3, depthWrite: false })); scene.add(m); }
+  let wait = 0; const upd = { inner, update(cam, dt) { if ((wait -= dt) > 0) return; wait = 0.15; const D = 48 * Math.max(1, 75 / cam.fov); for (const o of inner) { const b = o.geometry.boundingSphere, r = D + b.radius; o.visible = b.center.distanceToSquared(cam.position) < r * r; } } };
   for (const [p, o, a] of net) { const m = new THREE.Mesh(new THREE.BoxGeometry(o.w, o.h, o.d), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.25, depthWrite: false })); m.position.set(...p); m.rotation.y = a; scene.add(m); }
+  return upd;
 }
 const mixC = (a, b, t) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), t).getHexString();
 // minicarte / aperçu : toits et auvents
@@ -162,6 +172,6 @@ export function drawStructures(g, map, s, ox, oy) {
   for (const c of S.canopies) { g.fillStyle = '#d9d9d2'; g.fillRect(ox + c.x0 * k, oy + c.z0 * k, (c.x1 - c.x0) * k, (c.z1 - c.z0) * k); }
   for (const b of S.buildings) { const r = b.roof; g.fillStyle = b.roofColor; g.fillRect(ox + r.x0 * k, oy + r.z0 * k, (r.x1 - r.x0) * k, (r.z1 - r.z0) * k); g.strokeStyle = 'rgba(0,0,0,.45)'; g.lineWidth = 1; g.strokeRect(ox + r.x0 * k, oy + r.z0 * k, (r.x1 - r.x0) * k, (r.z1 - r.z0) * k);
     if (r.kind === 'gable') { g.strokeStyle = 'rgba(255,255,255,.35)'; g.beginPath(); if (r.ridgeX) { g.moveTo(ox + r.x0 * k, oy + (r.z0 + r.z1) / 2 * k); g.lineTo(ox + r.x1 * k, oy + (r.z0 + r.z1) / 2 * k); } else { g.moveTo(ox + (r.x0 + r.x1) / 2 * k, oy + r.z0 * k); g.lineTo(ox + (r.x0 + r.x1) / 2 * k, oy + r.z1 * k); } g.stroke(); } }
-  for (const pr of S.props) if (pr.type === 'tree') { g.fillStyle = '#3f8a3a'; g.beginPath(); g.arc(ox + pr.x * k, oy + pr.z * k, Math.max(1.5, 2.2 * k), 0, 7); g.fill(); }
+  for (const pr of S.props) if (pr.type === 'tree') { g.fillStyle = TREES[lookOf(map).nat?.tree]?.[0][0] || '#3f8a3a'; g.beginPath(); g.arc(ox + pr.x * k, oy + pr.z * k, Math.max(1.5, 2.2 * k), 0, 7); g.fill(); }
     else if (pr.type === 'car' || pr.type === 'container') { g.fillStyle = pr.type === 'car' ? '#9aa0a8' : '#8a5a4a'; const sx = (pr.rot % 2 ? pr.d : pr.w) * k, sz = (pr.rot % 2 ? pr.w : pr.d) * k; g.fillRect(ox + pr.x * k - sx / 2, oy + pr.z * k - sz / 2, sx, sz); }
 }

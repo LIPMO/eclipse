@@ -5,6 +5,7 @@ import { parseMap, CELL, MAP_INFO } from '/shared/maps.js';
 const MAP_NAMES = Object.fromEntries(Object.entries(MAP_INFO).map(([id, i]) => [id, i.name]));
 import { FINISHERS, SKINS, OUTFITS, WEAPONS, AGENTS, MOVE, PLAYER, ARMOR, ROUND, isFfa, isLastStand, BR, GUN_LADDER, KIT, WEAPON_RULES, customSummary, lossBonus, knifePower, recoilX, RECOIL_PATTERNS, INTERP_DELAY, reloadTime, partialShells, BASH, SCOPE_LEVELS } from '/shared/data.js';
 import { tr } from './i18n.js';
+import { buildVegetation, buildChests, buildDispensers, mergePlanes, buildAirship } from './nature.js';
 import { indexBoxes, collideMove, overlaps, depenetrate, raycastBoxes, rayAABB, raySphere, hitboxes, dirFromAngles, norm, groundHeight } from '/shared/physics.js';
 import { buildEventDeco } from './eventdeco.js';
 import { passEndPanel } from './pass.js';
@@ -15,7 +16,7 @@ import { addCharm, swingCharm, buildChute, TrailFx, makeSprayDecal } from './cos
 import * as SFX from './audio.js';
 import { Fx, themeOf } from './fx.js';
 import { buildStructures } from './buildings.js';
-import { buildDecor, buildGround } from './decor.js';
+import { buildDecor } from './decor.js';
 import { buildArch, buildSky, lookOf } from './arch.js';
 import { addHands, knifeHands } from './hands.js';
 import { skinTone } from './human.js';
@@ -118,7 +119,8 @@ const fmtTime = s => { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 6
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 const ST = () => profile.settings;
-const KB = a => keyName(profile.settings.keys[a]);
+const TOUCH_KEYS = { jump: 'BOUTON ⤒', crouch: 'BOUTON ⤓', interact: 'BOUTON F' }; // 1.91 : sur écran tactile, on nomme le bouton affiché, pas une touche de clavier
+const KB = a => (TOUCH_KEYS[a] && isTouchDevice() ? TOUCH_KEYS[a] : keyName(profile.settings.keys[a]));
 
 export class Game {
   // 1.60 : un objet qui ne bouge jamais n'a pas besoin de recalculer sa matrice à chaque image
@@ -188,7 +190,7 @@ export class Game {
     this.buildMap();
     this.fx = new Fx(this); this.fx.build(); // effets visuels (1.34)
     try { this.decor = buildDecor(this.scene, this.map, { quality: ST().gfxPreset === 'low' || ST().quality === 'low' ? 'low' : 'high', softTex: this.softTex }); } catch (e) { console.warn('décor', e); } // 1.64
-    try { if (ST().gfxPreset !== 'low' && ST().quality !== 'low' && ST().grass !== false) this.ground = buildGround(this.scene, this.map, { density: ST().gfxPreset === 'extreme' ? 1.6 : ['ultra'].includes(ST().gfxPreset) ? 1.2 : ST().gfxPreset === 'medium' ? 0.5 : 1 }); } catch (e) { console.warn('herbe', e); } // 1.70
+    try { if (ST().gfxPreset !== 'low' && ST().quality !== 'low' && ST().grass !== false) this.ground = buildVegetation(this.scene, this.map, lookOf(this.map), { density: ST().gfxPreset === 'extreme' ? 1.6 : ['ultra'].includes(ST().gfxPreset) ? 1.2 : ST().gfxPreset === 'medium' ? 0.5 : 1 }); } catch (e) { console.warn('herbe', e); } // 1.70
     try { const ev = currentEvent(); if (ev) this.evDeco = buildEventDeco(this.scene, this.map, ev, { low: ST().gfxPreset === 'low' || ST().quality === 'low' }); } catch (e) { console.warn('décor de l\'événement', e); } // 1.77
     this.setupBloom();
     this.setShadows(this.shadowMode); this.extrasOn = true;
@@ -287,7 +289,7 @@ export class Game {
     const A = this.arch; if (!A?.paint) return; A.alt ||= {}; A.alt[A.mat.isMeshLambertMaterial ? 'lite' : 'full'] = A.mat; const k = on ? 'lite' : 'full', m = A.alt[k] ||= A.paint(on), old = A.mat; if (m === old) return;
     this.scene.traverse(o => { if (o.material === old) { o.material = m; } }); A.mat = m;
   }
-  setExtras(on) { this.extrasOn = on; if (this.ground) for (const o of this.ground.meshes) o.visible = on; if (this.dust) this.dust.visible = on && ST().particles !== false && ST().gfxPreset !== 'low'; this.miniEvery = on ? (menuTier() <= 2 ? 0.1 : 0.05) : 0.12; }
+  setExtras(on) { this.extrasOn = on; if (this.ground) this.ground.on = on; if (this.dust) this.dust.visible = on && ST().particles !== false && ST().gfxPreset !== 'low'; this.miniEvery = on ? (menuTier() <= 2 ? 0.1 : 0.05) : 0.12; }
 
   // ---------- halo lumineux (bloom) + vignettage : modules chargés seulement quand l'option est active ----------
   wantBloom() { return ST().bloom !== false && ST().gfxPreset !== 'low' && !this.fxOff; }
@@ -448,7 +450,7 @@ export class Game {
     const sky = buildSky(S, m, this.sunDir, aq);
     S.background = new THREE.Color(L.hor);
     S.fog = new THREE.Fog(L.fog, Math.max(th.fogNear, m.structures ? 90 : 60), m.structures ? 420 : 380);
-    S.add(new THREE.HemisphereLight(L.sky, L.gnd, L.hemi));
+    S.add(new THREE.HemisphereLight(L.sky, L.gnd, L.hemi * (low ? 1.35 : 1)));
     const sun = new THREE.DirectionalLight(L.sun, L.sunI);
     sun.position.set(W / 2, 0, H / 2).addScaledVector(this.sunDir, 130);
     sun.target.position.set(W / 2, 0, H / 2);
@@ -466,7 +468,7 @@ export class Game {
       this.scene.environment = pm.fromScene(env, 0.02).texture; this.scene.environmentIntensity = th.night ? 0.6 : 0.4; pm.dispose();
     } catch (e) { console.warn('Reflets de l\'environnement indisponibles', e); }
     this.arch = buildArch(S, m, { q: aq, shadows: this.shadowMode !== 'off', lite: aq === 0 || ST().surf === 'lite' });
-    if (m.structures) buildStructures(S, m, { mat: this.arch.mat, q: aq });
+    this.structs = m.structures ? buildStructures(S, m, { mat: this.arch.mat, q: aq, look: L }) : null;
     // zones de pose
     for (const k of ['A', 'B']) {
       const site = m.sites[k];
@@ -499,45 +501,15 @@ export class Game {
         this.barriers.add(pl);
       }
     }
-    S.add(this.barriers);
+    mergePlanes(this.barriers); S.add(this.barriers);
     // Battle Royale (1.42) : coffres et mur de la zone
     this.chestMeshes = [];
     if (this.mode === 'br') {
-      const wood = new THREE.MeshStandardMaterial({ color: '#7a4a24', roughness: 0.8 }), band = new THREE.MeshStandardMaterial({ color: '#ffcf5a', emissive: '#ffb11f', emissiveIntensity: 0.9, metalness: 0.6, roughness: 0.3 });
-      for (const [x, z] of m.chests) {
-        const c = new THREE.Group(); c.position.set(x, 0, z);
-        const body = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.55, 0.7), wood); body.position.y = 0.28; c.add(body);
-        const lid = new THREE.Group(); lid.position.set(0, 0.55, -0.35); c.add(lid);
-        const top = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.22, 0.74), wood); top.position.set(0, 0.11, 0.35); lid.add(top);
-        const b1 = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.06, 0.76), band); b1.position.set(0, 0.04, 0.35); lid.add(b1);
-        const lock = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.18, 0.05), band); lock.position.set(0, 0.42, 0.37); c.add(lock);
-        // halo lumineux (sprite additif) : pas de vraie lumière, 32 lumières faisaient chuter les FPS
-        if (!this.chestGlowTex) { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const gx = cv.getContext('2d'), gr = gx.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,214,110,0.9)'); gr.addColorStop(1, 'rgba(255,180,40,0)'); gx.fillStyle = gr; gx.fillRect(0, 0, 64, 64); this.chestGlowTex = new THREE.CanvasTexture(cv); }
-        const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.chestGlowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); glow.scale.set(2.6, 2.6, 1); glow.position.y = 0.7; c.add(glow);
-        c.userData = { lid, glow, band: b1, open: false };
-        S.add(c); this.chestMeshes.push(c);
-        Game.freeze(c, lid); // 1.60 : immobile (seul le couvercle tourne)
-      }
+      this.chestMeshes = buildChests(S, m.chests); // 1.91 : regroupés (5 dessins au lieu de 500)
       // distributeurs de soin (1.48) : borne blanche avec une croix verte lumineuse
-      this.dispMeshes = [];
-      const body = new THREE.MeshStandardMaterial({ color: '#e8edf2', roughness: 0.4, metalness: 0.3 }), cross = new THREE.MeshBasicMaterial({ color: '#3dffa8', toneMapped: false });
-      for (const [ci, cj] of (m.disp || BR.dispensers)) {
-        let b = null, bd = 1e9; for (const [fi, fj] of m.floor) { if (m.grid[fj][fi] !== '.') continue; const d = Math.hypot(fi - ci, fj - cj); if (d < bd) { bd = d; b = [fi, fj]; } }
-        const g = new THREE.Group(); g.position.set((b[0] + 0.5) * CELL, 0, (b[1] + 0.5) * CELL);
-        const k = new THREE.Mesh(new THREE.BoxGeometry(0.8, 2, 0.6), body); k.position.y = 1; g.add(k);
-        for (const [w, h] of [[0.42, 0.12], [0.12, 0.42]]) for (const z of [0.31, -0.31]) { const c = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.02), cross); c.position.set(0, 1.35, z); g.add(c); }
-        if (!this.dispGlowTex) { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const gx = cv.getContext('2d'), gr = gx.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(61,255,168,0.8)'); gr.addColorStop(1, 'rgba(61,255,168,0)'); gx.fillStyle = gr; gx.fillRect(0, 0, 64, 64); this.dispGlowTex = new THREE.CanvasTexture(cv); }
-        const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.dispGlowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); glow.scale.set(3, 3, 1); glow.position.y = 1.4; g.add(glow);
-        g.userData = { glow, cross: g.children.filter(x => x.material === cross) };
-        S.add(g); this.dispMeshes.push(g); Game.freeze(g);
-      }
+      this.dispMeshes = buildDispensers(S, (m.disp || BR.dispensers).map(([ci, cj]) => { let b = null, bd = 1e9; for (const [fi, fj] of m.floor) { if (m.grid[fj][fi] !== '.') continue; const d = Math.hypot(fi - ci, fj - cj); if (d < bd) { bd = d; b = [fi, fj]; } } return [(b[0] + 0.5) * CELL, (b[1] + 0.5) * CELL]; }));
       // dirigeable de départ (1.52)
-      { const g = new THREE.Group(), env = new THREE.MeshStandardMaterial({ color: '#7b4dff', roughness: 0.5, metalness: 0.2, emissive: '#2a1066', emissiveIntensity: 0.4 }), cab = new THREE.MeshStandardMaterial({ color: '#e8edf2', roughness: 0.5 }), glow = new THREE.MeshBasicMaterial({ color: '#ffcf5a', toneMapped: false });
-        const bal = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), env); bal.scale.set(3.2, 3.2, 9); bal.position.y = 3.4; g.add(bal);
-        const c = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.6, 5), cab); c.position.y = -0.6; g.add(c);
-        for (const x of [-1.31, 1.31]) for (let k = 0; k < 4; k++) { const w = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.5, 0.7), glow); w.position.set(x, -0.4, -1.8 + k * 1.2); g.add(w); }
-        for (const [x, y] of [[0, 6.6], [3.2, 3.4], [-3.2, 3.4]]) { const f = new THREE.Mesh(new THREE.BoxGeometry(x ? 0.15 : 2.4, x ? 2.4 : 0.15, 2), env); f.position.set(x, y, -8.4); g.add(f); } // ailerons à l'arrière (l'avant du dirigeable est vers +Z)
-        g.visible = false; S.add(g); this.busMesh = g; }
+      { const g = buildAirship(); g.visible = false; S.add(g); this.busMesh = g; }
       const zm = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 60, 96, 1, true), new THREE.MeshBasicMaterial({ color: '#b26bff', transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false }));
       zm.position.y = 30; zm.renderOrder = 3; S.add(zm); this.zoneMesh = zm;
       const nz = new THREE.Mesh(new THREE.RingGeometry(0.985, 1, 128), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }));
@@ -1998,7 +1970,7 @@ export class Game {
       else this.banner(`${this.nameOf(m.i).toUpperCase()}`, 'REMPORTE LA VICTOIRE ROYALE', '', 5);
     });
     on('brBought', m => { this.centerMsg(m.full ? 'SOIN COMPLET !' : `+${m.hp} PV`, 1.2); SFX.playPromote?.(); });
-    on('dispUsed', m => { const d = this.dispMeshes?.[m.i]; if (d) d.userData.cd = BR.dispenserCooldown; });
+    on('dispUsed', m => { const d = this.dispMeshes?.[m.i]; d?.state(BR.dispenserCooldown); });
     on('potionDone', m => { this.centerMsg(m.k === 'heal' ? '+40 PV' : '+50 ARMURE', 1.2); SFX.playPromote?.(); });
     on('killHeal', m => { this.centerMsg(`+${m.n} PV (ÉLIMINATION)`, 1.4); });
     on('chestOpen', m => { const c = this.chestMeshes?.[m.i]; if (c && !c.userData.open) { this.openChestMesh(c); SFX.playUI?.('click'); } });
@@ -2098,7 +2070,7 @@ export class Game {
       this.nextZoneMesh.visible = s.zone.nr > 0 && s.zone.nr < s.zone.r - 0.5;
       this.nextZoneMesh.scale.set(Math.max(0.1, s.zone.nr), Math.max(0.1, s.zone.nr), 1); this.nextZoneMesh.position.x = s.zone.nc[0]; this.nextZoneMesh.position.z = s.zone.nc[1];
     }
-    if (s.dsp && this.dispMeshes?.length) s.dsp.forEach((t, i) => { const d = this.dispMeshes[i]; if (!d) return; d.userData.cd = t; d.userData.glow.visible = !t; for (const c of d.userData.cross) c.visible = !t || Math.floor(performance.now() / 400) % 2 === 0; });
+    if (s.dsp && this.dispMeshes?.length) s.dsp.forEach((t, i) => { const d = this.dispMeshes[i]; d?.state(t); });
     if (s.cho && this.chestMeshes?.length) for (const i of s.cho) { const c = this.chestMeshes[i]; if (c && !c.userData.open) this.openChestMesh(c); }
     // murs de glace
     const wallIds = new Set(s.walls.map(w => w.i));
@@ -2592,10 +2564,7 @@ export class Game {
       return true;
     });
   }
-  openChestMesh(c) {
-    c.userData.open = true; c.userData.lid.rotation.x = -1.9; c.userData.lid.updateMatrix(); c.userData.glow.visible = false;
-    c.userData.band.material = c.userData.band.material.clone(); c.userData.band.material.emissiveIntensity = 0.05;
-  }
+  openChestMesh(c) { c.open(); }
   // petite boutique du Battle Royale (1.48) : seulement du soin, payé avec l'argent des coffres et des éliminations
   toggleBrShop(v = !this.brShopOpen) {
     this.brShopOpen = v && !!this.me?.al;
@@ -2817,7 +2786,7 @@ export class Game {
     for (const g of this.dropMeshes.values()) { g.userData.wm.rotation.y += dt * 1.2; g.userData.ring.material.opacity = 0.35 + Math.sin(now * 4) * 0.2; }
     this.fx?.update(dt, now);
     this.decor?.update(now, this);
-    this.ground?.update(now);
+    this.ground?.update(now, this.camera.position); this.structs?.update(this.camera, dt); this.arch?.update?.(dt);
     this.evDeco?.update(dt, this.camera.position);
     for (const m of this.projMeshes.values()) {
       const tg = m.userData.target;
@@ -3200,7 +3169,7 @@ export class Game {
       else if (downMate) hint = `MAINTIENS ${KB('interact')} POUR RELEVER ${this.nameOf(downMate.id).toUpperCase()}`;
       else if (this.me?.ib) { const b = this.busInfo; hint = b && b.go > 0 ? `LES PORTES S'OUVRENT DANS ${Math.ceil(b.go)} s` : `${KB('jump')} POUR SAUTER · SAUT AUTOMATIQUE DANS ${Math.max(0, Math.ceil(b?.left ?? 0))} s`; }
       else if (this.me?.dk) hint = `🧪 SOIN EN COURS… ${this.me.dk.toFixed(1)} s`;
-      else if (this.local.chute) hint = `PARACHUTE · ${KB('forward')}${KB('left')}${KB('back')}${KB('right')} POUR TE DIRIGER · ${KB('crouch')} POUR DESCENDRE PLUS VITE · ${Math.round(this.local.pos[1])} m`;
+      else if (this.local.chute) hint = `PARACHUTE · ${isTouchDevice() ? 'JOYSTICK' : KB('forward') + KB('left') + KB('back') + KB('right')} POUR TE DIRIGER · ${KB('crouch')} POUR DESCENDRE PLUS VITE · ${Math.round(this.local.pos[1])} m`;
       else if (this.nearChest() >= 0) hint = `${KB('interact')} — OUVRIR LE COFFRE`;
       else if (this.nearDispenser() >= 0) { const cd = this.dispMeshes[this.nearDispenser()].userData.cd; hint = cd ? `DISTRIBUTEUR EN RECHARGE · ${cd} s` : me.hp >= 100 ? 'DISTRIBUTEUR : TU AS DÉJÀ TOUS TES PV' : `${KB('interact')} — DISTRIBUTEUR : SOIN COMPLET`; }
       const z = s.zone;

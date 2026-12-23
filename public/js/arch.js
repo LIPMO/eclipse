@@ -3,6 +3,7 @@
 // AUCUNE collision ajoutée : sous 4,4 m, rien ne dépasse des murs de plus de 9 cm ; plus haut, auvents et balcons sont libres.
 import * as THREE from 'three';
 import { CELL, WALL_H } from '/shared/maps.js';
+import { TREES, plant, buildSurroundings, arenaSurroundings, overhead } from './scenery.js';
 import { Builder, K, paintMaterial, occlusionMap } from './paint.js';
 
 // ---------- ambiances ----------
@@ -14,19 +15,27 @@ const LOOK = {
   temple: { style: 'ruin', floor: K.RUIN, ground: '#dccfa6', dust: '#7f9c3c', dust2: '#adc05a', grout: '#8d7c58', shade: [0.44, 0.42, 0.5], lit: '#19b8a6', out: '#8aa556',
     zen: '#2f86cc', mid: '#92cdea', hor: '#fdf0d2', cloud: ['#ffffff', '#c9cfe0'], cover: 0.54, sun: '#ffe3ac', sunI: 3.3, sky: '#cddcec', gnd: '#cdb884', hemi: 1.25, fog: '#f0ead0', far: 'jungle', farC: ['#5f9a4c', '#7aae6c', '#a4c79c'],
     pal: [['#ead7ab', '#cdb583', '#f7ecce', '#1fa596'], ['#dfc692', '#bfa572', '#f2e2ba', '#c9702e'], ['#f0e2c2', '#cfbd94', '#fff6e0', '#1b8f9a'], ['#d9cba6', '#b7a67e', '#efe4c6', '#b8452e']] },
-  glacier: { style: 'station', floor: K.ICEFLOOR, ground: '#e2ebf5', dust: '#eef5fc', dust2: '#d6e4f3', grout: '#5a6b7c', shade: [0.42, 0.5, 0.72], lit: '#8fe6ff', out: '#eaf3fb',
+  glacier: { style: 'station', floor: K.ICEFLOOR, ground: '#e2ebf5', dust: '#eef5fc', dust2: '#d6e4f3', grout: '#a9bdd0', shade: [0.5, 0.58, 0.8], lit: '#8fe6ff', out: '#eaf3fb',
     zen: '#3f8fd8', mid: '#a6d2f2', hor: '#fdeee6', cloud: ['#ffffff', '#c4d6ec'], cover: 0.5, sun: '#ffe6c8', sunI: 2.35, sky: '#a9ccff', gnd: '#b9c9e0', hemi: 0.95, fog: '#dbe8f6', far: 'peaks', farC: ['#8fb0d0', '#a8c4de', '#c0d6ea'],
-    pal: [['#f1f5f8', '#2f4154', '#ff7a2e', '#3a4c60'], ['#dfe7ee', '#ff7a2e', '#2f4154', '#2f4154'], ['#3f556c', '#f2b52e', '#e8f0f6', '#e8f0f6'], ['#f6f8fa', '#2a8fc0', '#2f4154', '#ff7a2e'], ['#c9553a', '#2f3a48', '#f4f7fa', '#f4f7fa']] },
+    pal: [['#f1f5f8', '#4f7596', '#ff7a2e', '#4a6a88'], ['#dfe7ee', '#ff7a2e', '#4a6a88', '#4a6a88'], ['#6f9cc4', '#f2b52e', '#f4f8fb', '#f4f8fb'], ['#f6f8fa', '#2a8fc0', '#4a6a88', '#ff7a2e'], ['#e0694a', '#4a5f78', '#f4f7fa', '#f4f7fa']] },
   neon: { style: 'city', floor: K.ROAD, ground: '#8a8694', dust: '#4a4860', dust2: '#5a5874', dustK: 0.25, grout: '#1c1d30', shade: [0.42, 0.36, 0.6], lit: '#52e0ff', wet: 1, out: '#14122a',
     zen: '#0b0a28', mid: '#2a1c5c', hor: '#a2407e', cloud: ['#7a4aa0', '#2c1d58'], cover: 0.44, sun: '#b4bcff', sunI: 2.2, sky: '#c0b8f0', gnd: '#c08aa8', hemi: 2.4, fog: '#3a2260', far: 'towers', farC: ['#2a2450', '#3a2a62', '#54326e'],
     pal: [['#56597e', '#2e3050', '#8f95c0', '#ff5fb0'], ['#6b4a7a', '#33254a', '#b48fc4', '#3fe0ff'], ['#3f6478', '#22384a', '#8fc0cc', '#ffb347'], ['#74546a', '#3a2a3c', '#c9a0b0', '#6fffb0'], ['#4a4f86', '#26284c', '#8a90d0', '#ff7a4a']] },
 };
+LOOK.temple.nat = { flowers: ['#ff7ab0', '#ffffff', '#ffd23f'], flowerK: 0.42 };
 LOOK.fosse = { ...LOOK.temple, far: 'jungle' }; LOOK.igloo = LOOK.glacier; LOOK.cube = { ...LOOK.neon, zen: '#0a0820', mid: '#241650', hor: '#7a2f86' };
-const town = { ...LOOK.dune, style: 'rampart', far: 'hills' };
-LOOK.bellevue = { ...town, ground: '#d9c9ae', dust: '#cdb48c', dust2: '#bfa27a', dustK: 0.8, zen: '#3a8ad8', mid: '#94c8ee', hor: '#fde2c4', fog: '#f3e0cc', farC: ['#8fae72', '#9ab48c', '#a9bfae'], out: '#b7b98a' };
-LOOK.ville = { ...LOOK.bellevue, hor: '#ffd3ac', fog: '#f4d4b6', sun: '#ffd49a' };
-LOOK.valfleuri = { ...town, floor: K.LAWN, ground: '#84a565', dust: '#c2a676', dust2: '#a2c275', grout: '#7d8a5c', shade: [0.32, 0.42, 0.5], sun: '#ffefc8', sky: '#a8d4ff', gnd: '#9cbf78', zen: '#2f8ce0', mid: '#8ecbf2', hor: '#eaf7ee', fog: '#dcefe6', farC: ['#6fae62', '#86ba84', '#a4cbae'], out: '#86b85c' };
-LOOK.sapins = LOOK.valfleuri; LOOK.vallee = { ...LOOK.valfleuri, ground: '#90a862', dust2: '#b9c474', dust: '#c9a868', out: '#a4b85c' };
+// 1.91 : chaque grande carte a sa saison, ses arbres, ses fleurs et ses toits
+const town = { ...LOOK.dune, style: 'rampart', far: ['hills', 'hills', 'hills'], floor: K.LAWN, grout: '#8a7a62', shade: [0.34, 0.4, 0.52] };
+// Val-Fleuri : plein printemps, cerisiers en fleurs, prairies multicolores
+LOOK.valfleuri = { ...town, ground: '#79ad55', dust: '#c2a676', dust2: '#9fcb68', path: '#dbbd8a', road: '#d8c8ac', sun: '#fff0cc', sky: '#a8d4ff', gnd: '#9cbf78', zen: '#2b86de', mid: '#86c8f4', hor: '#eef8ee', fog: '#dcefe6', farC: ['#79b862', '#8cc48a', '#a9d2b6'], out: '#7fb557', nat: { tree: 'blossom', grass: ['#6a9f49', '#a9d56c'], flowers: ['#ff6f91', '#ffffff', '#ffd23f', '#b07cf0', '#ff8a4a'], flowerK: 2.1, wall: '#ead9bb', band: '#e0607e', village: 26 } };
+// La Vallée : fin d'été, blés dorés, moulins et tournesols
+LOOK.vallee = { ...town, ground: '#8fa650', dust: '#c9a868', dust2: '#c4c262', path: '#d9b07a', road: '#cdb692', sun: '#ffe2a6', sky: '#b4d4f4', gnd: '#c4b468', zen: '#3a8cd6', mid: '#9bcdec', hor: '#fff0cc', fog: '#f0ead0', farC: ['#c0b850', '#a4b468', '#a8c098'], out: '#c2b456', nat: { tree: 'golden', grass: ['#849a48', '#d2ca68'], flowers: ['#ffc928', '#e8542e', '#ffe88a', '#ffffff'], flowerK: 1.5, wall: '#d6c096', band: '#c8622e', village: 12, walls: ['#b8503c', '#efe0c0', '#c86a4a', '#f3e6cc'], roofs: ['#5f4a44', '#8a5a3a', '#6a4a40', '#b8863c'] } };
+// Les Sapins : montagne, conifères et sommets enneigés
+LOOK.sapins = { ...town, far: ['hills', 'hills', 'peaks'], ground: '#5c9560', dust: '#a89274', dust2: '#83b56c', path: '#b99a74', road: '#b4b0a8', sun: '#fff0d4', sky: '#9cc8f8', gnd: '#7fa87c', zen: '#1f74cc', mid: '#7cbcf0', hor: '#e2f2f8', fog: '#cfe4ea', farC: ['#4a8560', '#6a9f86', '#8fb0d0'], out: '#578f5a', nat: { tree: 'pine', grass: ['#4f8654', '#8fbf74'], flowers: ['#8a7af0', '#ffffff', '#62a8ff', '#ffd65a'], flowerK: 1.1, wall: '#b8b4ac', band: '#2f7f8a', village: 16, walls: ['#a8703f', '#8a5a38', '#efe0c8', '#b8804a'], roofs: ['#2f5f58', '#7a3f36', '#3f4f62', '#5a4038'] } };
+// Bellevue : colline du sud, cyprès, lavande et château
+LOOK.bellevue = { ...town, ground: '#93aa62', dust: '#cdb48c', dust2: '#b8c078', path: '#e2c79c', road: '#e2d2b4', sun: '#ffdca4', sky: '#b0ccff', gnd: '#d0b888', zen: '#3a86d8', mid: '#98c8f0', hor: '#ffe4c4', fog: '#f6e2cc', farC: ['#a0ac68', '#9cb088', '#b0b8c0'], out: '#aeb068', nat: { tree: 'cypress', mix: 'round', grass: ['#939c55', '#d0cb84'], flowers: ['#9a78ea', '#b69af6', '#8464d8', '#ffffff'], flowerK: 2, wall: '#e6d3ae', band: '#6f5ac0', village: 30, walls: ['#fbf1dc', '#f5d6a8', '#f0b890', '#fff7ea'], roofs: ['#cc6a42', '#d87e4c', '#b8563a', '#d0744a'] } };
+// La Ville : automne au soleil couchant, feuilles rousses et grande roue
+LOOK.ville = { ...town, ground: '#8c9c5a', dust: '#cdb48c', dust2: '#b4ae64', path: '#d8b88e', road: '#cfc0ac', shade: [0.42, 0.36, 0.52], sun: '#ffc987', sky: '#c0c4f4', gnd: '#d8a880', zen: '#4a78c8', mid: '#a8bce4', hor: '#ffc896', cloud: ['#fff0e0', '#d8b4c4'], fog: '#f6d2b0', farC: ['#c08a4a', '#b48a68', '#b09aa4'], out: '#b49a58', nat: { tree: 'autumn', grass: ['#7f9050', '#c0b868'], flowers: ['#ff9a4a', '#ffd65a', '#d8483a'], flowerK: 0.6, leaves: ['#e2743a', '#f0a03a', '#c04a2e', '#f6cc55', '#b8683a'], wall: '#dcc4a4', band: '#b8442e', village: 34, walls: ['#f3d2a8', '#ecb491', '#f7ecd6', '#d8a07c'], roofs: ['#8a4a50', '#5a5f7a', '#a84a3a', '#6a4a58'] } };
 export const lookOf = m => LOOK[m.id] || (m.theme.night ? LOOK.neon : m.theme.wall === 'ice' ? LOOK.glacier : m.theme.wall === 'temple' ? LOOK.temple : m.structures ? LOOK.valfleuri : LOOK.dune);
 
 const h2 = (a, b, s = 0) => { let h = (a * 374761393 + b * 668265263 + s * 2147483647) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -103,10 +112,10 @@ const STYLES = {
   // station polaire : modules blancs et orange, nervures, hublots éclairés, tuyaux, neige
   station: {
     top: b => 0.2 + Math.floor(b * 3) * 0.7,
-    base(F, u0, u1, p, c) { const o = { c: p[0], k: K.METAL, r: 0.74, m: 0 }; F.rect(u0, u1, 0, 1.0, 0, { ...o, c: p[1] }); F.rect(u0, u1, 1.0, WALL_H + c.top, 0, o); F.box(u0, u1, 0, 0.3, 0.08, { c: '#2a3542', k: K.METAL, r: 0.6 }); F.box(u0, u1, 0.98, 1.06, 0.04, { c: '#2a3542', k: K.METAL }); F.rect(u0, u1, 3.9, 4.3, 0.012, { c: p[2], k: K.METAL, r: 0.5 }); F.box(u0, u1, 4.36, 4.5, 0.09, { c: '#2a3542', k: K.METAL }); for (const y of [4.75, 4.98]) F.box(u0, u1, y, y + 0.13, 0.28, { c: y < 4.8 ? '#c9d3dc' : p[2], k: K.METAL, r: 0.35, m: 0.4 }, 0.14); F.box(u0, u1, WALL_H + c.top - 0.35, WALL_H + c.top, 0.14, { c: '#2a3542', k: K.METAL }); F.box(u0, u1, WALL_H + c.top, WALL_H + c.top + 0.26, 0.3, { c: '#f8fcff', k: K.SNOW, r: 0.7 }, -0.4); },
-    corner(F, u, s, p, c) { F.box(s > 0 ? u : u - 0.34, s > 0 ? u + 0.34 : u, 0, WALL_H + c.top - 0.35, 0.08, { c: '#33414f', k: K.METAL, r: 0.55, m: 0.2 }); },
+    base(F, u0, u1, p, c) { const o = { c: p[0], k: K.METAL, r: 0.74, m: 0 }; F.rect(u0, u1, 0, 1.0, 0, { ...o, c: p[1] }); F.rect(u0, u1, 1.0, WALL_H + c.top, 0, o); F.box(u0, u1, 0, 0.3, 0.08, { c: '#54708a', k: K.METAL, r: 0.6 }); F.box(u0, u1, 0.98, 1.06, 0.04, { c: '#54708a', k: K.METAL }); F.rect(u0, u1, 3.9, 4.3, 0.012, { c: p[2], k: K.METAL, r: 0.5 }); F.box(u0, u1, 4.36, 4.5, 0.09, { c: '#54708a', k: K.METAL }); for (const y of [4.75, 4.98]) F.box(u0, u1, y, y + 0.13, 0.28, { c: y < 4.8 ? '#c9d3dc' : p[2], k: K.METAL, r: 0.35, m: 0.4 }, 0.14); F.box(u0, u1, WALL_H + c.top - 0.35, WALL_H + c.top, 0.14, { c: '#54708a', k: K.METAL }); F.box(u0, u1, WALL_H + c.top, WALL_H + c.top + 0.26, 0.3, { c: '#f8fcff', k: K.SNOW, r: 0.7 }, -0.4); },
+    corner(F, u, s, p, c) { F.box(s > 0 ? u : u - 0.34, s > 0 ? u + 0.34 : u, 0, WALL_H + c.top - 0.35, 0.08, { c: '#5d7b96', k: K.METAL, r: 0.55, m: 0.2 }); },
     bay(F, u0, u1, i, p, R, c) {
-      const m = (u0 + u1) / 2, r = R(1), dk = { c: '#2a3542', k: K.METAL, r: 0.55, m: 0.25 };
+      const m = (u0 + u1) / 2, r = R(1), dk = { c: '#54708a', k: K.METAL, r: 0.55, m: 0.25 };
       F.box(u0 - 0.13, u0 + 0.13, 0.3, WALL_H + c.top - 0.35, 0.08, dk); F.rect(u0 + 0.13, u0 + 0.17, 1.06, 3.9, 0.01, { c: '#9fb0be', k: K.PAINT }); F.box(u0 + 0.13, u1 - 0.13, 2.44, 2.48, 0.012, { c: '#9fb0be' });
       if (r < 0.24) { // sas
         F.rect(m - 0.85, m + 0.85, 0.05, 2.75, 0.03, { c: p[3], k: K.METAL, r: 0.45, m: 0.1, local: true }); F.box(m - 0.02, m + 0.02, 0.05, 2.75, 0.045, dk); for (const [a, b, y0, y1] of [[-1.05, -0.85, 0, 2.95], [0.85, 1.05, 0, 2.95], [-1.05, 1.05, 2.75, 2.95]]) F.box(m + a, m + b, y0, y1, 0.09, dk); for (const s of [-1, 1]) { F.rect(m + s * 0.43 - 0.2, m + s * 0.43 + 0.2, 1.5, 2.2, 0.045, { c: '#9fe8ff', k: K.GLASS, e: 0.7, local: true }); for (let k = 0; k < 3; k++) F.box(m + s * 0.43 - 0.3, m + s * 0.43 + 0.3, 0.3 + k * 0.22, 0.4 + k * 0.22, 0.045, { c: k % 2 ? '#1f2730' : '#f2b52e' }); } F.box(m - 0.35, m + 0.35, 3.05, 3.22, 0.09, { c: '#8fe6ff', e: 2.2 });
@@ -143,16 +152,24 @@ const STYLES = {
       if (R(3) < 0.4) { const u = u0 + 0.35, y0 = 4.6, y1 = 4.6 + 1.6 + R(6) * 2.2; F.box(u - 0.05, u + 0.05, y0, y1, 1.15, dk, 0.0); F.box(u - 0.09, u + 0.09, y0 + 0.08, y1 - 0.08, 1.08, { c: p[3], e: 1.5 }, 0.2); for (let y = y0 + 0.3; y < y1 - 0.4; y += 0.5) F.box(u - 0.1, u + 0.1, y, y + 0.3, 0.9, { c: '#ffffff', e: 1.6 }, 0.38); }
     },
   },
-  // enceinte des grandes cartes : mur de pierre, haies et arbres derrière
+  // enceinte des grandes cartes : mur de pierre, portes à tourelles, bannières, niches et arbres derrière
   rampart: {
     top: () => -5.2,
-    base(F, u0, u1, p, c) { const H = 3.8; F.rect(u0, u1, 0, H, 0, { c: '#d8c8aa', k: K.STONE }); F.box(u0, u1, 0, 0.45, 0.07, { c: '#b9a888', k: K.STONE }); F.box(u0, u1, H, H + 0.22, 0.12, { c: '#efe3c8' }, -0.5); },
+    base(F, u0, u1, p, c) { const H = 3.8, w = c.L.nat?.wall || '#d8c8aa'; F.rect(u0, u1, 0, H, 0, { c: w, k: K.STONE }); F.box(u0, u1, 0, 0.45, 0.07, { c: dim(w, 0.82), k: K.STONE }); F.box(u0, u1, H - 0.42, H - 0.3, 0.05, { c: mixHex(w, '#ffffff', 0.35) }); F.box(u0, u1, H, H + 0.22, 0.12, { c: mixHex(w, '#ffffff', 0.45) }, -0.5); },
     corner() {},
     bay(F, u0, u1, i, p, R, c) {
-      const m = (u0 + u1) / 2; F.box(u0 - 0.3, u0 + 0.3, 0, 4.2, 0.08, { c: '#e6d8bc', k: K.STONE }); F.box(u0 - 0.36, u0 + 0.36, 4.2, 4.4, 0.12, { c: '#f4ead2' }, -0.4);
-      const G = ['#4f8f3c', '#62a448', '#3f7f3a', '#7ab050']; for (let k = 0; k < (c.hi ? 3 : 2); k++) { const [x, , z] = F.p(u0 + 0.7 + k * (c.hi ? 1.35 : 2), 0, -1.1 - R(k) * 0.8); F.B.blob(x, 4.2 + R(3 + k) * 0.5, z, 1.15 + R(6 + k) * 0.4, { c: G[(i + k) % 4] }, 0.95, i * 3 + k, c.hi ? 7 : 5); }
-      if (i % 2 === 0) { const [x, , z] = F.p(m + R(9) * 1.5, 0, -2.4), H = 6 + R(10) * 2.5; F.B.lathe(x, z, [[0.3, 2.5], [0.2, H]], 6, { c: '#7a5a40', k: K.WOOD }); for (let k = 0; k < (c.hi ? 6 : 2); k++) F.B.blob(x + Math.cos(k * 2.4) * 1.25, H - 0.3 + k * 0.45, z + Math.sin(k * 2.4) * 1.1, (c.hi ? 1.35 : 1.9) + R(19 + k) * 0.35, { c: G[(i + k * 3) % 4] }, 0.85, i + k * 5, c.hi ? 8 : 6); }
-      if (R(4) < 0.3 && c.hi) for (let y = 3.9, k = 0; y > 1.2 + R(5) * 1.5; y -= 0.32, k++) { const [x, , z] = F.p(m + Math.sin(k) * 0.35, 0, 0.02); F.B.blob(x, y, z, 0.32 - k * 0.02, { c: '#5a9a40' }, 0.9, k, 5); }
+      const N = c.L.nat || {}, w = N.wall || '#d8c8aa', lt = mixHex(w, '#ffffff', 0.45), m = (u0 + u1) / 2, band = N.band || '#b8523a', dk = '#5a3a28';
+      if (i === Math.floor(c.n / 2)) { // porte de la ville : le chemin y mène
+        for (const s of [-1, 1]) { const [x, , z] = F.p(m + s * 2.9, 0, -1.25); F.B.lathe(x, z, [[1.3, 0], [1.3, 6.2], [1.55, 6.5], [1.55, 7.2]], c.hi ? 14 : 8, { c: w, k: K.STONE }); F.B.lathe(x, z, [[1.85, 7.2], [1.0, 9.3], [0.04, 11]], c.hi ? 14 : 8, { c: band, k: K.TILES }); F.B.box(x, 11.6, z, 0.07, 1.6, 0.07, { c: dk }); }
+        F.box(m - 1.75, m + 1.75, 4, 6.1, 0.05, { c: w, k: K.STONE }, -1.4); for (let k = 0; k < 4; k++) F.box(m - 1.6 + k * 0.9, m - 1.1 + k * 0.9, 6.1, 6.6, 0.05, { c: lt }, -0.4);
+        F.arch(m, 0, 2.7, 3.35, 0.03, { c: '#8a5a38', k: K.WOOD }, 0.5, 12); F.archFrame(m, 0, 2.7, 3.35, 0.24, 0.085, { c: lt, k: K.STONE }, 0.5, 11); for (const y of [0.7, 2.0]) F.box(m - 1.28, m + 1.28, y, y + 0.13, 0.06, { c: '#3a3f4a', k: K.METAL }); F.box(m - 0.03, m + 0.03, 0, 3.1, 0.055, { c: dk }); emblem(F, m, 5.0, 0.62, band, lt, 0.07); return; }
+      F.box(u0 - 0.3, u0 + 0.3, 0, 4.2, 0.08, { c: lt, k: K.STONE }); F.box(u0 - 0.36, u0 + 0.36, 4.2, 4.4, 0.12, { c: lt }, -0.4);
+      const near = Math.abs(i - c.n / 2) < 1.6, G = (TREES[N.mix || N.tree] || TREES.round).flat(), v = R(11);
+      if (v < 0.24) { F.box(m - 0.75, m + 0.75, 3.24, 3.32, 0.09, { c: dk, k: K.WOOD }, 0.01); F.rect(m - 0.6, m + 0.6, 1.3, 3.26, 0.05, { c: band, k: K.CLOTH, local: 1 }); F.rect(m - 0.6, m + 0.6, 1.42, 1.54, 0.056, { c: '#f6d98a', k: K.CLOTH }); disc(F, m, 2.42, 0.36, '#fbf0d8', 0.06, {}, 14); disc(F, m + 0.09, 2.47, 0.27, band, 0.066, {}, 14); } // bannière à l'éclipse
+      else if (v < 0.42) { F.arch(m, 0.62, 1.5, 2.3, 0.012, { c: dim(w, 0.62), k: K.STONE }); F.archFrame(m, 0.62, 1.5, 2.3, 0.16, 0.08, { c: lt, k: K.STONE }, 0.5, 9, true); lantern(F, m, 2.1, '#ffd27a', c); }
+      else if (v < 0.72) for (let k = 0; k < (c.hi ? 9 : 4); k++) { const a = R(20 + k), y = 0.3 + (k / 9) * 3.5; const [x, , z] = F.p(m + (a - 0.5) * (2.6 - y * 0.3), 0, -0.2); F.B.blob(x, y, z, 0.27 + R(30 + k) * 0.02, { c: k % 4 === 3 ? band : G[k % 2] }, 1, k + i, 6); } // lierre plaqué
+      if (N.tree !== 'pine') for (let k = 0; k < (c.hi ? 3 : 2); k++) { const [x, , z] = F.p(u0 + 0.7 + k * (c.hi ? 1.35 : 2), 0, -1.1 - R(k) * 0.8); if (!near) F.B.blob(x, 4.2 + R(3 + k) * 0.5, z, 1.15 + R(6 + k) * 0.4, { c: G[(i + k) % G.length] }, 0.95, i * 3 + k, c.hi ? 7 : 5); }
+      if (i % (c.hi ? 2 : 5) === 0 && !near) { const [x, , z] = F.p(m + R(9) * 1.5, 0, -3 - R(8) * 1.5); plant(F.B, x, z, i * 7 + Math.round(u0) + F.nx * 3 + F.nz * 5 + 40, N.tree || 'round', false, 1.15 + R(10) * 0.35); }
     },
   },
 };
@@ -188,13 +205,13 @@ export function buildArch(S, m, { q = 2, shadows = true, lite = q === 0 } = {}) 
   const L = lookOf(m), st = STYLES[L.style], [W, H] = m.size, hi = q > 0, occ = occlusionMap(m, m.structures ? 2 : 4), paint = low => paintMaterial({ ...L, size: [W, H], occ, low }), mat = paint(lite), B = new Builder(m.structures ? 48 : 32), C0 = new Builder(1e6), lamps = []; B.sh = shadows ? C0 : null;
   const grid = m.grid, wall = (i, j) => i < 0 || j < 0 || i >= m.w || j >= m.h || grid[j][i] === '#' || grid[j][i] === ' ', seed = m.id.length * 31 + m.id.charCodeAt(0), blk = m.structures ? 6 : 3;
   // un bâtiment = un pâté de cases : même couleur et même hauteur sur toutes ses faces
-  const bOf = (i, j) => [Math.floor((i + 1) / blk), Math.floor((j + 1 + (Math.floor((i + 1) / blk) % 2)) / blk)], palOf = (a, b) => L.pal[Math.floor(h2(a, b, seed) * L.pal.length)], ctxOf = (a, b) => { const v = h2(a, b, seed + 5); return { b: v, top: st.top(v), hi, lamps }; };
+  const bOf = (i, j) => [Math.floor((i + 1) / blk), Math.floor((j + 1 + (Math.floor((i + 1) / blk) % 2)) / blk)], palOf = (a, b) => L.pal[Math.floor(h2(a, b, seed) * L.pal.length)], ctxOf = (a, b) => { const v = h2(a, b, seed + 5); return { b: v, top: st.top(v), hi, lamps, L }; };
   for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
     const outer = di ? m.w : m.h, len = di ? m.h : m.w, tx = dj, tz = -di; // sens de parcours de la façade
     for (let a = 0; a < outer; a++) { let run = null; const end = () => { if (run) facade(run); run = null; };
       for (let s = 0; s < len; s++) { const t = (di ? tz : tx) > 0 ? s : len - 1 - s, i = di ? a : t, j = di ? t : a; if (wall(i, j) && !wall(i + di, j + dj)) (run ||= []).push([i, j]); else end(); } end(); }
     function facade(C) { const n = C.length, [i0, j0] = C[0], F = new Face(B, (i0 + 0.5 + di * 0.5 - tx * 0.5) * CELL, (j0 + 0.5 + dj * 0.5 - tz * 0.5) * CELL, di, dj);
-      for (let s = 0; s < n;) { const id = bOf(...C[s]); let e = s + 1; while (e < n && bOf(...C[e]).join() === id.join()) e++; const p = palOf(...id), c = ctxOf(...id), u0 = s * CELL, u1 = e * CELL; st.base(F, u0, u1, p, c);
+      for (let s = 0; s < n;) { const id = bOf(...C[s]); let e = s + 1; while (e < n && bOf(...C[e]).join() === id.join()) e++; const p = palOf(...id), c = Object.assign(ctxOf(...id), { n }), u0 = s * CELL, u1 = e * CELL; st.base(F, u0, u1, p, c);
         for (let k = s; k < e; k++) { const [i, j] = C[k]; st.bay(F, k * CELL, k * CELL + CELL, k, p, x => h2(i * 7 + di * 3 + x * 13, j * 5 + dj * 11 + x * 29, seed + x), c); }
         const cv = (q0, sg) => { const [i, j] = C[q0]; return !wall(i + tx * sg, j + tz * sg); }; if (s > 0 || cv(0, -1)) st.corner(F, u0, 1, p, c); if (e < n || cv(n - 1, 1)) st.corner(F, u1, -1, p, c); s = e; } }
   }
@@ -209,23 +226,24 @@ export function buildArch(S, m, { q = 2, shadows = true, lite = q === 0 } = {}) 
     else if (L.style === 'station') { if (r2 < 0.5) { B.box(x, y + 0.9, z, w, 1.8, w * 0.7, { c: p[2], k: K.METAL, r: 0.5 }); B.box(x, y + 1.95, z, w + 0.2, 0.3, w * 0.7 + 0.2, { c: '#f8fcff', k: K.SNOW }); } else { B.lathe(x, z, [[0.9, y], [0.9, y + 2.4], [0.7, y + 2.9], [0.05, y + 3.1]], 14, { c: '#e6edf3', k: K.METAL, r: 0.45 }); B.lathe(x, z, [[0.93, y + 1.2], [0.93, y + 1.6]], 14, { c: p[2], k: K.METAL }); B.box(x + 1.2, y + 2.4, z + 1.2, 0.08, 4.8, 0.08, { c: '#5a6b7c', k: K.METAL }); B.box(x + 1.2, y + 4.8, z + 1.2, 0.2, 0.2, 0.2, { c: '#ff3a2e', e: 3 }); } } }
   // caisses
   let n = 0; for (const b of m.boxes) if (b.vis === undefined && b.kind !== 'wall') { crate(B, b, L, L.style, n++ + seed, hi); B.sh?.box((b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, (b.min[2] + b.max[2]) / 2, b.max[0] - b.min[0] - 0.04, b.max[1] - b.min[1] - 0.02, b.max[2] - b.min[2] - 0.04, { c: '#ffffff' }); }
+  if (hi && !m.structures) { overhead(B, m, L); arenaSurroundings(S, m, L); }
   const parts = B.build(S, mat, { cast: false, receive: true });
   if (shadows) { const sm = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); for (const o of C0.build(S, sm, { cast: true, receive: false })) { o.userData.noAO = true; o.frustumCulled = false; } }
   // sol
   const G = new Builder(1e6), gy = 0; G.quad([[0, gy, H], [W, gy, H], [W, gy, 0], [0, gy, 0]], [0, 1, 0], { c: L.ground, k: L.floor, r: 0.9, uv: [[0, 0], [W, 0], [W, H], [0, H]] }); const [floor] = G.build(S, mat, { cast: false, receive: true });
   const out = new THREE.Mesh(new THREE.RingGeometry(0.1, 520, 48), new THREE.MeshStandardMaterial({ color: L.out, roughness: 1 })); out.rotation.x = -Math.PI / 2; out.position.set(W / 2, -0.06, H / 2); S.add(out);
-  const far = farScenery(S, m, L, hi);
-  return { look: L, mat, parts, floor, lamps, far, paint };
+  const far = farScenery(S, m, L, hi), update = m.structures ? buildSurroundings(S, m, L, hi) : null;
+  return { look: L, mat, parts, floor, lamps, far, paint, update };
 }
 
 // ---------- reliefs au loin ----------
 function farScenery(S, m, L, hi) {
   const [W, H] = m.size, cx = W / 2, cz = H / 2, R0 = Math.hypot(W, H) / 2 + 22, N = hi ? 120 : 64, out = [];
   if (L.far === 'towers') { const B = new Builder(1e6), occ = new THREE.DataTexture(new Uint8Array(4), 1, 1); occ.needsUpdate = true; const mat = paintMaterial({ ...L, size: [1e6, 1e6], occ, dustK: 0 }); for (let r = 0; r < 3; r++) for (let k = 0; k < 26 - r * 2; k++) { const a = (k + h2(k, r, 3) * 0.7) / (26 - r * 2) * Math.PI * 2, d = R0 + 6 + r * 34 + h2(k, r, 4) * 16, h = 20 + h2(k, r, 5) * (34 + r * 22), w = 8 + h2(k, r, 6) * 9; B.box(cx + Math.cos(a) * d, h / 2, cz + Math.sin(a) * d, w, h, w, { c: L.farC[r], k: K.TOWER, r: 0.7 }, a); if (h2(k, r, 7) < 0.5) B.box(cx + Math.cos(a) * d, h + 0.3, cz + Math.sin(a) * d, w * 0.9, 0.5, w * 0.9, { c: ['#ff5fb0', '#52e0ff', '#ffb347'][k % 3], e: 2.2 }, a); } out.push(...B.build(S, mat, { cast: false, receive: false })); return out; }
-  const P = { mesa: { h: [16, 26, 36], sharp: 0, step: 1 }, peaks: { h: [26, 46, 66], sharp: 1 }, jungle: { h: [15, 24, 36], sharp: 0.2, round: 1 }, hills: { h: [10, 17, 27], sharp: 0, round: 1 } }[L.far] || { h: [12, 20, 30], sharp: 0 };
-  const nz = (a, r) => { let v = 0, k = 1, f = 3 + r; for (let o = 0; o < 5; o++) { v += k * (P.sharp > 0.5 ? 1 - Math.abs(Math.sin(a * f + r * 7 + o * 2.3)) * 1.1 : 0.5 + 0.5 * Math.sin(a * f + r * 5 + o * 1.9)); k *= 0.52; f = Math.round(f * 2.1) + 1; } return v / 1.95; };
-  for (let r = 0; r < 3; r++) { const pos = [], col = [], idx = [], rows = 5, d0 = R0 + r * 38, C = new THREE.Color(L.farC[r]), sn = new THREE.Color('#fbfdff'), dk = C.clone().multiplyScalar(0.7);
-    for (let i = 0; i <= N; i++) { const a = i / N * Math.PI * 2; let h = nz(a, r); if (P.step) h = h > 0.52 ? 0.75 + (h - 0.52) * 0.35 : h * 0.75; h = P.h[r] * (0.25 + 0.85 * h); for (let k = 0; k <= rows; k++) { const t = k / rows, prof = P.step ? Math.min(1, t * 1.5) : Math.pow(t, P.round ? 0.62 : 1), jit = (h2(i % N, k, r) - 0.5) * (P.sharp > 0.5 ? 9 : 5) * (k && k < rows ? 1 : 0.3), d = d0 + t * (P.step ? 12 : 26) + jit; pos.push(cx + Math.cos(a) * d, h * prof - 1.5, cz + Math.sin(a) * d); const y = h * prof, c = L.far === 'peaks' ? C.clone().lerp(sn, Math.max(0, Math.min(1, (y / P.h[r] - 0.28 + (h2(i, k, 9) - 0.5) * 0.3) * 3.2))) : dk.clone().lerp(C, 0.3 + 0.7 * t).multiplyScalar(P.step && k % 2 ? 0.92 : 1).multiplyScalar(0.94 + h2(i, k, 2) * 0.12); col.push(c.r, c.g, c.b); } }
+  const KIND = { mesa: { h: [16, 26, 36], sharp: 0, step: 1 }, peaks: { h: [26, 46, 66], sharp: 1 }, jungle: { h: [15, 24, 36], sharp: 0.2, round: 1 }, hills: { h: [15, 28, 44], sharp: 0, round: 1 } };
+  const nz = (a, r, P) => { let v = 0, k = 1, f = 3 + r; for (let o = 0; o < 5; o++) { v += k * (P.sharp > 0.5 ? 1 - Math.abs(Math.sin(a * f + r * 7 + o * 2.3)) * 1.1 : 0.5 + 0.5 * Math.sin(a * f + r * 5 + o * 1.9)); k *= 0.52; f = Math.round(f * 2.1) + 1; } return v / 1.95; };
+  for (let r = 0; r < 3; r++) { const far = Array.isArray(L.far) ? L.far[r] : L.far, P = KIND[far] || { h: [12, 20, 30], sharp: 0 }, pos = [], col = [], idx = [], rows = 5, d0 = R0 + r * 38, C = new THREE.Color(L.farC[r]), sn = new THREE.Color('#fbfdff'), dk = C.clone().multiplyScalar(0.7);
+    for (let i = 0; i <= N; i++) { const a = i / N * Math.PI * 2; let h = nz(a, r, P); if (P.step) h = h > 0.52 ? 0.75 + (h - 0.52) * 0.35 : h * 0.75; h = P.h[r] * (0.25 + 0.85 * h); for (let k = 0; k <= rows; k++) { const t = k / rows, prof = P.step ? Math.min(1, t * 1.5) : Math.pow(t, P.round ? 0.62 : 1), jit = (h2(i % N, k, r) - 0.5) * (P.sharp > 0.5 ? 9 : 5) * (k && k < rows ? 1 : 0.3), d = d0 + t * (P.step ? 12 : 26) + jit; pos.push(cx + Math.cos(a) * d, h * prof - 1.5, cz + Math.sin(a) * d); const y = h * prof, c = far === 'peaks' ? C.clone().lerp(sn, Math.max(0, Math.min(1, (y / P.h[r] - 0.28 + (h2(i, k, 9) - 0.5) * 0.3) * 3.2))) : dk.clone().lerp(C, 0.3 + 0.7 * t).multiplyScalar(P.step && k % 2 ? 0.92 : 1).multiplyScalar(0.94 + h2(i, k, 2) * 0.12); col.push(c.r, c.g, c.b); } }
     for (let i = 0; i < N; i++) for (let k = 0; k < rows; k++) { const a = i * (rows + 1) + k, b = a + rows + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
     let g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); if (!P.round) g = g.toNonIndexed(); g.computeVertexNormals(); const M = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide })); M.matrixAutoUpdate = false; S.add(M); out.push(M); }
   return out;
